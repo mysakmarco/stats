@@ -42,9 +42,21 @@ input[type=number]{width:76px}
 nav{display:flex;gap:4px;padding:10px 18px 0;border-bottom:1px solid var(--line);background:var(--panel)}
 nav button{border-radius:8px 8px 0 0;border-bottom:none;padding:8px 16px}
 nav button.on{background:var(--bg);color:var(--text);border-color:var(--line);font-weight:600;position:relative;top:1px}
-#exch{display:flex;gap:6px;align-items:center;padding:10px 18px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
-#exch button{padding:7px 18px;border-radius:8px;font-weight:600}
-#exch button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+#exch{display:flex;gap:12px;align-items:stretch;padding:14px 18px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+#exch button{flex:0 1 240px;min-width:150px;padding:14px 22px;border-radius:12px;font-size:20px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;border:2px solid var(--line);background:var(--bg);color:var(--muted);display:flex;align-items:center;justify-content:center;gap:10px;transition:all .15s}
+#exch button::before{content:"";width:12px;height:12px;border-radius:50%;background:var(--exc);opacity:.45}
+#exch button:hover{color:var(--text);border-color:var(--exc)}
+#exch button[data-ex=binance]{--exc:#F0B90B;--exfg:#1a1400}
+#exch button[data-ex=bybit]{--exc:#FF6A00;--exfg:#fff}
+#exch button.on{background:var(--exc);border-color:var(--exc);color:var(--exfg);box-shadow:0 4px 18px -4px var(--exc)}
+#exch button.on::before{background:var(--exfg);opacity:1}
+#exch .exnote{align-self:center;color:var(--muted);font-size:13px}
+body[data-ex=binance]{--exbar:#F0B90B}
+body[data-ex=bybit]{--exbar:#FF6A00}
+body[data-ex] nav#tabs{border-top:4px solid var(--exbar)}
+.exbadge{display:inline-block;padding:2px 10px;border-radius:6px;font-weight:800;text-transform:uppercase;letter-spacing:.4px;margin-right:6px;background:var(--exbar);color:#111}
+body[data-ex=bybit] .exbadge{color:#fff}
+@media (max-width:600px){#exch button{flex:1 1 0;font-size:17px;padding:12px}}
 main{padding:14px 18px 40px;max-width:1500px}
 .controls{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
 .grp{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
@@ -286,6 +298,6 @@ sel.value=root.dataset.theme||'dark';
 sel.onchange=()=>{const t=sel.value; if(t==='dark') delete root.dataset.theme; else root.dataset.theme=t; try{localStorage.setItem('moonstats_theme',t);}catch(e){}};})();
 </script>
 <script src="config.js?v=20261116b"></script>
-<script src="app.js?v=20261128a"></script>
+<script src="app.js?v=20261128b"></script>
 </body>
 </html>

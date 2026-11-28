@@ -304,7 +304,7 @@ function render(){
   // підсумок
   const spikeTxt=(smax>0?`${smin}–${smax}%`:`від ${smin}%`).replace(/\./g,',');
   document.getElementById('sum').innerHTML=
-    `<b>${esc(tabLabel(TAB))}</b> · спайки <b>${spikeTxt}</b> · ${days>0?`<b>${days} дн.</b>: ${fDT(from)} — ${fDT(last)}`:`<b>весь період</b>: ${n?fDT(first):'—'} — ${fDT(last)}`}`+
+    `<span class="exbadge">${esc(exName(exOf(TAB)))}</span><b>${esc(tabShort(TAB))}</b> · спайки <b>${spikeTxt}</b> · ${days>0?`<b>${days} дн.</b>: ${fDT(from)} — ${fDT(last)}`:`<b>весь період</b>: ${n?fDT(first):'—'} — ${fDT(last)}`}`+
     ` · відлік від останньої події у файлі${S.side!=='all'?` · сторона <b>${S.side}</b>`:''}${((S.lev||{})[TAB]||[]).length?` · плече <b>${(S.lev[TAB]).map(x=>x+'x').join(', ')}</b>`:''}<br>`+
     `<span class="note">Очистка: історія ${+S.hist>0?`— останні <b>${+S.hist} дн.</b>`:'— вся'}${S.dateFrom?`, дані з ${esc(S.dateFrom)}`:''}${c.arch?` (подій з архіву: ${c.arch})`:''}; вирізано ${c.rmCut} подій (${esc(S.cutFrom)} — ${esc(S.cutTo)}); виключено ${c.rmEx} рядків монет (${esc(S.exclude)}); старіших за межу історії — ${c.rmOld}; нерозпізнаних — ${c.bad}.</span>`;
   // таблиця монет
@@ -645,7 +645,8 @@ function buildSettings(){
 }
 function buildExch(){
   const box=document.getElementById('exch'); if(!box) return; box.innerHTML='';
-  for(const [id,nm] of EXCH){ const b=document.createElement('button'); b.textContent=nm; if(id===EX) b.classList.add('on');
+  document.body.dataset.ex=EX;
+  for(const [id,nm] of EXCH){ const b=document.createElement('button'); b.textContent=nm; b.dataset.ex=id; if(id===EX) b.classList.add('on');
     if(!SRCS[id].main) b.title='Посилання на таблицю '+nm+' ще не додано (setup.html)';
     b.onclick=()=>selectExch(id); box.appendChild(b); }
 }
