@@ -100,6 +100,7 @@ function parseDt(v){
   const n=s.match(/\d+/g); if(!n||n.length<3) return null;
   const N=n.map(Number); let y,mo,d,r;
   if(s.includes('-')&&N[0]>1900){[y,mo,d]=N;r=N.slice(3);}
+  else if(s.includes('-')&&N[2]>1900){d=N[0];mo=N[1];y=N[2];r=N.slice(3);}   // 28-11-2026 (Bybit)
   else if(s.includes('/')){mo=N[0];d=N[1];y=N[2];r=N.slice(3);}   // американський формат
   else if(s.includes('.')&&N[2]>1900){d=N[0];mo=N[1];y=N[2];r=N.slice(3);}
   else return null;
@@ -121,14 +122,14 @@ const fHM=t=>{const d=new Date(t);return `${pad(d.getUTCHours())}:${pad(d.getUTC
 
 // ================= Налаштування =================
 const DEF={
-  dateFrom:'2026-06-01', cutFrom:'2026-08-22 08:07:00', cutTo:'2026-08-22 08:43:59',
+  hist:90, dateFrom:'', cutFrom:'2026-08-22 08:07:00', cutTo:'2026-08-22 08:43:59',
   exclude:'Test_Program,MITOUSDT,PTBUSDT,SGCUSDT',
   negT:0, g0T:0, good:21, g35T:35, g50T:50, k:3, m:0.5,
   minN:5, top:20, days:10, side:'all',
   spike:{Events:4,_other:1}
 };
 const SET_FIELDS=[
-  ['dateFrom','Дані з дати','text'],['cutFrom','Вирізати шматок: від','text'],['cutTo','Вирізати шматок: до','text'],
+  ['hist','Історія: останні N днів (0 = вся)','number'],['dateFrom','Дані з дати','text'],['cutFrom','Вирізати шматок: від','text'],['cutTo','Вирізати шматок: до','text'],
   ['exclude','Виключені монети (через кому)','text'],
   ['negT','Колонка «мінус»: відкат менше, %','number'],
   ['g0T','Колонка «≥»: відкат від, %','number'],
@@ -149,8 +150,22 @@ let BOOK=null, FILE='', TAB=null, TABS=[], CACHE={}, sortKey='n', sortDir=-1;
 const PERIODS=[[1,'1д'],[3,'3д'],[7,'7д'],[10,'10д'],[14,'14д'],[30,'30д'],[0,'Все']];
 const TOPS=[[0,'Всі'],[10,'10'],[20,'20'],[30,'30'],[50,'50']];
 const SIDES=[['all','Всі'],['Long','Long'],['Short','Short']];
-const spikeDef=t=>S.spike[t]??(/^events$/i.test(t)?DEF.spike.Events:DEF.spike._other);
-const isMain=t=>/^events$/i.test(t);
+// ================= Біржі =================
+// Кожна біржа має свою таблицю (і, за бажанням, архів зі старішою історією).
+const EXCH=[['binance','Binance'],['bybit','Bybit']];
+let EX='binance';
+const SRCS={binance:{main:null,arch:null},bybit:{main:null,arch:null}};
+const BK={binance:{main:null,arch:null,archAt:0,err:''},bybit:{main:null,arch:null,archAt:0,err:''}};
+// ключ вкладки: для Binance як було (щоб не загубити збережені налаштування), для Bybit з префіксом
+const tabKey=(ex,sheet)=>ex==='binance'?sheet:'Bybit:'+sheet;
+const sheetOf=k=>String(k).replace(/^Bybit:/,'');
+const exOf=k=>/^Bybit:/.test(k)?'bybit':'binance';
+const exName=ex=>(EXCH.find(x=>x[0]===ex)||[,ex])[1];
+const normTab=n=>String(n).trim().toLowerCase().replace(/events?/g,'').replace(/[^a-z0-9]/g,'');
+const tabShort=k=>sheetOf(k).replace(/_?events_?/i,'')||'Events';
+const tabLabel=k=>exName(exOf(k))+' · '+tabShort(k);
+const isMain=t=>/^events$/i.test(sheetOf(t));
+const spikeDef=t=>S.spike[t]??(isMain(t)?DEF.spike.Events:DEF.spike._other);
 function bucketEdges(tab,min,max){
   let e=isMain(tab)?[4,5,6,8,10,12,15]:[1,1.5,2,3,4,5,8];
   e=e.filter(x=>x>min); e.unshift(min); if(max>0) e=e.filter(x=>x<max);
@@ -168,9 +183,7 @@ function parseX(v,pct){
 function medianOf(a){ const v=a.filter(x=>x!=null&&Number.isFinite(x)).sort((x,y)=>x-y); const n=v.length; if(!n) return null; return n%2?v[(n-1)/2]:(v[n/2-1]+v[n/2])/2; }
 function fx(v,pct){ if(v==null) return '—'; const a=Math.abs(v); const d=pct?2:(a>=100?0:a>=10?1:2); return (v<0?'−':'')+a.toFixed(d).replace('.',',')+(pct?'%':''); }
 function xSel(){ const all=(CACHE[TAB]&&CACHE[TAB].xcols)||[]; const saved=(S.xcols||{})[TAB]; return saved?all.filter(c=>saved.includes(c.label)):all; }
-async function loadTab(name){
-  if(CACHE[name]) return CACHE[name];
-  const rows=await BOOK.readSheet(name);
+function parseEvents(rows,name){
   let hi=-1; for(let i=0;i<Math.min(rows.length,20);i++){ if((rows[i]||[]).some(c=>String(c??'').trim().toLowerCase()==='coin')){hi=i;break;} }
   if(hi<0) throw new Error(`На аркуші ${name} немає рядка заголовків (Date, Coin, ...)`);
   const h=rows[hi].map(c=>String(c??'').trim().toLowerCase());
@@ -190,22 +203,46 @@ async function loadTab(name){
     let lev=ci.l>=0?String(r[ci.l]??'').trim().replace(/x$/i,''):'';
     ev.push({t,coin,cu:coin.toUpperCase(),side,lev,sp,rb,x:xcols.map(c=>parseX(r[c.idx],c.pct))});
   }
+  return {ev,bad,xcols};
+}
+const evKey=e=>e.t+'|'+e.cu+'|'+e.side+'|'+e.sp.toFixed(2);
+async function loadTab(key){
+  if(CACHE[key]) return CACHE[key];
+  const ex=exOf(key), sheet=sheetOf(key), b=BK[ex];
+  const m=parseEvents(await b.main.readSheet(sheet),sheet);
+  let {ev,bad,xcols}=m, archN=0;
+  // архів: додаємо старіші події, яких уже немає в основній таблиці
+  if(b.arch){
+    const as=b.arch.sheets.find(s=>/events/i.test(s.name)&&normTab(s.name)===normTab(sheet));
+    if(as){ try{
+      const a=parseEvents(await b.arch.readSheet(as.name),as.name);
+      const map=xcols.map(c=>a.xcols.findIndex(x=>x.label.toLowerCase()===c.label.toLowerCase()));
+      const seen=new Set(ev.map(evKey));
+      for(const e of a.ev){ const k=evKey(e); if(seen.has(k)) continue; seen.add(k); e.x=map.map(j=>j>=0?e.x[j]:null); e.a=1; ev.push(e); archN++; }
+      bad+=a.bad;
+    }catch(e){ b.err='архів ('+as.name+'): '+e.message; } }
+  }
   // прибрати колонки без жодного числа (порожні/службові)
   const keep=xcols.map((c,j)=>!/^unnamed/i.test(c.label)&&ev.some(e=>e.x[j]!=null));
   if(keep.some(k=>!k)){ for(const e of ev) e.x=e.x.filter((_,j)=>keep[j]); }
-  return CACHE[name]={ev,bad,xcols:xcols.filter((_,j)=>keep[j])};
+  return CACHE[key]={ev,bad,archN,xcols:xcols.filter((_,j)=>keep[j])};
 }
 function cleaned(name){
   const raw=CACHE[name]; const ex=S.exclude.split(',').map(x=>x.trim().toUpperCase()).filter(Boolean);
   const from=parseDt(S.dateFrom), cf=parseDt(S.cutFrom), ct=parseDt(S.cutTo);
-  let rmEx=0,rmOld=0,rmCut=0; const out=[];
+  let rmEx=0,rmOld=0,rmCut=0,arch=0; const out=[];
+  // ковзне вікно історії: останні N днів від найсвіжішої події
+  const hist=+S.hist||0; let hf=null;
+  if(hist>0&&raw.ev.length){ let mx=-Infinity; for(const e of raw.ev) if(e.t>mx) mx=e.t; hf=mx-hist*DAY; }
   for(const e of raw.ev){
+    if(hf!=null&&e.t<hf){rmOld++;continue;}
     if(ex.some(x=>x===e.cu||x+'USDT'===e.cu)){rmEx++;continue;}
     if(from!=null&&e.t<from){rmOld++;continue;}
     if(cf!=null&&ct!=null&&e.t>=cf&&e.t<=ct){rmCut++;continue;}
     out.push(e);
   }
-  return {ev:out,rmEx,rmOld,rmCut,bad:raw.bad};
+  for(const e of out) if(e.a) arch++;
+  return {ev:out,rmEx,rmOld,rmCut,arch,bad:raw.bad};
 }
 
 // ================= Метрики =================
@@ -267,9 +304,9 @@ function render(){
   // підсумок
   const spikeTxt=(smax>0?`${smin}–${smax}%`:`від ${smin}%`).replace(/\./g,',');
   document.getElementById('sum').innerHTML=
-    `<b>${esc(TAB)}</b> · спайки <b>${spikeTxt}</b> · ${days>0?`<b>${days} дн.</b>: ${fDT(from)} — ${fDT(last)}`:`<b>весь період</b>: ${n?fDT(first):'—'} — ${fDT(last)}`}`+
+    `<b>${esc(tabLabel(TAB))}</b> · спайки <b>${spikeTxt}</b> · ${days>0?`<b>${days} дн.</b>: ${fDT(from)} — ${fDT(last)}`:`<b>весь період</b>: ${n?fDT(first):'—'} — ${fDT(last)}`}`+
     ` · відлік від останньої події у файлі${S.side!=='all'?` · сторона <b>${S.side}</b>`:''}${((S.lev||{})[TAB]||[]).length?` · плече <b>${(S.lev[TAB]).map(x=>x+'x').join(', ')}</b>`:''}<br>`+
-    `<span class="note">Очистка: дані з ${esc(S.dateFrom)}; вирізано ${c.rmCut} подій (${esc(S.cutFrom)} — ${esc(S.cutTo)}); виключено ${c.rmEx} рядків монет (${esc(S.exclude)}); старіших за дату — ${c.rmOld}; нерозпізнаних — ${c.bad}.</span>`;
+    `<span class="note">Очистка: історія ${+S.hist>0?`— останні <b>${+S.hist} дн.</b>`:'— вся'}${S.dateFrom?`, дані з ${esc(S.dateFrom)}`:''}${c.arch?` (подій з архіву: ${c.arch})`:''}; вирізано ${c.rmCut} подій (${esc(S.cutFrom)} — ${esc(S.cutTo)}); виключено ${c.rmEx} рядків монет (${esc(S.exclude)}); старіших за межу історії — ${c.rmOld}; нерозпізнаних — ${c.bad}.</span>`;
   // таблиця монет
   const q=R.q; let view=rows.filter(r=>!q||r.coin.toUpperCase().includes(q));
   const keyf={coin:r=>r.coin,n:r=>r.m.n,med:r=>r.m.med,cv:r=>r.m.cv??99,g0:r=>r.m.g0/r.m.n,g19:r=>r.m.g19/r.m.n,g35:r=>r.m.g35/r.m.n,g50:r=>r.m.g50/r.m.n,neg:r=>r.m.neg/r.m.n,min:r=>r.m.min,e:r=>r.m.e,pnl:r=>r.pnl,pnla:r=>r.pnla,L:r=>(r.L?r.L.n:0)/r.m.n,S:r=>(r.S?r.S.n:0)/r.m.n};
@@ -516,7 +553,7 @@ function coinModal(coin){
   const xh=XS.map(c=>`<th>${esc(c.label)}</th>`).join('');
   const evRows=a=>a.map(e=>`<tr><td class="l">${fDT(e.t)}</td><td class="l">${e.side}</td><td>${e.lev}x</td><td>${p1(e.sp)}</td><td class="${e.rb<(+S.negT||0)?'neg':e.rb>=S.good?'pos':''}">${p1(e.rb)}</td>${XS.map(c=>{const v=e.x?e.x[XALL.indexOf(c)]:null; return `<td>${fx(v,c.pct)}</td>`;}).join('')}</tr>`).join('');
   document.getElementById('mbox').innerHTML=
-    `<div style="display:flex;justify-content:space-between;align-items:center"><h2 style="font-size:18px">${esc(coin)} · ${esc(TAB)} · спайки ${(smax>0?`${smin}–${smax}%`:`від ${smin}%`).replace(/\./g,',')} · ${days>0?days+' дн.':'весь період'}</h2><button id="mclose">Закрити</button></div>`+
+    `<div style="display:flex;justify-content:space-between;align-items:center"><h2 style="font-size:18px">${esc(coin)} · ${esc(tabLabel(TAB))} · спайки ${(smax>0?`${smin}–${smax}%`:`від ${smin}%`).replace(/\./g,',')} · ${days>0?days+' дн.':'весь період'}</h2><button id="mclose">Закрити</button></div>`+
     `<div class="cards">${[[m.n,'подій'],[p1(m.med),'медіана'],[cvs(m.cv),'CV'],[P(m.neg,m.n),lNeg()],[P(m.g0,m.n),lG0()],[P(m.g19,m.n),lGood()],[P(m.g35,m.n),lG35()],[P(m.g50,m.n),lG50()],[sg(m.min),'мінімум'],[sg2(m.e),'E']].map(([v,l])=>`<div class="card"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('')}</div>`+
     `<div class="grid2">${tbl('По сторонах','Зріз',g)}${tbl('За розміром спайку','Спайк',bg)}${tbl(monthly?'По місяцях':'По днях',monthly?'Місяць':'День',dg)}`+
     `<div><h2>Найгірші події</h2><div class="tw"><table><thead><tr><th class="l">Дата</th><th class="l">Сторона</th><th>Плече</th><th>Спайк</th><th>Відкат</th>${xh}</tr></thead><tbody>${evRows(worst)}</tbody></table></div>`+
@@ -597,7 +634,7 @@ function syncControls(){
 }
 function buildSettings(){
   const box=document.getElementById('settings');
-  const GR=[['Дані',['dateFrom','cutFrom','cutTo','exclude']],['Пороги колонок',['negT','g0T','good','g35T','g50T']],['E (умовне)',['k','m']]];
+  const GR=[['Дані',['hist','dateFrom','cutFrom','cutTo','exclude']],['Пороги колонок',['negT','g0T','good','g35T','g50T']],['E (умовне)',['k','m']]];
   const F=new Map(SET_FIELDS.map(f=>[f[0],f]));
   const row=k=>{ const f=F.get(k); if(!f) return ''; const [,t,ty]=f; const lbl=t;
     return `<tr><td>${esc(lbl)}</td><td class="v"><input data-k="${k}" type="${ty}" ${ty==='number'?'step="any"':''} value="${esc(S[k])}"></td></tr>`; };
@@ -606,29 +643,57 @@ function buildSettings(){
   box.innerHTML='<tbody>'+GR.map(([g,ks])=>`<tr class="g"><td colspan="2">${g}</td></tr>`+ks.map(row).join('')).join('')+(rest.length?'<tr class="g"><td colspan="2">Інше</td></tr>'+rest.map(row).join(''):'')+'</tbody>';
   box.querySelectorAll('input').forEach(inp=>inp.onchange=()=>{ const k=inp.dataset.k; S[k]=inp.type==='number'?+String(inp.value).replace(',','.'):inp.value; saveSettings(); render(); });
 }
+function buildExch(){
+  const box=document.getElementById('exch'); if(!box) return; box.innerHTML='';
+  for(const [id,nm] of EXCH){ const b=document.createElement('button'); b.textContent=nm; if(id===EX) b.classList.add('on');
+    if(!SRCS[id].main) b.title='Посилання на таблицю '+nm+' ще не додано (setup.html)';
+    b.onclick=()=>selectExch(id); box.appendChild(b); }
+}
+async function selectExch(id){
+  if(id===EX&&BK[id].main) return;
+  EX=id; try{ localStorage.setItem('moonstats_ex',id); }catch(e){}
+  buildExch();
+  if(BK[id].main&&SRC&&SRC.type==='cfg'&&Date.now()-(BK[id].at||0)<60000) return showExch(id);
+  if(SRC&&SRC.type==='cfg') return refreshNow(true);
+  if(BK[id].main) return showExch(id);
+  noData('Таблиця '+exName(id)+' не підключена');
+}
+function noData(msg){
+  document.getElementById('fname').innerHTML='<span class="neg">'+esc(msg)+'</span>';
+  document.getElementById('app').style.display='none'; document.getElementById('tabs').innerHTML='';
+  const em=document.getElementById('empty'); em.style.display=''; em.textContent=msg;
+}
 function buildTabs(){
   const nav=document.getElementById('tabs'); nav.innerHTML='';
-  for(const t of TABS){ const b=document.createElement('button'); b.textContent=t.replace(/_Events$/i,'').replace(/^Events$/i,'Events'); b.title=t; if(t===TAB) b.classList.add('on'); b.onclick=()=>selectTab(t); nav.appendChild(b); }
+  for(const t of TABS){ const b=document.createElement('button'); b.textContent=tabShort(t); b.title=sheetOf(t); if(t===TAB) b.classList.add('on'); b.onclick=()=>selectTab(t); nav.appendChild(b); }
 }
 async function selectTab(t){
-  TAB=t; buildTabs(); syncControls();
-  if(!CACHE[t]){ document.getElementById('sum').textContent='Читаю аркуш '+t+'...'; document.getElementById('cards').innerHTML=''; document.getElementById('coins').innerHTML=''; document.getElementById('market').innerHTML='';
+  TAB=t; BK[exOf(t)].tab=t; buildTabs(); syncControls();
+  if(!CACHE[t]){ document.getElementById('sum').textContent='Читаю аркуш '+tabLabel(t)+'...'; document.getElementById('cards').innerHTML=''; document.getElementById('coins').innerHTML=''; document.getElementById('market').innerHTML='';
     await new Promise(r=>setTimeout(r,20));
     try{ await loadTab(t); }catch(e){ document.getElementById('sum').innerHTML='<span class="neg">Помилка: '+esc(e.message)+'</span>'; return; } }
   render();
 }
-async function openBuffer(buf,name,silent){
+function eventSheets(book){ return book.sheets.map(s=>s.name).filter(n=>/events/i.test(n.trim())&&!/^arhiv/i.test(n)); }
+async function openBuffer(buf,name,silent,ex){
+  ex=ex||EX;
   if(!silent) document.getElementById('fname').textContent='Відкриваю '+name+'...';
   const book=await openBook(buf);
-  const names=book.sheets.map(s=>s.name);
-  const tabs=names.filter(n=>/events$/i.test(n.trim())&&!/^arhiv/i.test(n));
-  if(!tabs.length) throw new Error('У файлі немає аркушів *Events. Аркуші: '+names.join(', '));
+  if(!eventSheets(book).length) throw new Error('У файлі немає аркушів *Events. Аркуші: '+book.sheets.map(s=>s.name).join(', '));
+  BK[ex].main=book; BK[ex].at=Date.now(); BK[ex].name=name;
+  for(const k in CACHE) if(exOf(k)===ex) delete CACHE[k];
+  if(ex===EX) await showExch(ex);
+}
+async function showExch(ex){
+  const book=BK[ex].main; if(!book) return;
+  const tabs=eventSheets(book).map(n=>tabKey(ex,n));
   tabs.sort((a,b)=>(isMain(b)-isMain(a)));
-  BOOK=book; FILE=name; CACHE={}; TABS=tabs;
-  document.getElementById('fname').textContent=name;
+  BOOK=book; FILE=BK[ex].name||exName(ex); TABS=tabs; buildExch();
+  document.getElementById('fname').textContent=FILE+(BK[ex].arch?' + архів':'')+(BK[ex].err?' · '+BK[ex].err:'');
   document.getElementById('empty').style.display='none'; document.getElementById('app').style.display='';
   const modalOpen=document.getElementById('modal').style.display==='flex';
-  await selectTab(TABS.includes(TAB)?TAB:TABS[0]);
+  const want=(BK[ex].tab&&TABS.includes(BK[ex].tab))?BK[ex].tab:TABS[0];
+  await selectTab(want);
   if(modalOpen&&LAST&&window._lastCoin) coinModal(window._lastCoin);
 }
 async function openFile(f){
@@ -666,9 +731,29 @@ function gsToUrl(u){
   if(m) return 'https://docs.google.com/spreadsheets/d/'+m[1]+'/export?format=xlsx';
   return u;
 }
+async function fetchXlsx(url){
+  const sep=url.includes('?')?'&':'?';
+  let r;
+  try{ r=await fetch(url+sep+'_t='+Date.now(),{cache:'no-store'}); }
+  catch(e){ throw new Error('не вдалося завантажити таблицю (немає інтернету або доступу). Перевір посилання; якщо не допоможе — опублікуй таблицю як .xlsx (Файл → Поділитися → Опублікувати в Інтернеті) і встав те посилання.'); }
+  if(!r.ok) throw new Error('Google відповів '+r.status+'. Перевір, що таблиця опублікована в Інтернеті як .xlsx.');
+  const buf=await r.arrayBuffer();
+  const head=new Uint8Array(buf.slice(0,2));
+  if(!(head[0]===0x50&&head[1]===0x4b)) throw new Error('за посиланням не xlsx (схоже, сторінка входу Google). Опублікуй таблицю як .xlsx (Файл → Поділитися → Опублікувати в Інтернеті) і встав те посилання.');
+  return buf;
+}
+const ARCH_TTL=6*3600000; // архів змінюється рідко: перечитуємо не частіше ніж раз на 6 год
+async function loadArch(ex){
+  const s=SRCS[ex], b=BK[ex];
+  if(!s.arch||(b.arch&&Date.now()-b.archAt<ARCH_TTL)) return;
+  setLive('завантажую архів '+exName(ex)+'...');
+  try{ b.arch=await openBook(await fetchXlsx(s.arch)); b.archAt=Date.now(); b.err=''; }
+  catch(e){ b.err='архів не завантажився: '+e.message; }
+}
 async function refreshNow(manual){
   if(!SRC||busy) return; busy=true;
   setLive('оновлюю...');
+  const ex=EX;
   try{
     let buf,name,stamp;
     if(SRC.type==='handle'){
@@ -677,21 +762,18 @@ async function refreshNow(manual){
       buf=await f.arrayBuffer(); name=f.name; SRC.lastMod=f.lastModified;
       stamp='файл змінено '+new Date(f.lastModified).toLocaleString('uk-UA');
     } else {
-      const sep=SRC.url.includes('?')?'&':'?';
-      let r;
-      try{ r=await fetch(SRC.url+sep+'_t='+Date.now(),{cache:'no-store'}); }
-      catch(e){ throw new Error('не вдалося завантажити таблицю (немає інтернету або доступу). Перевір посилання; якщо не допоможе — опублікуй таблицю як .xlsx (Файл → Поділитися → Опублікувати в Інтернеті) і встав те посилання.'); }
-      if(!r.ok) throw new Error('Google відповів '+r.status+'. Перевір, що таблиця опублікована в Інтернеті як .xlsx.');
-      buf=await r.arrayBuffer();
-      const head=new Uint8Array(buf.slice(0,2));
-      if(!(head[0]===0x50&&head[1]===0x4b)) throw new Error('за посиланням не xlsx (схоже, сторінка входу Google). Увійди в Google в цьому Chrome під акаунтом, що має доступ до таблиці, або опублікуй таблицю як .xlsx і встав те посилання.');
-      name='Moon_Scanner (Google Sheets)'; stamp='завантажено з Google';
+      const url=SRC.type==='cfg'?SRCS[ex].main:SRC.url;
+      if(!url) throw new Error('посилання на таблицю '+exName(ex)+' ще не додано. Додай його на сторінці setup.html.');
+      buf=await fetchXlsx(url);
+      if(SRC.type==='cfg') await loadArch(ex);
+      name='Moon_Scanner_'+exName(ex)+' (Google Sheets)'; stamp='завантажено з Google';
     }
-    await openBuffer(buf,name,true);
+    await openBuffer(buf,name,true,ex);
     const lastEv=LAST?fDT(LAST.last):'—';
     setLive('оновлено о '+hm()+' · '+stamp+' · остання подія '+lastEv);
-  }catch(e){ setLive('Помилка: '+e.message,true); if(!BOOK) document.getElementById('fname').innerHTML='<span class="neg">'+esc(e.message)+'</span>'; }
+  }catch(e){ setLive('Помилка: '+e.message,true); if(!BK[EX].main) noData(e.message); }
   busy=false;
+  if(EX!==ex&&SRC&&SRC.type==='cfg') setTimeout(()=>refreshNow(true),0); // біржу перемкнули під час завантаження
 }
 document.getElementById('linkfile').onclick=async()=>{
   if(!window.showOpenFilePicker){ toast('Цей браузер не вміє підв\'язувати файл'); return; }
@@ -721,7 +803,7 @@ let deb; const later=f=>{clearTimeout(deb);deb=setTimeout(f,250);};
 document.getElementById('smin').oninput=e=>later(()=>{const v=parseFloat(String(e.target.value).replace(',','.')); if(Number.isFinite(v)){S.spike[TAB]=v;saveSettings();render();}});
 document.getElementById('smax').oninput=e=>later(()=>{const v=parseFloat(String(e.target.value).replace(',','.')); S['smax_'+TAB]=Number.isFinite(v)?v:0; saveSettings(); render();});
 // повзунок періоду: 1…N днів, крайнє праве положення = «Все»
-function tabSpanDays(){ const c=CACHE[TAB]; if(!c||!c.ev.length) return 60; let mn=Infinity,mx=-Infinity; for(const e of c.ev){ if(e.t<mn) mn=e.t; if(e.t>mx) mx=e.t; } return Math.max(1,Math.ceil((mx-mn)/DAY)); }
+function tabSpanDays(){ if(!CACHE[TAB]) return 60; const c=cleaned(TAB); if(!c.ev.length) return 60; let mn=Infinity,mx=-Infinity; for(const e of c.ev){ if(e.t<mn) mn=e.t; if(e.t>mx) mx=e.t; } return Math.max(1,Math.ceil((mx-mn)/DAY)); }
 const DTICKS=[1,3,7,10,14,21,30,45,60,90];
 function dTicks(span){ return DTICKS.filter(d=>d<span).concat([span+1]); } // span+1 = «Все»
 function syncSlider(){
@@ -771,7 +853,9 @@ function forgetKey(){ try{ sessionStorage.removeItem(KEYSTORE); localStorage.rem
 async function tryKey(key){
   const cfg=await open_(key,window.MOON_CFG);
   if(!cfg||!cfg.url) throw new Error('bad');
-  KEY=key; VAULT.gs=cfg.url; LOGCFG=cfg.log&&cfg.k?{u:cfg.log,k:cfg.k}:null;
+  KEY=key; VAULT.gs=cfg.url;
+  SRCS.binance={main:gsToUrl(cfg.url),arch:cfg.arch?gsToUrl(cfg.arch):null};
+  SRCS.bybit={main:cfg.bybit?gsToUrl(cfg.bybit):null,arch:cfg.bybitArch?gsToUrl(cfg.bybitArch):null}; LOGCFG=cfg.log&&cfg.k?{u:cfg.log,k:cfg.k}:null;
   try{ VAULT.settings=JSON.parse(localStorage.getItem('moonstats_site')||'null'); }catch(e){ VAULT.settings=null; }
 }
 const NAMEKEY='moonstats_name';
@@ -802,7 +886,9 @@ function afterUnlock(ev){
   document.getElementById('lock').style.display='none';
   document.getElementById('shell').style.display='';
   S=loadSettings(); buildSettings();
-  SRC={type:'url',url:gsToUrl(VAULT.gs)}; startLive(); refreshNow(true);
+  try{ const e=localStorage.getItem('moonstats_ex'); if(e&&SRCS[e]&&SRCS[e].main) EX=e; }catch(e){}
+  buildExch();
+  SRC={type:'cfg'}; startLive(); refreshNow(true);
   const who=document.getElementById('whoami'); if(who) who.textContent=getName()||'?';
   let first=false; try{ first=!sessionStorage.getItem('moonstats_logged'); sessionStorage.setItem('moonstats_logged','1'); }catch(e){}
   if(ev==='вхід'||first) ping(ev==='вхід'?'вхід':'повернення'); else ping('онлайн');
