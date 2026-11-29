@@ -639,7 +639,7 @@ async function openFile(f){
 }
 
 // ---------- Живе оновлення: файл з ПК або Google Sheets ----------
-let SRC=null, liveTimer=null, watchTimer=null, busy=false;
+let SRC=null, liveTimer=null, watchTimer=null, busy=false, PENDING=false;
 const hm=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds());};
 function setLive(txt,bad){ const el=document.getElementById('livest'); el.innerHTML=bad?'<span class="neg">'+esc(txt)+'</span>':esc(txt); }
 function stopLive(){ clearInterval(liveTimer); clearInterval(watchTimer); SRC=null; document.getElementById('live').style.display='none'; }
@@ -667,7 +667,7 @@ function gsToUrl(u){
   return u;
 }
 async function refreshNow(manual){
-  if(!SRC||busy) return; busy=true;
+  if(!SRC||busy){ if(busy&&manual) PENDING=true; return; } busy=true; const MY=SRC;
   setLive('оновлюю...');
   try{
     let buf,name,stamp;
@@ -687,11 +687,14 @@ async function refreshNow(manual){
       if(!(head[0]===0x50&&head[1]===0x4b)) throw new Error('за посиланням не xlsx (схоже, сторінка входу Google). Увійди в Google в цьому Chrome під акаунтом, що має доступ до таблиці, або опублікуй таблицю як .xlsx і встав те посилання.');
       name='Moon_Scanner (Google Sheets)'; stamp='завантажено з Google';
     }
+    if(SRC!==MY){ busy=false; if(PENDING){PENDING=false; refreshNow(true);} return; }
+    if(MY.type==='url') name=EXN[EXCH]+' · '+name;
     await openBuffer(buf,name,true);
     const lastEv=LAST?fDT(LAST.last):'—';
     setLive('оновлено о '+hm()+' · '+stamp+' · остання подія '+lastEv);
-  }catch(e){ setLive('Помилка: '+e.message,true); if(!BOOK) document.getElementById('fname').innerHTML='<span class="neg">'+esc(e.message)+'</span>'; }
+  }catch(e){ if(SRC===MY){ setLive('Помилка: '+e.message,true); if(!BOOK) document.getElementById('fname').innerHTML='<span class="neg">'+esc(e.message)+'</span>'; } }
   busy=false;
+  if(PENDING){ PENDING=false; refreshNow(true); }
 }
 document.getElementById('linkfile').onclick=async()=>{
   if(!window.showOpenFilePicker){ toast('Цей браузер не вміє підв\'язувати файл'); return; }
@@ -700,11 +703,18 @@ document.getElementById('linkfile').onclick=async()=>{
     SRC={type:'handle',handle:h,lastMod:null}; startLive(); await refreshNow(true);
   }catch(e){ if(e.name!=='AbortError') toast('Не вдалося: '+e.message); }
 };
-document.getElementById('gsbtn').onclick=()=>{ const b=document.getElementById('gsbox'); b.style.display=b.style.display==='none'?'':'none'; try{ document.getElementById('gsurl').value=VAULT.gs||''; }catch(e){} };
+document.getElementById('gsbtn').onclick=()=>{ const b=document.getElementById('gsbox'); b.style.display=b.style.display==='none'?'':'none'; try{ document.getElementById('gsurl').value=VAULT.urls[EXCH]||''; }catch(e){} };
 document.getElementById('gsclose').onclick=()=>document.getElementById('gsbox').style.display='none';
 document.getElementById('gsgo').onclick=async()=>{
   const raw=document.getElementById('gsurl').value; const url=gsToUrl(raw); if(!url){toast('Встав посилання');return;}
-  VAULT.gs=raw; persist();
+  VAULT.urls[EXCH]=raw;
+  if(EXCH!=='binance'&&KEY){ // посилання іншої біржі: шифруємо ключем сайту і зберігаємо в цьому браузері
+    try{ const box=await seal(KEY,{url:raw}); localStorage.setItem('moonstats_ex_'+EXCH,JSON.stringify(box));
+      const g=document.getElementById('gsex'); g.style.display='';
+      g.innerHTML='Посилання збережено зашифрованим у цьому браузері. Щоб '+EXN[EXCH]+' працював на всіх пристроях, скопіюй цей рядок і надішли Claude (пароля в ньому немає): <button id="gsexcp">Копіювати</button><pre style="white-space:pre-wrap;word-break:break-all;font:11px var(--mono)">'+esc(JSON.stringify({ex:EXCH,box}))+'</pre>';
+      document.getElementById('gsexcp').onclick=()=>copy(JSON.stringify({ex:EXCH,box}));
+    }catch(e){}
+  }
   SRC={type:'url',url}; startLive(); await refreshNow(true);
   if(BOOK&&FILE==='Google Sheets') document.getElementById('gsbox').style.display='none';
 };
@@ -755,7 +765,32 @@ if(typeof DecompressionStream==='undefined'){ document.getElementById('empty').i
 
 
 // ================= Вхід за паролем (сайт) =================
-let VAULT={settings:null,gs:''}, KEY=null, LOGCFG=null;
+let VAULT={settings:null,urls:{}}, KEY=null, LOGCFG=null;
+// ---------- Біржі: у кожної своя таблиця ----------
+const EXN={binance:'Binance',bybit:'Bybit'};
+let EXCH=(()=>{ try{ const x=localStorage.getItem('moonstats_ex'); return EXN[x]?x:'binance'; }catch(e){ return 'binance'; } })();
+function paintEx(){ document.querySelectorAll('#exbar button').forEach(b=>b.classList.toggle('on',b.dataset.ex===EXCH)); }
+function setExchange(ex,first){
+  if(!EXN[ex]) return; const changed=ex!==EXCH; EXCH=ex; paintEx();
+  try{ localStorage.setItem('moonstats_ex',ex); }catch(e){}
+  if(!KEY) return;
+  if(changed||first){
+    stopLive(); BOOK=null; CACHE={}; LAST=null;
+    document.getElementById('app').style.display='none'; document.getElementById('empty').style.display='';
+    document.getElementById('fname').textContent='';
+  }
+  const raw=VAULT.urls[ex], g=document.getElementById('gsex');
+  if(!raw){
+    document.getElementById('empty').textContent='Для '+EXN[ex]+' ще немає таблиці. Встав посилання на опубліковану таблицю '+EXN[ex]+' (як .xlsx) у полі вгорі й натисни «Підключити».';
+    document.getElementById('gsbox').style.display=''; document.getElementById('gsurl').value='';
+    g.style.display=''; g.innerHTML='<b>'+EXN[ex]+':</b> посилання ще не задано.'; return;
+  }
+  g.style.display='none'; document.getElementById('gsbox').style.display='none';
+  document.getElementById('empty').textContent='Завантажую таблицю '+EXN[ex]+'...';
+  SRC={type:'url',url:gsToUrl(raw)}; startLive(); refreshNow(true);
+}
+document.querySelectorAll('#exbar button').forEach(b=>b.onclick=()=>{ if(b.dataset.ex!==EXCH) setExchange(b.dataset.ex); });
+paintEx();
 const te=new TextEncoder(), td=new TextDecoder();
 const b64=u=>btoa(String.fromCharCode(...u));
 const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -763,6 +798,7 @@ async function deriveKey(pw,salt){
   const base=await crypto.subtle.importKey('raw',te.encode(pw),'PBKDF2',false,['deriveKey']);
   return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:310000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},true,['encrypt','decrypt']);
 }
+async function seal(key,obj){ const iv=crypto.getRandomValues(new Uint8Array(12)); const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,te.encode(JSON.stringify(obj)))); return {iv:b64(iv),ct:b64(ct)}; }
 async function open_(key,box){ const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(box.iv)},key,unb64(box.ct)); return JSON.parse(td.decode(pt)); }
 function persist(){ try{ localStorage.setItem('moonstats_site',JSON.stringify(VAULT.settings)); }catch(e){} }
 const KEYSTORE='moonstats_site_key';
@@ -771,8 +807,13 @@ function forgetKey(){ try{ sessionStorage.removeItem(KEYSTORE); localStorage.rem
 async function tryKey(key){
   const cfg=await open_(key,window.MOON_CFG);
   if(!cfg||!cfg.url) throw new Error('bad');
-  KEY=key; VAULT.gs=cfg.url; LOGCFG=cfg.log&&cfg.k?{u:cfg.log,k:cfg.k}:null;
+  KEY=key; VAULT.urls={binance:cfg.url}; LOGCFG=cfg.log&&cfg.k?{u:cfg.log,k:cfg.k}:null;
   try{ VAULT.settings=JSON.parse(localStorage.getItem('moonstats_site')||'null'); }catch(e){ VAULT.settings=null; }
+  // таблиці інших бірж: спершу з config.js (MOON_CFG_EX, для всіх пристроїв), інакше збережене в цьому браузері
+  for(const ex of Object.keys(EXN)){ if(ex==='binance') continue;
+    let box=(window.MOON_CFG_EX||{})[ex]; if(cfg[ex]) { VAULT.urls[ex]=cfg[ex]; continue; }
+    if(!box){ try{ box=JSON.parse(localStorage.getItem('moonstats_ex_'+ex)||'null'); }catch(e){} }
+    if(box){ try{ const o=await open_(key,box); if(o&&o.url) VAULT.urls[ex]=o.url; }catch(e){} } }
 }
 const NAMEKEY='moonstats_name';
 function getName(){ try{ return localStorage.getItem(NAMEKEY)||''; }catch(e){ return ''; } }
@@ -802,7 +843,7 @@ function afterUnlock(ev){
   document.getElementById('lock').style.display='none';
   document.getElementById('shell').style.display='';
   S=loadSettings(); buildSettings();
-  SRC={type:'url',url:gsToUrl(VAULT.gs)}; startLive(); refreshNow(true);
+  setExchange(EXCH,true);
   const who=document.getElementById('whoami'); if(who) who.textContent=getName()||'?';
   let first=false; try{ first=!sessionStorage.getItem('moonstats_logged'); sessionStorage.setItem('moonstats_logged','1'); }catch(e){}
   if(ev==='вхід'||first) ping(ev==='вхід'?'вхід':'повернення'); else ping('онлайн');
