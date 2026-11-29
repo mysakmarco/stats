@@ -38,6 +38,10 @@ jobs:
         env:
           MOONSTATS_PASSWORD: ${{ secrets.MOONSTATS_PASSWORD }}
         run: |
+          if [ -z "$MOONSTATS_PASSWORD" ]; then
+            echo "::error::Немає секрету MOONSTATS_PASSWORD. Додай пароль сайту: Settings → Secrets and variables → Actions → New repository secret, потім запусти цей workflow вручну (Run workflow)."
+            exit 1
+          fi
           git config --global user.name "moonstats-bot"
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
           end=$(( $(date +%s) + 340*60 ))
