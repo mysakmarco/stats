@@ -1,0 +1,64 @@
+name: moonstats-data
+# Готує дані для сайту Moon Stats: качає таблиці бірж, розбирає їх і кладе
+# зашифровані компактні файли в гілку moonstats-data. Сайт вантажить їх замість .xlsx.
+# Потрібен секрет MOONSTATS_PASSWORD (пароль сайту): Settings → Secrets and variables → Actions.
+# GitHub запускає розклад нерегулярно, тому один запуск крутиться ~5 год 40 хв і
+# оновлює дані щохвилини сам. Гілка даних щоразу перезаписується одним комітом,
+# щоб репозиторій не роздувався.
+on:
+  schedule:
+    - cron: "41 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["moonstats/**", "config.js", ".github/workflows/moonstats-data.yml"]
+permissions:
+  contents: write
+concurrency:
+  group: moonstats-data
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Data dir
+        run: |
+          mkdir -p data
+          if git fetch -q --depth 1 origin moonstats-data; then
+            git --work-tree=data checkout FETCH_HEAD -- . || true
+            git reset -q
+          fi
+          ls -la data || true
+      - name: Build loop
+        env:
+          MOONSTATS_PASSWORD: ${{ secrets.MOONSTATS_PASSWORD }}
+        run: |
+          git config --global user.name "moonstats-bot"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          end=$(( $(date +%s) + 340*60 ))
+          while [ "$(date +%s)" -lt "$end" ]; do
+            start=$(date +%s)
+            # свіжий код і config.js з main
+            git fetch -q --depth 1 origin main && git checkout -q FETCH_HEAD -- moonstats/ config.js || true
+            if ! git diff --quiet HEAD FETCH_HEAD -- .github/workflows/moonstats-data.yml 2>/dev/null; then
+              echo "workflow changed in main, handing over"; break
+            fi
+            touch .stamp
+            timeout 10m node moonstats/build.mjs config.js data || echo "build failed"
+            changed=$(find data -type f -name '*.bin' -newer .stamp | wc -l)
+            if [ "$changed" -gt 0 ] || [ ! -f .pushed ]; then
+              rm -rf /tmp/pub && mkdir /tmp/pub && cp -r data/. /tmp/pub/
+              (
+                cd /tmp/pub && git init -q -b moonstats-data && git add -A &&
+                git commit -q -m "data $(date -u +%H:%M)" &&
+                git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:moonstats-data
+              ) && touch .pushed && echo "pushed ($changed files changed)"
+            fi
+            left=$(( 60 - ($(date +%s) - start) ))
+            if [ "$left" -gt 0 ]; then sleep "$left"; fi
+          done

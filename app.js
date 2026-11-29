@@ -170,6 +170,7 @@ function fx(v,pct){ if(v==null) return '—'; const a=Math.abs(v); const d=pct?2
 function xSel(){ const all=(CACHE[TAB]&&CACHE[TAB].xcols)||[]; const saved=(S.xcols||{})[TAB]; return saved?all.filter(c=>saved.includes(c.label)):all; }
 async function loadTab(name){
   if(CACHE[name]) return CACHE[name];
+  if(BOOK&&BOOK.server) return CACHE[name]=await BOOK.loadTab(name);
   const rows=await BOOK.readSheet(name);
   let hi=-1; for(let i=0;i<Math.min(rows.length,20);i++){ if((rows[i]||[]).some(c=>String(c??'').trim().toLowerCase()==='coin')){hi=i;break;} }
   if(hi<0) throw new Error(`На аркуші ${name} немає рядка заголовків (Date, Coin, ...)`);
@@ -619,7 +620,9 @@ async function selectTab(t){
 }
 async function openBuffer(buf,name,silent){
   if(!silent) document.getElementById('fname').textContent='Відкриваю '+name+'...';
-  const book=await openBook(buf);
+  await useBook(await openBook(buf),name);
+}
+async function useBook(book,name){
   const names=book.sheets.map(s=>s.name);
   const tabs=names.filter(n=>/events$/i.test(n.trim())&&!/^arhiv/i.test(n));
   if(!tabs.length) throw new Error('У файлі немає аркушів *Events. Аркуші: '+names.join(', '));
@@ -669,6 +672,10 @@ function gsToUrl(u){
 async function refreshNow(manual){
   if(!SRC||busy){ if(busy&&manual) PENDING=true; return; } busy=true; const MY=SRC;
   setLive('оновлюю...');
+  if(MY.type==='srv'){
+    try{ await refreshServer(MY); busy=false; if(PENDING){ PENDING=false; refreshNow(true); } return; }
+    catch(e){ console.warn('Moon Stats: готових даних з сервера немає, качаю таблицю напряму:',e); if(SRC!==MY){ busy=false; return; } setLive('сервер недоступний, качаю таблицю напряму...'); }
+  }
   try{
     let buf,name,stamp;
     if(SRC.type==='handle'){
@@ -688,13 +695,66 @@ async function refreshNow(manual){
       name='Moon_Scanner (Google Sheets)'; stamp='завантажено з Google';
     }
     if(SRC!==MY){ busy=false; if(PENDING){PENDING=false; refreshNow(true);} return; }
-    if(MY.type==='url') name=EXN[EXCH]+' · '+name;
+    if(MY.type!=='handle') name=EXN[EXCH]+' · '+name;
     await openBuffer(buf,name,true);
     const lastEv=LAST?fDT(LAST.last):'—';
     setLive('оновлено о '+hm()+' · '+stamp+' · остання подія '+lastEv);
   }catch(e){ if(SRC===MY){ setLive('Помилка: '+e.message,true); if(!BOOK) document.getElementById('fname').innerHTML='<span class="neg">'+esc(e.message)+'</span>'; } }
   busy=false;
   if(PENDING){ PENDING=false; refreshNow(true); }
+}
+// ---------- Готові дані з сервера (GitHub Actions → гілка moonstats-data) ----------
+// Сервер сам качає таблицю, розбирає і шифрує ключем сайту. Браузер вантажить лише
+// маленькі бінарні файли й тримає їх у кеші, тож відкривається одразу.
+const DATA_BASE='https://raw.githubusercontent.com/mysakmarco/stats/moonstats-data/';
+async function fetchBin(url){ const r=await fetch(url,{cache:'no-store'}); if(!r.ok) throw new Error('HTTP '+r.status); return new Uint8Array(await r.arrayBuffer()); }
+async function cachedBin(url){
+  let c=null;
+  try{ c=await caches.open('moonstats-v1'); const hit=await c.match(url); if(hit) return new Uint8Array(await hit.arrayBuffer()); }catch(e){ c=null; }
+  const r=await fetch(url); if(!r.ok) throw new Error('HTTP '+r.status);
+  const b=await r.arrayBuffer();
+  if(c){ try{ const base=url.split('?')[0]; for(const k of await c.keys()){ if(k.url.split('?')[0]===base&&k.url!==url) await c.delete(k); } await c.put(url,new Response(b.slice(0))); }catch(e){} }
+  return new Uint8Array(b);
+}
+async function unseal(u8){
+  if(!KEY) throw new Error('немає ключа');
+  if(u8[0]!==77||u8[1]!==83||u8[2]!==49) throw new Error('невідомий формат даних');
+  const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:u8.slice(3,15)},KEY,u8.slice(15));
+  const out=new Blob([pt]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return new Uint8Array(await new Response(out).arrayBuffer());
+}
+function decodeTab(u){
+  const hl=new DataView(u.buffer,u.byteOffset,u.byteLength).getUint32(0,true);
+  const H=JSON.parse(new TextDecoder().decode(u.subarray(4,4+hl)));
+  let base=4+hl; base+=(8-base%8)%8;
+  const C={}; for(const c of H.cols) C[c.key]=c;
+  const raw=(c,T)=>new T(u.buffer.slice(u.byteOffset+base+c.off,u.byteOffset+base+c.off+c.len));
+  const nums=c=>{ const n=H.n, out=new Array(n);
+    if(c.dec<0){ const a=raw(c,Float64Array); for(let i=0;i<n;i++) out[i]=Number.isNaN(a[i])?null:a[i]; }
+    else { const a=raw(c,Int32Array), k=10**c.dec; for(let i=0;i<n;i++) out[i]=a[i]===-2147483648?null:a[i]/k; }
+    return out; };
+  const td_=raw(C.t,Int32Array), ci=raw(C.c,C.c.w===4?Uint32Array:Uint16Array), li=raw(C.l,Uint16Array), si=raw(C.s,Uint16Array);
+  const sp=nums(C.sp), rb=nums(C.rb), X=H.xcols.map((_,j)=>nums(C['x'+j]));
+  const cu=H.coins.map(c=>c.toUpperCase());
+  const ev=new Array(H.n); let t=0;
+  for(let i=0;i<H.n;i++){ t+=td_[i]; const x=new Array(X.length); for(let j=0;j<X.length;j++) x[j]=X[j][i];
+    ev[i]={t:t*1000,coin:H.coins[ci[i]],cu:cu[ci[i]],side:H.sides[si[i]],lev:H.levs[li[i]],sp:sp[i],rb:rb[i],x}; }
+  return {ev,bad:H.bad,xcols:H.xcols};
+}
+async function openServer(idx,ex){
+  const sig=idx.tabs.map(t=>t.h).join(',');
+  const book={server:true,sig,sheets:idx.tabs.map(t=>({name:t.name})),
+    loadTab:async name=>{ const t=idx.tabs.find(x=>x.name===name); return decodeTab(await unseal(await cachedBin(DATA_BASE+ex+'/'+t.file+'?h='+t.h))); }};
+  await useBook(book,EXN[ex]+' · дані з сервера');
+}
+async function refreshServer(MY){
+  const idx=JSON.parse(td.decode(await unseal(await fetchBin(DATA_BASE+MY.ex+'/index.bin?_t='+Date.now()))));
+  if(SRC!==MY) return;
+  const ch=idx.changed?' · дані змінились о '+new Date(idx.changed).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'}):'';
+  if(BOOK&&BOOK.server&&BOOK.sig===idx.tabs.map(t=>t.h).join(',')){ setLive('без змін, перевірено о '+hm()+ch); return; }
+  try{ localStorage.setItem('moonstats_idx_'+MY.ex,JSON.stringify(idx)); }catch(e){}
+  await openServer(idx,MY.ex);
+  setLive('оновлено о '+hm()+ch+' · остання подія '+(LAST?fDT(LAST.last):'—'));
 }
 document.getElementById('linkfile').onclick=async()=>{
   if(!window.showOpenFilePicker){ toast('Цей браузер не вміє підв\'язувати файл'); return; }
@@ -789,7 +849,11 @@ function setExchange(ex,first){
   }
   g.style.display='none'; document.getElementById('gsbox').style.display='none';
   document.getElementById('empty').textContent='Завантажую таблицю '+EXN[ex]+'...';
-  SRC={type:'url',url:gsToUrl(raw)}; startLive(); refreshNow(true);
+  // спершу готові дані з сервера (GitHub Actions), таблиця напряму — лише запасний варіант
+  const my=SRC={type:'srv',ex,url:gsToUrl(raw)}; startLive();
+  let cached=null; try{ cached=JSON.parse(localStorage.getItem('moonstats_idx_'+ex)||'null'); }catch(e){}
+  if(cached&&cached.tabs) openServer(cached,ex).catch(()=>{}).then(()=>{ if(SRC===my) refreshNow(true); });
+  else refreshNow(true);
 }
 document.querySelectorAll('#exbar button').forEach(b=>b.onclick=()=>{ if(b.dataset.ex!==EXCH) setExchange(b.dataset.ex); });
 paintEx();

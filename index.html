@@ -180,7 +180,7 @@ th.xm,td.xm{color:var(--xm)}
   <div id="drop">або перетягни файл сюди</div>
   <span id="fname" class="muted"></span>
   <span style="margin-left:auto;display:flex;gap:6px"><button id="chpw" style="display:none"></button><span class="muted" style="align-self:center">Ви: <b id="whoami"></b></span><select id="theme" title="Тема оформлення"><option value="dark">Тема: темна</option><option value="black">Тема: чорна</option><option value="light">Тема: світла</option></select><button id="lockbtn">Заблокувати</button></span>
-  <span id="live" class="muted" style="display:none"><select id="every" title="Як часто оновлювати"><option value="1">кожну 1 хв</option><option value="5" selected>кожні 5 хв</option><option value="15">кожні 15 хв</option><option value="30">кожні 30 хв</option></select>
+  <span id="live" class="muted" style="display:none"><select id="every" title="Як часто оновлювати"><option value="1" selected>кожну 1 хв</option><option value="5">кожні 5 хв</option><option value="15">кожні 15 хв</option><option value="30">кожні 30 хв</option></select>
     <button id="refresh">Оновити зараз</button> <button id="unlink">Відв'язати</button> <span id="livest"></span></span>
 </header>
 <div id="chbox" style="display:none;padding:12px 18px;background:var(--panel);border-bottom:1px solid var(--line)"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input id="ch1" type="password" placeholder="новий пароль"><input id="ch2" type="password" placeholder="повтори"><button id="chgo" class="on">Зберегти</button><span id="chmsg" class="muted"></span></div></div>
@@ -302,6 +302,6 @@ document.querySelectorAll('#pages button').forEach(b=>b.onclick=()=>{ if(locatio
 addEventListener('hashchange',show); show();})();
 </script>
 <script src="config.js?v=20261116b"></script>
-<script src="app.js?v=20261129b"></script>
+<script src="app.js?v=20261129c"></script>
 </body>
 </html>
