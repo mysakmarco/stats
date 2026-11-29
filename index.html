@@ -189,10 +189,12 @@ th.xm,td.xm{color:var(--xm)}
   Google сам оновлює опубліковану версію при змінах (із затримкою до ~5 хв). Увага: опубліковане посилання може відкрити будь-хто, у кого воно є.
   У розширенні можна спершу спробувати звичайне посилання на таблицю (з адресного рядка): якщо ти увійшов у Google в цьому Chrome і маєш доступ, воно може завантажитись без публікації.</div>
 </div>
+<nav id="pages"><button data-p="table">Моя таблиця</button><button data-p="toplist">TopList</button></nav>
 <nav id="tabs"></nav>
 <main>
   <div id="empty">Завантажую таблицю... Якщо дані не з'явились, натисни «Оновити зараз» або відкрий xlsx вручну.</div>
   <div id="app" style="display:none">
+    <div id="pg-table" class="pg">
     <div class="controls ctl">
       <div class="ctl-row">
         <div class="ctl-sec">Дані</div>
@@ -240,6 +242,18 @@ th.xm,td.xm{color:var(--xm)}
     </section>
 
     <section>
+      <h2>Список монет</h2>
+      <div class="lists" id="lists"></div>
+    </section>
+
+    <details open>
+      <summary>Ринок: сторони, розмір спайку, плече, дні</summary>
+      <div class="grid2" id="market"></div>
+    </details>
+    </div>
+
+    <div id="pg-toplist" class="pg">
+    <section style="margin-top:0">
       <div style="display:flex;justify-content:space-between;align-items:end;gap:10px;flex-wrap:wrap">
         <h2 id="tltitle">TopList (profit / hypLoss)</h2>
         <div class="grp"><label class="xchk"><input id="tlall" type="checkbox"> показати й ті, що не пройшли</label><button id="tlcopy">Копіювати таблицю (Markdown)</button></div>
@@ -249,16 +263,7 @@ th.xm,td.xm{color:var(--xm)}
       <div class="lists" id="tllists" style="margin-top:10px"></div>
       <div class="note" id="tlnote"></div>
     </section>
-
-    <section>
-      <h2>Список монет</h2>
-      <div class="lists" id="lists"></div>
-    </section>
-
-    <details open>
-      <summary>Ринок: сторони, розмір спайку, плече, дні</summary>
-      <div class="grid2" id="market"></div>
-    </details>
+    </div>
 
   </div>
 </main>
@@ -280,6 +285,16 @@ th.xm,td.xm{color:var(--xm)}
 (function(){const sel=document.getElementById('theme'),root=document.documentElement;
 sel.value=root.dataset.theme||'dark';
 sel.onchange=()=>{const t=sel.value; if(t==='dark') delete root.dataset.theme; else root.dataset.theme=t; try{localStorage.setItem('moonstats_theme',t);}catch(e){}};})();
+// окремі сторінки: #table — моя таблиця, #toplist — TopList (у кожної своє посилання)
+(function(){const P=['table','toplist'];
+function show(){let p=location.hash.slice(1); if(!P.includes(p)){ try{p=localStorage.getItem('moonstats_page');}catch(e){} if(!P.includes(p)) p='table'; }
+  P.forEach(x=>{document.getElementById('pg-'+x).style.display=x===p?'':'none';});
+  document.querySelectorAll('#pages button').forEach(b=>b.classList.toggle('on',b.dataset.p===p));
+  document.getElementById('gear').style.display=p==='table'?'':'none';
+  if(p!=='table') document.getElementById('colpanel').classList.remove('open');
+  try{localStorage.setItem('moonstats_page',p);}catch(e){}}
+document.querySelectorAll('#pages button').forEach(b=>b.onclick=()=>{ if(location.hash!=='#'+b.dataset.p) location.hash=b.dataset.p; else show(); window.scrollTo(0,0); });
+addEventListener('hashchange',show); show();})();
 </script>
 <script src="config.js?v=20261116b"></script>
 <script src="app.js?v=20261119j"></script>
