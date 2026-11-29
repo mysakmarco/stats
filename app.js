@@ -767,7 +767,9 @@ if(typeof DecompressionStream==='undefined'){ document.getElementById('empty').i
 // ================= Вхід за паролем (сайт) =================
 let VAULT={settings:null,urls:{}}, KEY=null, LOGCFG=null;
 // ---------- Біржі: у кожної своя таблиця ----------
-const EXN={binance:'Binance',bybit:'Bybit'};
+// біржі, які підтримує MoonBot
+const EXN={binance:'Binance',bybit:'Bybit',okx:'OKX',bitget:'Bitget',gate:'Gate',htx:'HTX',hyperliquid:'Hyperliquid'};
+document.getElementById('exbar').insertAdjacentHTML('beforeend',Object.entries(EXN).map(([k,v])=>`<button data-ex="${k}">${v}</button>`).join(''));
 let EXCH=(()=>{ try{ const x=localStorage.getItem('moonstats_ex'); return EXN[x]?x:'binance'; }catch(e){ return 'binance'; } })();
 function paintEx(){ document.querySelectorAll('#exbar button').forEach(b=>b.classList.toggle('on',b.dataset.ex===EXCH)); }
 function setExchange(ex,first){
