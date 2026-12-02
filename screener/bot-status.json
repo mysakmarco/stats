@@ -1,10 +1,10 @@
 {
- "at": "2026-12-02T17:54:22.949Z",
- "status": "Bitget + OKX + Gate + HTX + KuCoin + BingX + MEXC + Hyperliquid + BloFin + WOO X (не відповідає: Binance, Bybit) · 19:54 · перевірено 131, без тренду 44, ринок закритий 1 · нових сетапів: 3",
+ "at": "2026-12-02T17:59:22.575Z",
+ "status": "Bitget + OKX + Gate + HTX + KuCoin + BingX + MEXC + Hyperliquid + BloFin + WOO X (не відповідає: Binance, Bybit) · 19:59 · перевірено 132, без тренду 43, ринок закритий 1, помилок 1",
  "ok": true,
  "exchange": "Bitget + OKX + Gate + HTX + KuCoin + BingX + MEXC + Hyperliquid + BloFin + WOO X (не відповідає: Binance, Bybit)",
- "signals": 71,
- "enterNow": 3,
+ "signals": 72,
+ "enterNow": 0,
  "diag": {
   "trad": {
    "EURUSDUSDT": "bitget",
@@ -87,7 +87,7 @@
   }
  },
  "push": {
-  "at": "2026-12-02T17:54:22.947Z",
+  "at": "2026-12-02T17:59:22.573Z",
   "subs": 0,
   "sent": 0,
   "fail": 0,
