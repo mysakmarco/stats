@@ -203,6 +203,13 @@ body.colresizing{cursor:col-resize;user-select:none}
 .zoom button:last-child{border-radius:0 7px 7px 0}
 .zoom button+button{border-left:none}
 #tzval{min-width:58px;font-variant-numeric:tabular-nums}
+#coins tbody td{height:var(--rh,auto)}
+#coins tbody td:first-child{position:relative}
+#coins .rrz{position:absolute;left:0;right:0;bottom:-1px;height:7px;cursor:row-resize;z-index:3;touch-action:none}
+#coins .rrz::after{content:"";position:absolute;left:20%;right:20%;bottom:2px;height:2px;border-radius:2px;background:transparent;transition:background .12s}
+#coins tr:hover .rrz::after{background:var(--sep2)}
+#coins .rrz:hover::after,body.rowresizing #coins .rrz::after{background:var(--exc)}
+body.rowresizing{cursor:row-resize;user-select:none}
 </style>
 </head>
 <body>
@@ -280,7 +287,7 @@ body.colresizing{cursor:col-resize;user-select:none}
         <div class="tblcol">
         <div style="display:flex;justify-content:space-between;align-items:end;gap:10px;flex-wrap:wrap">
           <h2 id="toptitle">Топ-лист</h2>
-          <div class="grp"><span class="zoom" title="Масштаб таблиці (також Ctrl + коліщатко над таблицею)"><button id="tzminus">−</button><button id="tzval" title="Повернути 100%">100%</button><button id="tzplus">+</button></span><button id="colwreset" title="Повернути автоматичну ширину колонок">Авто-ширина колонок</button><button id="copymd">Копіювати таблицю (Markdown)</button></div>
+          <div class="grp"><span class="zoom" title="Масштаб таблиці (також Ctrl + коліщатко над таблицею)"><button id="tzminus">−</button><button id="tzval" title="Повернути 100%">100%</button><button id="tzplus">+</button></span><button id="colwreset" title="Повернути автоматичну ширину колонок і висоту рядків">Авто-розмір</button><button id="copymd">Копіювати таблицю (Markdown)</button></div>
         </div>
         <div class="tw"><table id="coins"></table></div>
         </div>
@@ -353,6 +360,6 @@ document.querySelectorAll('#pages button').forEach(b=>b.onclick=()=>{ if(locatio
 addEventListener('hashchange',show); show();})();
 </script>
 <script src="config.js?v=20261116b"></script>
-<script src="app.js?v=20261203b"></script>
+<script src="app.js?v=20261203c"></script>
 </body>
 </html>

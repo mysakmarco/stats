@@ -313,7 +313,7 @@ function render(){
     shown.map(r=>`<tr class="click" data-c="${esc(r.coin)}">${cols.map(([k])=>cell[k](r)).join('')}</tr>`).join('')+'</tbody>';
   buildColPanel(); applyColW();
   document.querySelectorAll('#coins th').forEach(th=>th.onclick=()=>{if(Date.now()-COLDRAG<400)return; const k=th.dataset.k; if(k==='lev')return; if(k==='rank')return; if(sortKey===k) sortDir=-sortDir; else {sortKey=k; sortDir=(k==='coin'||k==='cv'||k==='neg')?1:-1;} render();});
-  document.querySelectorAll('#coins tr.click').forEach(tr=>tr.onclick=()=>coinModal(tr.dataset.c));
+  document.querySelectorAll('#coins tr.click').forEach(tr=>tr.onclick=()=>{ if(Date.now()-COLDRAG<400) return; coinModal(tr.dataset.c); });
   document.getElementById('coinnote').innerHTML=`Монети з N &lt; ${minN} не показані: ${skC} монет, ${skE} подій. Клік по монеті — детальна статистика. Клік по заголовку — сортування, # — номер рядка в поточному сортуванні.`;
   const tot=rows.reduce((s,r)=>s+r.m.n,0)+skE;
 
@@ -564,10 +564,24 @@ document.getElementById('cp-close').onclick=()=>document.getElementById('colpane
 const COLW_KEY='moonstats_colw', TZ_KEY='moonstats_tz';
 let COLW=(()=>{ try{ return JSON.parse(localStorage.getItem(COLW_KEY)||'{}')||{}; }catch(e){ return {}; } })();
 let TZ=(()=>{ try{ const z=+localStorage.getItem(TZ_KEY); return z>=0.6&&z<=2?z:1; }catch(e){ return 1; } })();
-let COLDRAG=0; // час останнього перетягування: щоб клік після нього не сортував колонку
+let COLDRAG=0;
+// висота рядків (одна на всі рядки, бо вони пересортовуються); 0 = авто
+const ROWH_KEY='moonstats_rowh';
+let ROWH=(()=>{ try{ const h=+localStorage.getItem(ROWH_KEY); return h>=18&&h<=200?h:0; }catch(e){ return 0; } })();
+function applyRowH(){ document.documentElement.style.setProperty('--rh',ROWH?ROWH*TZ+'px':'auto'); }
+function saveRowH(){ try{ if(ROWH) localStorage.setItem(ROWH_KEY,ROWH); else localStorage.removeItem(ROWH_KEY); }catch(e){} }
+function startRowResize(e,tr){
+  if(e.button!==0) return; e.preventDefault(); e.stopPropagation();
+  const y0=e.clientY, h0=tr.getBoundingClientRect().height;
+  document.body.classList.add('rowresizing');
+  const mv=ev=>{ ROWH=Math.min(200,Math.max(18,h0+ev.clientY-y0))/TZ; applyRowH(); };
+  const up=()=>{ removeEventListener('pointermove',mv); removeEventListener('pointerup',up); removeEventListener('pointercancel',up);
+    document.body.classList.remove('rowresizing'); COLDRAG=Date.now(); saveRowH(); };
+  addEventListener('pointermove',mv); addEventListener('pointerup',up); addEventListener('pointercancel',up);
+} // час останнього перетягування: щоб клік після нього не сортував колонку
 function saveColW(){ try{ localStorage.setItem(COLW_KEY,JSON.stringify(COLW)); }catch(e){} }
 function applyTZ(){ document.documentElement.style.setProperty('--tz',TZ); const b=document.getElementById('tzval'); if(b) b.textContent=Math.round(TZ*100)+'%'; }
-function setTZ(z){ TZ=Math.min(2,Math.max(0.6,Math.round(z*10)/10)); try{ localStorage.setItem(TZ_KEY,TZ); }catch(e){} applyTZ(); applyColW(); }
+function setTZ(z){ TZ=Math.min(2,Math.max(0.6,Math.round(z*10)/10)); try{ localStorage.setItem(TZ_KEY,TZ); }catch(e){} applyTZ(); applyRowH(); applyColW(); }
 function coinThs(){ const t=document.getElementById('coins'); return t&&t.tHead?[...t.tHead.rows[0].cells]:[]; }
 function applyColW(){
   const t=document.getElementById('coins'), ths=coinThs(); if(!ths.length) return;
@@ -577,6 +591,14 @@ function applyColW(){
     h.addEventListener('click',e=>e.stopPropagation());
     h.addEventListener('dblclick',e=>{ e.stopPropagation(); fitCol(th.dataset.k); });
     th.appendChild(h); });
+  // ручка висоти рядка — у першій клітинці кожного рядка (як номери рядків в Excel)
+  if(t.tBodies[0]) [...t.tBodies[0].rows].forEach(tr=>{ const td=tr.cells[0]; if(!td||td.querySelector('.rrz')) return;
+    const h=document.createElement('span'); h.className='rrz'; h.title='Тягни: висота рядків · подвійний клік: авто';
+    h.addEventListener('pointerdown',e=>startRowResize(e,tr));
+    h.addEventListener('click',e=>e.stopPropagation());
+    h.addEventListener('dblclick',e=>{ e.stopPropagation(); ROWH=0; saveRowH(); applyRowH(); COLDRAG=Date.now(); });
+    td.appendChild(h); });
+  applyRowH();
   const cg=t.querySelector('colgroup'); if(cg) cg.remove();
   t.classList.remove('fixedw'); t.style.width='';
   if(!ths.some(th=>COLW[th.dataset.k])) return;
@@ -607,7 +629,7 @@ function fitCol(k){
   const th=t.querySelector(`thead th[data-k="${k}"]`); if(th) COLW[k]=th.getBoundingClientRect().width/TZ+2;
   COLDRAG=Date.now(); saveColW(); applyColW();
 }
-function resetColW(){ COLW={}; saveColW(); applyColW(); }
+function resetColW(){ COLW={}; saveColW(); ROWH=0; saveRowH(); applyColW(); }
 document.getElementById('tzminus').onclick=()=>setTZ(TZ-0.1);
 document.getElementById('tzplus').onclick=()=>setTZ(TZ+0.1);
 document.getElementById('tzval').onclick=()=>setTZ(1);
