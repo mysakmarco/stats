@@ -829,9 +829,10 @@ let VAULT={settings:null,urls:{}}, KEY=null, LOGCFG=null;
 // ---------- Біржі: у кожної своя таблиця ----------
 // біржі, які підтримує MoonBot
 const EXN={binance:'Binance',bybit:'Bybit',okx:'OKX',bitget:'Bitget',gate:'Gate',htx:'HTX',hyperliquid:'Hyperliquid'};
-document.getElementById('exbar').insertAdjacentHTML('beforeend',Object.entries(EXN).map(([k,v])=>`<button data-ex="${k}">${v}</button>`).join(''));
+document.getElementById('exbar').insertAdjacentHTML('beforeend',Object.entries(EXN).map(([k,v])=>`<button data-ex="${k}"><img src="logos/${k}.png" alt="" width="22" height="22">${v}</button>`).join(''));
 let EXCH=(()=>{ try{ const x=localStorage.getItem('moonstats_ex'); return EXN[x]?x:'binance'; }catch(e){ return 'binance'; } })();
-function paintEx(){ document.querySelectorAll('#exbar button').forEach(b=>b.classList.toggle('on',b.dataset.ex===EXCH)); }
+function paintEx(){ document.querySelectorAll('#exbar button').forEach(b=>{ const on=b.dataset.ex===EXCH; b.classList.toggle('on',on);
+  if(on){ const c=getComputedStyle(b).getPropertyValue('--ex').trim(); if(c) document.documentElement.style.setProperty('--exc',c); } }); }
 function setExchange(ex,first){
   if(!EXN[ex]) return; const changed=ex!==EXCH; EXCH=ex; paintEx();
   try{ localStorage.setItem('moonstats_ex',ex); }catch(e){}

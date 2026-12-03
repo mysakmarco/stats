@@ -5,11 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Moon Stats</title>
 <link rel="icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap">
 <script>try{var t=localStorage.getItem('moonstats_theme');if(t&&t!=='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
 <style>
 :root{
   --bg:#0f1115;--panel:#171a21;--panel2:#1e222b;--line:#2a2f3a;--text:#e6e8ec;--muted:#8a91a0;
-  --acc:#4c8dff;--good:#3fb27f;--warn:#d9a441;--bad:#e05d5d;--mono:ui-monospace,SFMono-Regular,Consolas,monospace;
+  --acc:#4c8dff;--good:#3fb27f;--warn:#d9a441;--bad:#e05d5d;--mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Consolas,monospace;
+  --sans:"Onest",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--exc:var(--acc);
   --hov:#1b1f27;--hov2:#1f2430;--stripe:rgba(255,255,255,.025);--cell:#e9ecf1;--sep:#2f3542;--sep2:#3a4150;
   --btnhov:#3d4452;--dim:#6c7486;--dim2:#7d8597;--xm:#b9c3d6;--pre:#cfd3da;--shadow:rgba(0,0,0,.4);--overlay:rgba(0,0,0,.6);
   color-scheme:dark;
@@ -28,7 +31,7 @@
   color-scheme:light;
 }
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 var(--sans);font-feature-settings:"tnum" 1}
 header{display:none!important;display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line);background:var(--panel)}
 h1{font-size:17px;margin:0 12px 0 0;font-weight:650;letter-spacing:.2px}
 .muted{color:var(--muted)}
@@ -42,9 +45,38 @@ input[type=number]{width:76px}
 nav{display:flex;gap:4px;padding:10px 18px 0;border-bottom:1px solid var(--line);background:var(--panel)}
 nav button{border-radius:8px 8px 0 0;border-bottom:none;padding:8px 16px}
 nav button.on{background:var(--bg);color:var(--text);border-color:var(--line);font-weight:600;position:relative;top:1px}
-#exbar{display:flex;gap:6px;align-items:center;padding:8px 18px;background:var(--bg);border-bottom:1px solid var(--line)}
-#exbar button{padding:6px 16px;font-weight:600}
-#exbar .muted{margin-right:6px;font-size:12px;text-transform:uppercase;letter-spacing:.8px}
+/* біржі: логотип + підсвітка кольором бренду */
+#exbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 18px;background:var(--panel);border-bottom:1px solid var(--line)}
+#exbar .muted{margin-right:8px;font-size:11px;text-transform:uppercase;letter-spacing:1.2px;font-weight:600;color:var(--dim)}
+#exbar button{--ex:var(--acc);display:inline-flex;align-items:center;gap:9px;padding:6px 15px 6px 7px;border-radius:999px;
+  background:var(--panel2);border:1px solid var(--line);color:var(--muted);font-weight:600;font-size:14px;letter-spacing:.1px;
+  transition:border-color .15s,background-color .15s,color .15s,box-shadow .15s,transform .15s}
+#exbar button img{width:22px;height:22px;border-radius:7px;flex:none;transition:transform .2s}
+#exbar button:hover{border-color:var(--ex);color:var(--text);background:color-mix(in srgb,var(--ex) 9%,var(--panel2));
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--ex) 16%,transparent)}
+#exbar button:hover img{transform:scale(1.08)}
+#exbar button.on{border-color:var(--ex);color:var(--ex);background:color-mix(in srgb,var(--ex) 15%,var(--panel2));
+  box-shadow:0 0 0 1px var(--ex) inset,0 0 18px -3px color-mix(in srgb,var(--ex) 60%,transparent)}
+#exbar button:focus-visible{outline:2px solid var(--ex);outline-offset:2px}
+#exbar [data-ex=binance]{--ex:#F0B90B}
+#exbar [data-ex=bybit]{--ex:#F7A600}
+#exbar [data-ex=okx]{--ex:#FFFFFF}
+#exbar [data-ex=bitget]{--ex:#00E0F0}
+#exbar [data-ex=gate]{--ex:#2E6BFF}
+#exbar [data-ex=htx]{--ex:#2B9AF3}
+#exbar [data-ex=hyperliquid]{--ex:#97FCE4}
+:root[data-theme=light] #exbar [data-ex=okx]{--ex:#111}
+:root[data-theme=light] #exbar button.on{color:var(--text)}
+/* сторінки: сегментований перемикач */
+#pages{gap:4px;padding:10px 18px;border-bottom:1px solid var(--line)}
+#pages button{border-radius:9px;border:1px solid transparent;background:transparent;color:var(--muted);padding:7px 16px;font-weight:600}
+#pages button:hover{color:var(--text);background:var(--panel2)}
+#pages button.on{background:var(--panel2);border-color:var(--line);color:var(--text);top:0}
+/* вкладки типів: підкреслення кольором обраної біржі */
+#tabs{gap:22px;padding:0 18px}
+#tabs button{background:none;border:none;border-bottom:2px solid transparent;border-radius:0;padding:11px 2px 9px;color:var(--muted);font-weight:600}
+#tabs button:hover{color:var(--text)}
+#tabs button.on{background:none;color:var(--text);border-bottom-color:var(--exc);top:1px}
 main{padding:14px 18px 40px;max-width:1500px}
 .controls{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
 .grp{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
@@ -289,7 +321,7 @@ th.xm,td.xm{color:var(--xm)}
 <script>
 (function(){const sel=document.getElementById('theme'),root=document.documentElement;
 sel.value=root.dataset.theme||'dark';
-sel.onchange=()=>{const t=sel.value; if(t==='dark') delete root.dataset.theme; else root.dataset.theme=t; try{localStorage.setItem('moonstats_theme',t);}catch(e){}};})();
+sel.onchange=()=>{const t=sel.value; if(t==='dark') delete root.dataset.theme; else root.dataset.theme=t; try{localStorage.setItem('moonstats_theme',t);}catch(e){} if(window.paintEx) paintEx();};})();
 // окремі сторінки: #table — моя таблиця, #toplist — TopList (у кожної своє посилання)
 (function(){const P=['table','toplist'];
 function show(){let p=location.hash.slice(1); if(!P.includes(p)){ try{p=localStorage.getItem('moonstats_page');}catch(e){} if(!P.includes(p)) p='table'; }
@@ -302,6 +334,6 @@ document.querySelectorAll('#pages button').forEach(b=>b.onclick=()=>{ if(locatio
 addEventListener('hashchange',show); show();})();
 </script>
 <script src="config.js?v=20261116b"></script>
-<script src="app.js?v=20261129c"></script>
+<script src="app.js?v=20261203a"></script>
 </body>
 </html>
