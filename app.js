@@ -311,8 +311,8 @@ function render(){
   document.getElementById('coins').innerHTML=
     `<thead><tr>${cols.map(([k,t,cl])=>`<th class="${cl||''} ${sortKey===k?'sorted':''}" data-k="${k}"${cl==='xm'?' title="медіана по подіях монети"':''}>${t}${sortKey===k?(sortDir<0?' ↓':' ↑'):''}</th>`).join('')}</tr></thead><tbody>`+
     shown.map(r=>`<tr class="click" data-c="${esc(r.coin)}">${cols.map(([k])=>cell[k](r)).join('')}</tr>`).join('')+'</tbody>';
-  buildColPanel();
-  document.querySelectorAll('#coins th').forEach(th=>th.onclick=()=>{const k=th.dataset.k; if(k==='lev')return; if(k==='rank')return; if(sortKey===k) sortDir=-sortDir; else {sortKey=k; sortDir=(k==='coin'||k==='cv'||k==='neg')?1:-1;} render();});
+  buildColPanel(); applyColW();
+  document.querySelectorAll('#coins th').forEach(th=>th.onclick=()=>{if(Date.now()-COLDRAG<400)return; const k=th.dataset.k; if(k==='lev')return; if(k==='rank')return; if(sortKey===k) sortDir=-sortDir; else {sortKey=k; sortDir=(k==='coin'||k==='cv'||k==='neg')?1:-1;} render();});
   document.querySelectorAll('#coins tr.click').forEach(tr=>tr.onclick=()=>coinModal(tr.dataset.c));
   document.getElementById('coinnote').innerHTML=`Монети з N &lt; ${minN} не показані: ${skC} монет, ${skE} подій. Клік по монеті — детальна статистика. Клік по заголовку — сортування, # — номер рядка в поточному сортуванні.`;
   const tot=rows.reduce((s,r)=>s+r.m.n,0)+skE;
@@ -559,6 +559,63 @@ function buildColPanel(){
 }
 document.getElementById('gear').onclick=()=>{ const p=document.getElementById('colpanel'); const open=p.classList.toggle('open'); if(open) buildColPanel(); };
 document.getElementById('cp-close').onclick=()=>document.getElementById('colpanel').classList.remove('open');
+// ---------- Ширина колонок і масштаб таблиці монет (як у Google Sheets / Excel) ----------
+// Ширини зберігаються в «px при масштабі 100%», тому при зміні масштабу пропорції лишаються.
+const COLW_KEY='moonstats_colw', TZ_KEY='moonstats_tz';
+let COLW=(()=>{ try{ return JSON.parse(localStorage.getItem(COLW_KEY)||'{}')||{}; }catch(e){ return {}; } })();
+let TZ=(()=>{ try{ const z=+localStorage.getItem(TZ_KEY); return z>=0.6&&z<=2?z:1; }catch(e){ return 1; } })();
+let COLDRAG=0; // час останнього перетягування: щоб клік після нього не сортував колонку
+function saveColW(){ try{ localStorage.setItem(COLW_KEY,JSON.stringify(COLW)); }catch(e){} }
+function applyTZ(){ document.documentElement.style.setProperty('--tz',TZ); const b=document.getElementById('tzval'); if(b) b.textContent=Math.round(TZ*100)+'%'; }
+function setTZ(z){ TZ=Math.min(2,Math.max(0.6,Math.round(z*10)/10)); try{ localStorage.setItem(TZ_KEY,TZ); }catch(e){} applyTZ(); applyColW(); }
+function coinThs(){ const t=document.getElementById('coins'); return t&&t.tHead?[...t.tHead.rows[0].cells]:[]; }
+function applyColW(){
+  const t=document.getElementById('coins'), ths=coinThs(); if(!ths.length) return;
+  ths.forEach(th=>{ if(th.querySelector('.crz')) return;
+    const h=document.createElement('span'); h.className='crz'; h.title='Тягни: ширина колонки · подвійний клік: по вмісту';
+    h.addEventListener('pointerdown',e=>startColResize(e,th));
+    h.addEventListener('click',e=>e.stopPropagation());
+    h.addEventListener('dblclick',e=>{ e.stopPropagation(); fitCol(th.dataset.k); });
+    th.appendChild(h); });
+  const cg=t.querySelector('colgroup'); if(cg) cg.remove();
+  t.classList.remove('fixedw'); t.style.width='';
+  if(!ths.some(th=>COLW[th.dataset.k])) return;
+  const auto=ths.map(th=>th.getBoundingClientRect().width);
+  const g=document.createElement('colgroup'); let sum=0;
+  ths.forEach((th,i)=>{ const w=COLW[th.dataset.k]?COLW[th.dataset.k]*TZ:auto[i]; sum+=w;
+    const c=document.createElement('col'); c.dataset.k=th.dataset.k; c.style.width=w+'px'; g.appendChild(c); });
+  t.insertBefore(g,t.firstChild); t.classList.add('fixedw'); t.style.width=sum+'px';
+}
+function startColResize(e,th){
+  if(e.button!==0) return; e.preventDefault(); e.stopPropagation();
+  const t=document.getElementById('coins');
+  // перше перетягування фіксує поточні ширини всіх колонок, далі таблиця живе як у Excel
+  coinThs().forEach(h=>{ if(!COLW[h.dataset.k]) COLW[h.dataset.k]=h.getBoundingClientRect().width/TZ; });
+  applyColW();
+  const k=th.dataset.k, x0=e.clientX, w0=COLW[k]*TZ;
+  document.body.classList.add('colresizing');
+  const mv=ev=>{ COLW[k]=Math.max(28,w0+ev.clientX-x0)/TZ;
+    const col=t.querySelector(`col[data-k="${k}"]`); if(!col) return; col.style.width=COLW[k]*TZ+'px';
+    t.style.width=[...t.querySelectorAll('col')].reduce((s,c)=>s+parseFloat(c.style.width),0)+'px'; };
+  const up=()=>{ removeEventListener('pointermove',mv); removeEventListener('pointerup',up); removeEventListener('pointercancel',up);
+    document.body.classList.remove('colresizing'); COLDRAG=Date.now(); saveColW(); };
+  addEventListener('pointermove',mv); addEventListener('pointerup',up); addEventListener('pointercancel',up);
+}
+function fitCol(k){
+  const t=document.getElementById('coins'); const cg=t.querySelector('colgroup'); if(cg) cg.remove();
+  t.classList.remove('fixedw'); t.style.width='max-content';
+  const th=t.querySelector(`thead th[data-k="${k}"]`); if(th) COLW[k]=th.getBoundingClientRect().width/TZ+2;
+  COLDRAG=Date.now(); saveColW(); applyColW();
+}
+function resetColW(){ COLW={}; saveColW(); applyColW(); }
+document.getElementById('tzminus').onclick=()=>setTZ(TZ-0.1);
+document.getElementById('tzplus').onclick=()=>setTZ(TZ+0.1);
+document.getElementById('tzval').onclick=()=>setTZ(1);
+document.getElementById('colwreset').onclick=resetColW;
+// Ctrl + коліщатко над таблицею: масштаб таблиці (а не всієї сторінки)
+addEventListener('wheel',e=>{ if(!(e.ctrlKey||e.metaKey)||!e.target.closest||!e.target.closest('#coins')) return; e.preventDefault(); setTZ(TZ+(e.deltaY<0?0.1:-0.1)); },{passive:false});
+applyTZ();
+
 function copyMarkdown(){
   const trs=[...document.querySelectorAll('#coins tbody tr')];
   const ths=[...document.querySelectorAll('#coins thead th')].map(th=>th.textContent.replace(/[↓↑]/g,'').trim());

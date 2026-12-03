@@ -184,6 +184,25 @@ th.xm,td.xm{color:var(--xm)}
 .settbl tr:not(.g):hover td{background:var(--hov)}
 .setnote{padding:6px 9px 8px;margin:0}
 @media (max-width:1000px){.topwrap{flex-wrap:wrap}.setbox{flex:1 1 100%;margin-left:0;position:static;min-height:0}.setin{position:static}}
+
+/* масштаб таблиці монет і ручна ширина колонок */
+#coins{font-size:calc(13.5px*var(--tz,1))}
+#coins th,#coins td{padding:calc(5px*var(--tz,1)) calc(10px*var(--tz,1))}
+#coins th{font-size:calc(12.5px*var(--tz,1))}
+#coins th{position:sticky}
+#coins .crz{position:absolute;top:0;right:0;width:7px;height:100%;cursor:col-resize;z-index:3;touch-action:none}
+#coins .crz::after{content:"";position:absolute;top:20%;bottom:20%;right:2px;width:2px;border-radius:2px;background:transparent;transition:background .12s}
+#coins th:hover .crz::after{background:var(--sep2)}
+#coins .crz:hover::after,body.colresizing #coins .crz::after{background:var(--exc)}
+body.colresizing{cursor:col-resize;user-select:none}
+#coins.fixedw{table-layout:fixed;min-width:0}
+#coins.fixedw th,#coins.fixedw td{overflow:hidden;text-overflow:ellipsis}
+.zoom{display:inline-flex}
+.zoom button{border-radius:0;min-width:34px;padding:5px 8px}
+.zoom button:first-child{border-radius:7px 0 0 7px}
+.zoom button:last-child{border-radius:0 7px 7px 0}
+.zoom button+button{border-left:none}
+#tzval{min-width:58px;font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
@@ -261,7 +280,7 @@ th.xm,td.xm{color:var(--xm)}
         <div class="tblcol">
         <div style="display:flex;justify-content:space-between;align-items:end;gap:10px;flex-wrap:wrap">
           <h2 id="toptitle">Топ-лист</h2>
-          <div class="grp"><button id="copymd">Копіювати таблицю (Markdown)</button></div>
+          <div class="grp"><span class="zoom" title="Масштаб таблиці (також Ctrl + коліщатко над таблицею)"><button id="tzminus">−</button><button id="tzval" title="Повернути 100%">100%</button><button id="tzplus">+</button></span><button id="colwreset" title="Повернути автоматичну ширину колонок">Авто-ширина колонок</button><button id="copymd">Копіювати таблицю (Markdown)</button></div>
         </div>
         <div class="tw"><table id="coins"></table></div>
         </div>
@@ -334,6 +353,6 @@ document.querySelectorAll('#pages button').forEach(b=>b.onclick=()=>{ if(locatio
 addEventListener('hashchange',show); show();})();
 </script>
 <script src="config.js?v=20261116b"></script>
-<script src="app.js?v=20261203a"></script>
+<script src="app.js?v=20261203b"></script>
 </body>
 </html>
