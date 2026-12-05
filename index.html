@@ -142,7 +142,8 @@ th.xm,td.xm{color:var(--xm)}
 
 /* компактна, чітка таблиця монет */
 #coins{width:100%;min-width:0;font-size:13.5px}
-#coins th,#coins td{padding:5px 10px;text-align:right}
+/* значення й заголовки по центру колонок; назва монети — зліва (так легше читати список) */
+#coins th,#coins td{padding:5px 10px;text-align:center}
 #coins th.l,#coins td.l{text-align:left}
 #coins tbody tr:nth-child(even) td{background-color:var(--stripe)}
 #coins tbody tr:hover td{background-color:var(--hov2)}
@@ -395,6 +396,6 @@ document.querySelectorAll('#pages button').forEach(b=>b.onclick=()=>{ if(locatio
 addEventListener('hashchange',show); show();})();
 </script>
 <script src="config.js?v=20261116b"></script>
-<script src="app.js?v=20261206e"></script>
+<script src="app.js?v=20261206f"></script>
 </body>
 </html>
