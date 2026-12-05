@@ -287,9 +287,9 @@ const P=(k,n)=>`${Math.round(100*k/n)}% (${k})`;
 const HEAT_KEY='moonstats_heat';
 let HEAT=(()=>{ try{ return localStorage.getItem(HEAT_KEY)!=='0'; }catch(e){ return true; } })();
 function hcell(k,n,cls,bad){
-  // мінуси (відкат < порогу): до 5% — лише червоні цифри; понад 5% — яскраво-червоний фон, що більше, то насиченіший
-  if(bad){ const s=n?100*k/n:0, hx=HEAT&&s>5, a=hx?Math.min(90,Math.round(45+(s-5)*2)):0;
-    return `<td class="${cls||''}${hx?' hb hx':''}"${hx?` style="--a:${a}%"`:''}>${Math.round(100*k/n)}%<span class="ct"> (${k})</span></td>`; }
+  // мінуси (відкат < порогу): є, але до 5% — темно-червоний фон; понад 5% — яскраво-червоний, що більше, то насиченіший
+  if(bad){ const s=n?100*k/n:0, hx=HEAT&&s>5, hd=HEAT&&k>0&&!hx, a=hx?Math.min(90,Math.round(45+(s-5)*2)):0;
+    return `<td class="${cls||''}${hx?' hb hx':hd?' hd':''}"${hx?` style="--a:${a}%"`:''}>${Math.round(100*k/n)}%<span class="ct"> (${k})</span></td>`; }
   const a=n?k/n:0, h=HEAT&&k>0;
   return `<td class="${cls||''}${h?(bad?' hb':' ht'):''}"${h?` style="--a:${Math.max(4,Math.round(a*38))}%"`:''}>${Math.round(100*k/n)}%<span class="ct"> (${k})</span></td>`;
 }
