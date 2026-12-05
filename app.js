@@ -189,7 +189,7 @@ async function loadTab(name){
     const t=parseDt(r[ci.d]), sp=parsePct(r[ci.sp]), rb=parsePct(r[ci.rb]);
     if(t==null||sp==null||rb==null){bad++;continue;}
     let side=String(r[ci.s]??'').replace(/\s+/g,''); const sl=side.toLowerCase(); if(sl==='long') side='Long'; else if(sl==='short') side='Short';
-    let lev=ci.l>=0?String(r[ci.l]??'').trim().replace(/x$/i,''):'';
+    let lev=ci.l>=0?String(r[ci.l]??'').trim().replace(/x$/i,''):''; if(!(parseFloat(lev.replace(',','.'))>0)) lev='';
     ev.push({t,coin,cu:coin.toUpperCase(),side,lev,sp,rb,x:xcols.map(c=>parseX(r[c.idx],c.pct))});
   }
   // прибрати колонки без жодного числа (порожні/службові)
@@ -258,7 +258,7 @@ function render(){
     if(es.length<minN){skC++;skE+=es.length;continue;}
     const m=metrics(es.map(e=>e.rb));
     const sd=s=>{const x=es.filter(e=>e.side===s); return x.length?{k:x.filter(e=>e.rb>=S.good).length,n:x.length}:null;};
-    const levs=[...new Set(es.map(e=>e.lev))].sort((a,b)=>(+a||1e9)-(+b||1e9));
+    const levs=[...new Set(es.map(e=>e.lev).filter(Boolean))].sort((a,b)=>(+a||1e9)-(+b||1e9));
     const xs=(CACHE[TAB].xcols||[]).map((c,j)=>medianOf(es.map(e=>e.x?e.x[j]:null)));
     const pn=es.map(netPct), pnl=pn.reduce((a,b)=>a+b,0);
     rows.push({coin,pnl,pnla:pnl/es.length,liq:pn.filter((v,i)=>v<0&&es[i].sp*es[i].rb/100<v-1e-9).length,m,L:sd('Long'),S:sd('Short'),lev:levs.join(', '),xs});
@@ -366,7 +366,7 @@ function tlSave(){ saveSettings(); if(TLARGS) renderTL(...TLARGS); }
 let tlDeb; function tlLater(){ clearTimeout(tlDeb); tlDeb=setTimeout(()=>{ saveSettings(); if(TLARGS) renderTL(...TLARGS,true); },250); }
 function tlControls(all){
   const T=tlS(), box=document.getElementById('tlctl'); if(!box) return;
-  const cnt=new Map(); for(const e of all){ const k=String(e.lev||'?'); cnt.set(k,(cnt.get(k)||0)+1); }
+  const cnt=new Map(); for(const e of all){ if(!e.lev) continue; const k=String(e.lev); cnt.set(k,(cnt.get(k)||0)+1); }
   const levs=[...cnt.keys()].sort((a,b)=>(+a||1e9)-(+b||1e9));
   const sel=new Set(((T.lev||{})[TAB]||[]).map(String).filter(x=>cnt.has(x)));
   const btn=(on,txt,act,title)=>`<button class="${on?'on':''}" data-a="${act}"${title?` title="${title}"`:''}>${txt}</button>`;
@@ -516,7 +516,7 @@ function coinModal(coin){
   const recent=CACHE[TAB].ev.filter(e=>e.coin===coin&&!(cf!=null&&ct!=null&&e.t>=cf&&e.t<=ct)).sort((a,b)=>b.t-a.t).slice(0,15);
   const XS=xSel(), XALL=(CACHE[TAB].xcols||[]);
   const xh=XS.map(c=>`<th>${esc(c.label)}</th>`).join('');
-  const evRows=a=>a.map(e=>`<tr><td class="l">${fDT(e.t)}</td><td class="l">${sideTag(e.side)}</td><td>${e.lev}x</td><td>${p1(e.sp)}</td><td class="${e.rb<(+S.negT||0)?'neg':e.rb>=S.good?'pos':''}">${p1(e.rb)}</td>${XS.map(c=>{const v=e.x?e.x[XALL.indexOf(c)]:null; return `<td>${fx(v,c.pct)}</td>`;}).join('')}</tr>`).join('');
+  const evRows=a=>a.map(e=>`<tr><td class="l">${fDT(e.t)}</td><td class="l">${sideTag(e.side)}</td><td>${e.lev?e.lev+'x':'—'}</td><td>${p1(e.sp)}</td><td class="${e.rb<(+S.negT||0)?'neg':e.rb>=S.good?'pos':''}">${p1(e.rb)}</td>${XS.map(c=>{const v=e.x?e.x[XALL.indexOf(c)]:null; return `<td>${fx(v,c.pct)}</td>`;}).join('')}</tr>`).join('');
   document.getElementById('mbox').innerHTML=
     `<div style="display:flex;justify-content:space-between;align-items:center"><h2 style="font-size:18px">${esc(coin)} · ${esc(TAB)} · спайки ${(smax>0?`${smin}–${smax}%`:`від ${smin}%`).replace(/\./g,',')} · ${days>0?days+' дн.':'весь період'}</h2><button id="mclose">Закрити</button></div>`+
     `<div class="cards">${[[m.n,'подій'],[p1(m.med),'медіана'],[cvs(m.cv),'CV'],[P(m.neg,m.n),lNeg()],[P(m.g0,m.n),lG0()],[P(m.g19,m.n),lGood()],[P(m.g35,m.n),lG35()],[P(m.g50,m.n),lG50()],[sg(m.min),'мінімум'],[sg2(m.e),'E']].map(([v,l])=>`<div class="card"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('')}</div>`+
@@ -530,7 +530,7 @@ function coinModal(coin){
   md.onclick=e=>{if(e.target===md) md.style.display='none';};
   document.getElementById('mcopy').onclick=()=>{
     const sd=s=>{const x=es.filter(e=>e.side===s);return x.length?`${Math.round(100*x.filter(e=>e.rb>=S.good).length/x.length)}% (${x.length})`:'—';};
-    copy(`| # | Монета | N | Медіана | CV | ${lNeg()} | ${lG0()} | ${lGood()} | ${lG35()} | ${lG50()} | Мін. | E | Long | Short | Плече |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n| 1 | ${short(coin)} | ${m.n} | ${p1(m.med)} | ${cvs(m.cv)} | ${P(m.neg,m.n)} | ${P(m.g0,m.n)} | ${P(m.g19,m.n)} | ${P(m.g35,m.n)} | ${P(m.g50,m.n)} | ${sg(m.min)} | ${sg2(m.e)} | ${sd('Long')} | ${sd('Short')} | ${[...new Set(es.map(e=>e.lev))].join(', ')} |`);
+    copy(`| # | Монета | N | Медіана | CV | ${lNeg()} | ${lG0()} | ${lGood()} | ${lG35()} | ${lG50()} | Мін. | E | Long | Short | Плече |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n| 1 | ${short(coin)} | ${m.n} | ${p1(m.med)} | ${cvs(m.cv)} | ${P(m.neg,m.n)} | ${P(m.g0,m.n)} | ${P(m.g19,m.n)} | ${P(m.g35,m.n)} | ${P(m.g50,m.n)} | ${sg(m.min)} | ${sg2(m.e)} | ${sd('Long')} | ${sd('Short')} | ${[...new Set(es.map(e=>e.lev).filter(Boolean))].join(', ')} |`);
   };
 }
 
@@ -660,7 +660,7 @@ function buttons(id,items,cur,onPick){
 }
 function buildLevButtons(all){
   const box=document.getElementById('levs'); if(!box) return;
-  const cnt=new Map(); for(const e of all){ const k=String(e.lev||'?'); cnt.set(k,(cnt.get(k)||0)+1); }
+  const cnt=new Map(); for(const e of all){ if(!e.lev) continue; const k=String(e.lev); cnt.set(k,(cnt.get(k)||0)+1); }
   const levs=[...cnt.keys()].sort((a,b)=>(+a||1e9)-(+b||1e9));
   S.lev=S.lev||{}; const sel=new Set((S.lev[TAB]||[]).map(String).filter(x=>cnt.has(x)));
   box.querySelectorAll('button').forEach(b=>b.remove());
@@ -829,7 +829,7 @@ function spikeBook(rows,sig){
     const t=parseDt(r[ci.d]), sp=parsePct(r[ci.sp]), rb=parsePct(r[ci.rb]);
     if(t==null||sp==null||rb==null){ bad[ty]++; continue; }
     let side=String(r[ci.s]??'').replace(/\s+/g,''); const sl=side.toLowerCase(); if(sl==='long') side='Long'; else if(sl==='short') side='Short';
-    const lev=ci.l>=0?String(r[ci.l]??'').trim().replace(/x$/i,''):'';
+    let lev=ci.l>=0?String(r[ci.l]??'').trim().replace(/x$/i,''):''; if(!(parseFloat(lev.replace(',','.'))>0)) lev='';
     by[ty].push({t,coin,cu:coin.toUpperCase(),side,lev,sp,rb,x:[]});
   }
   return {server:true,spike:true,sig,sheets:SPIKE_TABS.map(([n])=>({name:n})),
@@ -885,7 +885,7 @@ function decodeTab(u){
   const cu=H.coins.map(c=>c.toUpperCase());
   const ev=new Array(H.n); let t=0;
   for(let i=0;i<H.n;i++){ t+=td_[i]; const x=new Array(X.length); for(let j=0;j<X.length;j++) x[j]=X[j][i];
-    ev[i]={t:t*1000,coin:H.coins[ci[i]],cu:cu[ci[i]],side:H.sides[si[i]],lev:H.levs[li[i]],sp:sp[i],rb:rb[i],x}; }
+    ev[i]={t:t*1000,coin:H.coins[ci[i]],cu:cu[ci[i]],side:H.sides[si[i]],lev:(parseFloat(String(H.levs[li[i]]??'').replace(',','.'))>0?H.levs[li[i]]:''),sp:sp[i],rb:rb[i],x}; }
   return {ev,bad:H.bad,xcols:H.xcols};
 }
 async function openServer(idx,ex){
