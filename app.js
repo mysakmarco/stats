@@ -149,6 +149,7 @@ let BOOK=null, FILE='', TAB=null, TABS=[], CACHE={}, sortKey='n', sortDir=-1;
 const PERIODS=[[1,'1д'],[3,'3д'],[7,'7д'],[10,'10д'],[14,'14д'],[30,'30д'],[0,'Все']];
 const TOPS=[[0,'Всі'],[10,'10'],[20,'20'],[30,'30'],[50,'50']];
 const SIDES=[['all','Всі'],['Long','Long'],['Short','Short']];
+const sideTag=s=>s==='Long'?'<span class="sd L">Long</span>':s==='Short'?'<span class="sd S">Short</span>':esc(s??'');
 const spikeDef=t=>S.spike[t]??(/^events$/i.test(t)?DEF.spike.Events:DEF.spike._other);
 const isMain=t=>/^events$/i.test(t);
 function bucketEdges(tab,min,max){
@@ -466,7 +467,7 @@ function renderTL(all,last,keepCtl){
   document.getElementById('tltitle').textContent=`TopList (profit / hypLoss) — показано ${view.length}${topN&&sorted.length>topN?' (топ '+topN+')':''}; пройшли ${okN} з ${R.rows.length} пар монета+сторона`;
   const f2=x=>x.toFixed(2).replace('.',',');
   const cols=[['#','#',''],['coin','Монета','l'],['side','Сторона','l'],['count','Угод',''],['wins','Win ≥'+TLC.win+'%',''],['maxSp','Max спайк',''],['profit','Σ profit',''],['hl','Σ hypLoss',''],['ratio','Ratio','']].concat(showAll?[['ok','Пройшла','l']]:[]);
-  const cell={'#':(r,i)=>i+1,coin:r=>`<b>${esc(short(r.coin))}</b>`,side:r=>r.side,count:r=>r.count,wins:r=>`${Math.round(100*r.wins/r.count)}% (${r.wins})`,maxSp:r=>p1(r.maxSp),
+  const cell={'#':(r,i)=>i+1,coin:r=>`<b>${esc(short(r.coin))}</b>`,side:r=>sideTag(r.side),count:r=>r.count,wins:r=>`${Math.round(100*r.wins/r.count)}% (${r.wins})`,maxSp:r=>p1(r.maxSp),
     profit:r=>f2(r.profit),hl:r=>r.hl<TLC.lossFloor?`<span title="фактично ${f2(r.hl)}, підставлено ${TLC.lossFloor}">${f2(r.hlUsed)}*</span>`:f2(r.hlUsed),
     ratio:r=>`<span class="${r.ratio>=TLC.minRatio?'pos':'neg'}">${f2(r.ratio)}</span>`,ok:r=>r.ok?'<span class="st top">так</span>':'<span class="st bl">ні</span>'};
   document.getElementById('tl').innerHTML=`<thead><tr>${cols.map(([k,t,cl])=>`<th class="${cl} ${TLSORT.k===k?'sorted':''}" data-k="${k}">${t}${TLSORT.k===k?(TLSORT.d<0?' ↓':' ↑'):''}</th>`).join('')}</tr></thead><tbody>`+
@@ -475,7 +476,7 @@ function renderTL(all,last,keepCtl){
   // списки для бота
   const pick=s=>view.filter(r=>r.ok&&r.side===s).sort((a,b)=>b.ratio-a.ratio);
   const LL=[['Long',pick('Long')],['Short',pick('Short')]];
-  document.getElementById('tllists').innerHTML=LL.map(([t,a],i)=>`<div class="list"><div class="head"><span class="st top">TopList ${t} — ${a.length}</span><span><button data-i="${i}" data-u="1">Копіювати з USDT</button> <button data-i="${i}" data-u="0">без USDT</button></span></div><pre>${esc(a.length?a.map(r=>r.coin).join(','):'—')}</pre></div>`).join('');
+  document.getElementById('tllists').innerHTML=LL.map(([t,a],i)=>`<div class="list"><div class="head"><span class="st ${t==='Long'?'lg':'sh'}">TopList ${t} — ${a.length}</span><span><button data-i="${i}" data-u="1">Копіювати з USDT</button> <button data-i="${i}" data-u="0">без USDT</button></span></div><pre>${esc(a.length?a.map(r=>r.coin).join(','):'—')}</pre></div>`).join('');
   document.querySelectorAll('#tllists button').forEach(b=>b.onclick=()=>{const a=LL[+b.dataset.i][1]; copy(a.map(r=>b.dataset.u==='1'?r.coin:short(r.coin)).join(','));});
   const noLev=R.rows.reduce((s,r)=>s+r.noLev,0);
   document.getElementById('tlnote').innerHTML=`Параметри цієї таблиці окремі від фільтрів сторінки (зберігаються в браузері). Період: ${+T.days>0?T.days+' дн. ('+fDT(R.from)+' — '+fDT(R.last)+')':'весь період'}, відлік від останньої події у файлі. `+
@@ -495,7 +496,7 @@ function tbl(title,first,groups){
   let i=0;
   return `<div><h2>${title}</h2><div class="tw"><table><thead><tr><th>#</th><th class="l">${first}</th><th>N</th><th>Медіана</th><th>CV</th><th>${esc(lNeg())}</th><th>${lG0()}</th><th>${lGood()}</th><th>${lG35()}</th><th>${lG50()}</th><th>Мін.</th><th>E</th></tr></thead><tbody>`+
     groups.filter(g=>g[1].length).map(([nm,es])=>{const m=metrics(es.map(e=>e.rb)); i++;
-      return `<tr><td>${i}</td><td class="l">${esc(nm)}</td><td>${m.n}</td><td>${p1(m.med)}</td><td>${cvs(m.cv)}</td><td class="${m.neg?'neg':''}">${P(m.neg,m.n)}</td><td>${P(m.g0,m.n)}</td><td>${P(m.g19,m.n)}</td><td>${P(m.g35,m.n)}</td><td>${P(m.g50,m.n)}</td><td class="${m.min<0?'neg':'pos'}">${sg(m.min)}</td><td class="${m.e<0?'neg':''}">${sg2(m.e)}</td></tr>`;}).join('')+'</tbody></table></div></div>';
+      return `<tr><td>${i}</td><td class="l">${nm==='Long'||nm==='Short'?sideTag(nm):esc(nm)}</td><td>${m.n}</td><td>${p1(m.med)}</td><td>${cvs(m.cv)}</td><td class="${m.neg?'neg':''}">${P(m.neg,m.n)}</td><td>${P(m.g0,m.n)}</td><td>${P(m.g19,m.n)}</td><td>${P(m.g35,m.n)}</td><td>${P(m.g50,m.n)}</td><td class="${m.min<0?'neg':'pos'}">${sg(m.min)}</td><td class="${m.e<0?'neg':''}">${sg2(m.e)}</td></tr>`;}).join('')+'</tbody></table></div></div>';
 }
 
 function coinModal(coin){
@@ -515,7 +516,7 @@ function coinModal(coin){
   const recent=CACHE[TAB].ev.filter(e=>e.coin===coin&&!(cf!=null&&ct!=null&&e.t>=cf&&e.t<=ct)).sort((a,b)=>b.t-a.t).slice(0,15);
   const XS=xSel(), XALL=(CACHE[TAB].xcols||[]);
   const xh=XS.map(c=>`<th>${esc(c.label)}</th>`).join('');
-  const evRows=a=>a.map(e=>`<tr><td class="l">${fDT(e.t)}</td><td class="l">${e.side}</td><td>${e.lev}x</td><td>${p1(e.sp)}</td><td class="${e.rb<(+S.negT||0)?'neg':e.rb>=S.good?'pos':''}">${p1(e.rb)}</td>${XS.map(c=>{const v=e.x?e.x[XALL.indexOf(c)]:null; return `<td>${fx(v,c.pct)}</td>`;}).join('')}</tr>`).join('');
+  const evRows=a=>a.map(e=>`<tr><td class="l">${fDT(e.t)}</td><td class="l">${sideTag(e.side)}</td><td>${e.lev}x</td><td>${p1(e.sp)}</td><td class="${e.rb<(+S.negT||0)?'neg':e.rb>=S.good?'pos':''}">${p1(e.rb)}</td>${XS.map(c=>{const v=e.x?e.x[XALL.indexOf(c)]:null; return `<td>${fx(v,c.pct)}</td>`;}).join('')}</tr>`).join('');
   document.getElementById('mbox').innerHTML=
     `<div style="display:flex;justify-content:space-between;align-items:center"><h2 style="font-size:18px">${esc(coin)} · ${esc(TAB)} · спайки ${(smax>0?`${smin}–${smax}%`:`від ${smin}%`).replace(/\./g,',')} · ${days>0?days+' дн.':'весь період'}</h2><button id="mclose">Закрити</button></div>`+
     `<div class="cards">${[[m.n,'подій'],[p1(m.med),'медіана'],[cvs(m.cv),'CV'],[P(m.neg,m.n),lNeg()],[P(m.g0,m.n),lG0()],[P(m.g19,m.n),lGood()],[P(m.g35,m.n),lG35()],[P(m.g50,m.n),lG50()],[sg(m.min),'мінімум'],[sg2(m.e),'E']].map(([v,l])=>`<div class="card"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('')}</div>`+
@@ -538,7 +539,7 @@ function coinModal(coin){
 function netPct(e){ const lev=parseFloat(String(e.lev).replace(',','.')); const v=e.sp*e.rb/100; if(v>=0) return v; return lev>0?Math.max(v,-100/lev):v; }
 function mainCols(){
   // [ключ, назва, клас, завжди видима]
-  return [['rank','#','',true],['coin','Монета','l',true],['lev','Плече'],['n','N'],['med','Медіана'],['cv','CV'],['neg',lNeg()],['g0',lG0()],['g19',lGood()],['g35',lG35()],['g50',lG50()],['min','Мін.'],['e','E'],['pnl','Профіт Σ'],['pnla','Профіт сер.'],['L','Long %'],['S','Short %']];
+  return [['rank','#','',true],['coin','Монета','l',true],['lev','Плече'],['n','N'],['med','Медіана'],['cv','CV'],['neg',lNeg()],['g0',lG0()],['g19',lGood()],['g35',lG35()],['g50',lG50()],['min','Мін.'],['e','E'],['pnl','Профіт Σ'],['pnla','Профіт сер.'],['L','Long %','cL'],['S','Short %','cS']];
 }
 function buildColPanel(){
   const box=document.getElementById('colpanel'); if(!box||!CACHE[TAB]) return;
@@ -655,7 +656,7 @@ function toast(t){ const el=document.getElementById('toast'); el.textContent=t; 
 // ================= Інтерфейс =================
 function buttons(id,items,cur,onPick){
   const box=document.getElementById(id); box.querySelectorAll('button').forEach(b=>b.remove());
-  for(const [v,t] of items){ const b=document.createElement('button'); b.textContent=t; if(String(v)===String(cur)) b.classList.add('on'); b.onclick=()=>onPick(v); box.appendChild(b); }
+  for(const [v,t] of items){ const b=document.createElement('button'); b.textContent=t; b.dataset.v=v; if(String(v)===String(cur)) b.classList.add('on'); b.onclick=()=>onPick(v); box.appendChild(b); }
 }
 function buildLevButtons(all){
   const box=document.getElementById('levs'); if(!box) return;
