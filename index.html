@@ -172,14 +172,6 @@ th.xm,td.xm{color:var(--xm)}
 td.ht{background-image:linear-gradient(color-mix(in srgb,var(--good) var(--a),transparent),color-mix(in srgb,var(--good) var(--a),transparent))}
 td.hb{background-image:linear-gradient(color-mix(in srgb,var(--bad) var(--a),transparent),color-mix(in srgb,var(--bad) var(--a),transparent))}
 #coins td.neg .ct,.grid2 td.neg .ct{color:color-mix(in srgb,var(--bad) 55%,var(--dim))}
-/* багато мінусів (>5%): яскравий червоний фон, текст контрастний */
-td.hb.hx{color:var(--text)!important;font-weight:650}
-/* мало мінусів (до 5%): темно-червоний фон */
-td.hd{background-image:linear-gradient(var(--negdk),var(--negdk));color:#f3c9c9!important}
-td.hd .ct{color:rgba(243,201,201,.7)!important}
-:root{--negdk:color-mix(in srgb,var(--bad) 42%,#000)}
-:root[data-theme=light]{--negdk:color-mix(in srgb,var(--bad) 55%,#000)}
-td.hb.hx .ct{color:color-mix(in srgb,var(--text) 70%,transparent)!important}
 /* стан оновлення (верхня панель прихована) */
 .livest2{margin-left:auto;align-self:center;font-size:12px;color:var(--dim2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60%;padding-left:12px}
 .livest2.busy::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--exc);margin-right:7px;vertical-align:1px;animation:mspulse 1s ease-in-out infinite}
@@ -401,6 +393,6 @@ document.querySelectorAll('#pages button').forEach(b=>b.onclick=()=>{ if(locatio
 addEventListener('hashchange',show); show();})();
 </script>
 <script src="config.js?v=20261116b"></script>
-<script src="app.js?v=20261206g"></script>
+<script src="app.js?v=20261206h"></script>
 </body>
 </html>
