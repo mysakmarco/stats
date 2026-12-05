@@ -147,7 +147,10 @@ th.xm,td.xm{color:var(--xm)}
 #coins tbody tr:nth-child(even) td{background-color:var(--stripe)}
 #coins tbody tr:hover td{background-color:var(--hov2)}
 #coins td{color:var(--cell);-webkit-font-smoothing:antialiased}
-#coins td:nth-child(2),#coins tr:not(.cgrp)>th:nth-child(2){background:var(--panel)!important;box-shadow:inset -1px 0 0 var(--line)}
+/* колонка «Монета» закріплена, тому фон непрозорий, але з тим самим чергуванням рядків і підсвіткою, що й решта */
+#coins tbody td:nth-child(2){background-color:var(--panel)!important}
+#coins tbody tr:nth-child(even) td:nth-child(2){background-image:linear-gradient(var(--stripe),var(--stripe))}
+#coins tr:not(.cgrp)>th:nth-child(2){background:var(--panel2)!important}
 #coins th{font-size:12.5px;letter-spacing:.2px}
 #coins td.neg{color:var(--bad)}#coins td.pos{color:var(--good)}
 .tw:has(> #coins){display:block;max-width:100%}
@@ -159,7 +162,7 @@ th.xm,td.xm{color:var(--xm)}
 #coins thead tr.cgrp th.g-pct{color:color-mix(in srgb,var(--good) 70%,var(--dim2))}
 #coins thead tr:not(.cgrp) th{border-bottom:1px solid var(--sep2)}
 #coins tbody td{border-bottom-color:var(--sep)}
-#coins tbody tr:hover td:nth-child(2){background:var(--hov2)!important}
+#coins tbody tr:hover td:nth-child(2){background-color:var(--hov2)!important;background-image:none}
 #coins tbody tr:hover td:first-child{box-shadow:inset 3px 0 0 var(--exc)}
 #coins td.rk{color:var(--dim);font-size:.88em}
 #coins td.lv{color:var(--muted)}
@@ -168,6 +171,9 @@ th.xm,td.xm{color:var(--xm)}
 td.ht{background-image:linear-gradient(color-mix(in srgb,var(--good) var(--a),transparent),color-mix(in srgb,var(--good) var(--a),transparent))}
 td.hb{background-image:linear-gradient(color-mix(in srgb,var(--bad) var(--a),transparent),color-mix(in srgb,var(--bad) var(--a),transparent))}
 #coins td.neg .ct,.grid2 td.neg .ct{color:color-mix(in srgb,var(--bad) 55%,var(--dim))}
+/* багато мінусів (>5%): яскравий червоний фон, текст контрастний */
+td.hb.hx{color:var(--text)!important;font-weight:650}
+td.hb.hx .ct{color:color-mix(in srgb,var(--text) 70%,transparent)!important}
 /* стан оновлення (верхня панель прихована) */
 .livest2{margin-left:auto;align-self:center;font-size:12px;color:var(--dim2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60%;padding-left:12px}
 .livest2.busy::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--exc);margin-right:7px;vertical-align:1px;animation:mspulse 1s ease-in-out infinite}
@@ -389,6 +395,6 @@ document.querySelectorAll('#pages button').forEach(b=>b.onclick=()=>{ if(locatio
 addEventListener('hashchange',show); show();})();
 </script>
 <script src="config.js?v=20261116b"></script>
-<script src="app.js?v=20261206d"></script>
+<script src="app.js?v=20261206e"></script>
 </body>
 </html>
