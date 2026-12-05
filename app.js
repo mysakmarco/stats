@@ -826,6 +826,17 @@ function gsToUrl(u){
 async function refreshNow(manual){
   if(!SRC||busy){ if(busy&&manual) PENDING=true; return; } busy=true; const MY=SRC;
   setLive('оновлюю...');
+  // дані з колектора; якщо їх нема — пробуємо раз на 10 хв, а поки що запасне джерело
+  let pubErr='';
+  if(MY.type==='pub'){
+    if(!(MY.pubFail&&Date.now()-MY.pubFail<600000)){
+      try{ await refreshServer(MY); MY.pubFail=0; busy=false; if(PENDING){ PENDING=false; refreshNow(true); } return; }
+      catch(e){ MY.pubFail=Date.now(); pubErr=/HTTP 404/.test(e.message)?'дані з колектора ще не викладені (spikes/publish.mjs на ПК)':'дані з колектора: '+e.message;
+        console.warn('Moon Stats:',pubErr,e); if(SRC!==MY){ busy=false; if(PENDING){ PENDING=false; refreshNow(true); } return; } }
+    } else pubErr='дані з колектора ще не викладені';
+    if(BOOK&&BOOK.pub){ setLive('показано попередні дані · '+pubErr); busy=false; return; }
+    if(!MY.url){ const m=pubErr+'. Запасного джерела для '+EXN[MY.ex]+' немає.'; setLive(m,true); document.getElementById('empty').textContent=m; busy=false; return; }
+  }
   if(MY.type==='srv'&&!srvDead()){
     try{ await refreshServer(MY); busy=false; if(PENDING){ PENDING=false; refreshNow(true); } return; }
     catch(e){
@@ -834,9 +845,9 @@ async function refreshNow(manual){
       else console.warn('Moon Stats: готових даних з сервера немає, качаю таблицю напряму:',e);
       if(SRC!==MY){ busy=false; if(PENDING){ PENDING=false; refreshNow(true); } return; } setLive('качаю таблицю...'); }
   }
-  if(MY.type==='spike'){
+  if(MY.type==='spike'||(MY.type==='pub'&&MY.spike)){
     try{ await refreshSpike(MY); }
-    catch(e){ if(SRC===MY){ setLive('Помилка: '+e.message,true); if(!BOOK) document.getElementById('fname').innerHTML='<span class="neg">'+esc(e.message)+'</span>'; } }
+    catch(e){ if(SRC===MY){ e.message=(pubErr?pubErr+'; запасне джерело: ':'')+e.message; setLive('Помилка: '+e.message,true); if(!BOOK) document.getElementById('fname').innerHTML='<span class="neg">'+esc(e.message)+'</span>'; } }
     busy=false; if(PENDING){ PENDING=false; refreshNow(true); } return;
   }
   try{
@@ -1105,19 +1116,30 @@ function decodeTab(u){
     ev[i]={t:t*1000,coin:H.coins[ci[i]],cu:cu[ci[i]],side:H.sides[si[i]],lev:(parseFloat(String(H.levs[li[i]]??'').replace(',','.'))>0?H.levs[li[i]]:''),sp:sp[i],rb:rb[i],x}; }
   return {ev,bad:H.bad,xcols:H.xcols};
 }
-async function openServer(idx,ex){
+// MoonSpikeStats з колектора: ПК (spikes/publish.mjs) щохвилини викладає зашифровані дані в гілку spike-data.
+// Аркуш = частини «base» (до сьогодні, у кеші браузера) + «day» (сьогодні, маленька).
+const SPIKE_BASE='https://raw.githubusercontent.com/mysakmarco/stats/spike-data/';
+const idxKey=(base,ex)=>'moonstats_idx_'+(base===SPIKE_BASE?'pub_':'')+ex;
+async function openServer(idx,ex,base){
+  base=base||DATA_BASE;
   const sig=idx.tabs.map(t=>t.h).join(',');
-  const book={server:true,sig,sheets:idx.tabs.map(t=>({name:t.name})),
-    loadTab:async name=>{ const t=idx.tabs.find(x=>x.name===name); return decodeTab(await unseal(await cachedBin(DATA_BASE+ex+'/'+t.file+'?h='+t.h))); }};
-  await useBook(book,EXN[ex]+' · дані з сервера');
+  const part=async(file,h)=>decodeTab(await unseal(await cachedBin(base+ex+'/'+file+'?h='+h)));
+  const book={server:true,pub:base===SPIKE_BASE,sig,sheets:idx.tabs.map(t=>({name:t.name})),
+    loadTab:async name=>{ const t=idx.tabs.find(x=>x.name===name);
+      if(!t.parts) return part(t.file,t.h);
+      const ps=await Promise.all(t.parts.map(p=>part(p.file,p.h))); // day, base → нові зверху
+      const order=[...ps.keys()].sort((a,b)=>(t.parts[a].file.includes('.day.')?0:1)-(t.parts[b].file.includes('.day.')?0:1));
+      return {ev:[].concat(...order.map(i=>ps[i].ev)),bad:ps.reduce((s,p)=>s+(p.bad||0),0),xcols:ps[0]?ps[0].xcols:[]}; }};
+  await useBook(book,EXN[ex]+(base===SPIKE_BASE?' · MoonSpikeStats':' · дані з сервера'));
 }
 async function refreshServer(MY){
-  const idx=JSON.parse(td.decode(await unseal(await fetchBin(DATA_BASE+MY.ex+'/index.bin?_t='+Date.now()))));
+  const base=MY.base||DATA_BASE;
+  const idx=JSON.parse(td.decode(await unseal(await fetchBin(base+MY.ex+'/index.bin?_t='+Date.now()))));
   if(SRC!==MY) return;
   const ch=idx.changed?' · дані змінились о '+new Date(idx.changed).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'}):'';
-  if(BOOK&&BOOK.server&&BOOK.sig===idx.tabs.map(t=>t.h).join(',')){ setLive('без змін, перевірено о '+hm()+ch); return; }
-  try{ localStorage.setItem('moonstats_idx_'+MY.ex,JSON.stringify(idx)); }catch(e){}
-  await openServer(idx,MY.ex);
+  if(BOOK&&BOOK.server&&BOOK.sig===idx.tabs.map(t=>t.h).join(',')){ setLive('без змін, перевірено о '+hm()+ch+' · остання подія '+(LAST?fDT(LAST.last):'—')); return; }
+  try{ localStorage.setItem(idxKey(base,MY.ex),JSON.stringify(idx)); }catch(e){}
+  await openServer(idx,MY.ex,base);
   setLive('оновлено о '+hm()+ch+' · остання подія '+(LAST?fDT(LAST.last):'—'));
 }
 document.getElementById('linkfile').onclick=async()=>{
@@ -1215,7 +1237,20 @@ function setExchange(ex,first){
     document.getElementById('app').style.display='none'; document.getElementById('empty').style.display='';
     document.getElementById('fname').textContent='';
   }
-  // одна таблиця MoonSpikeStats на всі біржі: беремо з неї аркуш обраної біржі
+  // MoonSpikeStats з колектора (гілка spike-data) — основне джерело для всіх бірж і пристроїв;
+  // запасне — пряме посилання на MoonSpikeStats або таблиця Moon_Scanner цієї біржі
+  {
+    document.getElementById('gsex').style.display='none'; document.getElementById('gsbox').style.display='none';
+    document.getElementById('empty').textContent='Завантажую '+EXN[ex]+' (MoonSpikeStats)...';
+    const spike=VAULT.urls.spike||null, url=spike||(VAULT.urls[ex]?gsToUrl(VAULT.urls[ex]):null);
+    const my=SRC={type:'pub',ex,base:SPIKE_BASE,spike,url}; startLive();
+    let cached=null; try{ cached=JSON.parse(localStorage.getItem(idxKey(SPIKE_BASE,ex))||'null'); }catch(e){}
+    if(cached&&cached.tabs) openServer(cached,ex,SPIKE_BASE).catch(()=>{ BOOK=null; }).then(()=>{ if(SRC===my) refreshNow(true); });
+    else if(url) showSnap(my,spike?'spike':'xlsx').catch(()=>{}).then(()=>{ if(SRC===my) refreshNow(true); });
+    else refreshNow(true);
+    return;
+  }
+  // (нижче — старі шляхи, лишаються для ручного підключення)
   if(VAULT.urls.spike){
     document.getElementById('gsex').style.display='none'; document.getElementById('gsbox').style.display='none';
     document.getElementById('empty').textContent='Завантажую '+EXN[ex]+' з MoonSpikeStats...';
