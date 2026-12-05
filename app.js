@@ -344,7 +344,7 @@ function render(){
   }
 
   buildLevButtons(c.ev);
-  if(document.activeElement!==document.getElementById('dslider')) syncSlider();
+  { const pb=document.getElementById('pbox'); if(!(pb&&pb.contains(document.activeElement))) syncSlider(); }
   // підсумок
   const spikeTxt=(smax>0?`${smin}–${smax}%`:`від ${smin}%`).replace(/\./g,',');
   document.getElementById('sum').innerHTML=
@@ -465,11 +465,11 @@ function tlControls(all){
   const num=(k,w,step)=>`<input type="number" data-n="${k}" value="${(k==='smax'||k==='orSpike')?(+T[k]>0?T[k]:''):T[k]}" step="${step||'any'}" min="0" style="width:${w||64}px"${k==='smax'?' placeholder="∞"':k==='orSpike'?' placeholder="вимк."':''}>`;
   // повзунок періоду (як угорі сторінки): 1…N днів, крайнє праве = «Все»
   let mn=Infinity,mx=-Infinity; for(const e of all){ if(e.t<mn) mn=e.t; if(e.t>mx) mx=e.t; }
-  const span=all.length?Math.max(1,Math.ceil((mx-mn)/DAY)):60, tlDays=+T.days||0, tlTicks=dTicks(span);
+  const span=all.length?Math.max(1,Math.ceil((mx-mn)/DAY)):60, tlCur=periodCur(T.days,span);
   box.innerHTML=
    `<div class="ctl-row"><div class="ctl-sec">Дані</div>`+
     `<div class="grp"><label>Спайк</label><span class="muted">від</span>${num('smin',64,0.5)}<span class="muted">до</span>${num('smax',64,0.5)}<span class="muted">%</span></div>`+
-    `<div class="grp"><label>Період</label><span class="dsl-wrap"><input class="tl-dsl" type="range" min="1" max="${span+1}" step="1" value="${tlDays>0&&tlDays<=span?tlDays:span+1}"><span class="dmarks tl-marks">${tlTicks.map(v=>`<span data-v="${v}" class="${(tlDays>0&&tlDays<=span?tlDays:span+1)===v?'on':''}" style="left:${((v-1)/span)*100}%">${v>span?'Все':v}</span>`).join('')}</span></span><b class="tl-dlabel" style="min-width:60px;font-weight:600">${tlDays>0&&tlDays<=span?tlDays+' дн.':'Все'}</b></div></div>`+
+    `<div class="grp"><label>Період</label>${periodSeg(tlCur,span,v=>`data-a="d:${v}"`,'data-n="days"')}</div></div>`+
    `<div class="ctl-row"><div class="ctl-sec">Фільтри</div>`+
     `<div class="grp"><label>Сторона</label>${SIDES.map(([v,t])=>btn(T.side===v,t,'s:'+v)).join('')}</div>`+
     `<div class="grp"><label>Плече</label>${btn(!sel.size,'Всі','l:')}${levs.map(k=>btn(sel.has(k),k+'x','l:'+k,'подій за весь файл: '+cnt.get(k)+' · можна вибрати кілька')).join('')}</div></div>`+
@@ -498,17 +498,6 @@ function tlControls(all){
     else if(a==='x'){ (S.tlPresets||[]).splice(+v,1); }
     tlSave();
   });
-  const tsl=box.querySelector('.tl-dsl'), tlb=box.querySelector('.tl-dlabel'), tmk=box.querySelectorAll('.tl-marks span');
-  tsl.oninput=()=>{
-    let v=+tsl.value; const tol=Math.max(2,Math.round(span*0.03));
-    let best=null; for(const t of tlTicks){ if(Math.abs(t-v)<=tol&&(best==null||Math.abs(t-v)<Math.abs(best-v))) best=t; }
-    if(best!=null&&best!==v){ v=best; tsl.value=v; }
-    const days=v>span?0:v;
-    tlb.textContent=days?days+' дн.':'Все';
-    tmk.forEach(el=>el.classList.toggle('on',+el.dataset.v===v));
-    tlS().days=days; tlLater();
-  };
-  tmk.forEach(el=>el.onclick=()=>{ tsl.value=el.dataset.v; tsl.oninput(); });
   box.querySelectorAll('input[data-n]').forEach(inp=>inp.oninput=()=>{
     const T=tlS(), k=inp.dataset.n;
     if(k==='q') T.q=inp.value;
@@ -1228,28 +1217,23 @@ document.getElementById('smax').oninput=e=>later(()=>{const v=parseFloat(String(
 function tabSpanDays(){ const c=CACHE[TAB]; if(!c||!c.ev.length) return 60; let mn=Infinity,mx=-Infinity; for(const e of c.ev){ if(e.t<mn) mn=e.t; if(e.t>mx) mx=e.t; } return Math.max(1,Math.ceil((mx-mn)/DAY)); }
 const DTICKS=[1,3,7,10,14,21,30,45,60,90];
 function dTicks(span){ return DTICKS.filter(d=>d<span).concat([span+1]); } // span+1 = «Все»
-function syncSlider(){
-  const sl=document.getElementById('dslider'), lb=document.getElementById('dlabel'); if(!sl) return;
-  const span=tabSpanDays(); sl.max=span+1;
-  const d=+S.days||0; sl.value=(d<=0||d>span)?span+1:d;
-  lb.textContent=(+sl.value>span)?'Все':sl.value+' дн.';
-  const ticks=dTicks(span), pos=v=>((v-1)/(span))*100;
-  document.getElementById('dticks').innerHTML=ticks.map(v=>`<option value="${v}"></option>`).join('');
-  const mk=document.getElementById('dmarks');
-  mk.innerHTML=ticks.map(v=>`<span data-v="${v}" class="${+sl.value===v?'on':''}" style="left:${pos(v)}%">${v>span?'Все':v}</span>`).join('');
-  mk.querySelectorAll('span').forEach(el=>el.onclick=()=>{ sl.value=el.dataset.v; sl.oninput({target:sl}); sl.onchange&&sl.onchange(); });
+// період: кнопки-пресети + «свої N дн.» (замість повзунка). Кнопки, довші за наявні дані, не показуються.
+const PDAYS=[1,3,7,10,14,30,60];
+const periodCur=(d,span)=>(+d>0&&+d<=span)?+d:0;
+function periodSeg(cur,span,btnAttr,inpAttr){
+  const opts=PDAYS.filter(v=>v<span).concat([0]), custom=cur>0&&!opts.includes(cur);
+  return `<span class="seg">${opts.map(v=>`<button ${btnAttr(v)} class="${v===cur?'on':''}"${v?'':` title="весь період: ${span} дн."`}>${v?v+'д':'Все'}</button>`).join('')}</span>`+
+    `<input type="number" min="1" step="1" ${inpAttr} class="pcust${custom?' on':''}" placeholder="свої" value="${custom?cur:''}" title="свій період у днях"><span class="muted">дн.</span>`;
 }
-document.getElementById('dslider').oninput=e=>{
-  const sl=e.target, span=tabSpanDays(); let v=+sl.value;
-  // «прилипання» до позначок: якщо поруч (±2 дні або ±3% шкали) — стає точно на позначку
-  const tol=Math.max(2,Math.round(span*0.03));
-  let best=null; for(const t of dTicks(span)){ if(Math.abs(t-v)<=tol&&(best==null||Math.abs(t-v)<Math.abs(best-v))) best=t; }
-  if(best!=null&&best!==v){ v=best; sl.value=v; }
-  const days=v>span?0:v;
-  document.getElementById('dlabel').textContent=days?days+' дн.':'Все';
-  document.querySelectorAll('#dmarks span').forEach(el=>el.classList.toggle('on',+el.dataset.v===v));
-  later(()=>{ S.days=days; saveSettings(); render(); });
-};
+function syncSlider(){
+  const box=document.getElementById('pbox'); if(!box) return;
+  const span=tabSpanDays(), cur=periodCur(S.days,span);
+  box.innerHTML=periodSeg(cur,span,v=>`data-d="${v}"`,'id="pdays"');
+  box.querySelectorAll('button').forEach(b=>b.onclick=()=>{ S.days=+b.dataset.d; saveSettings(); syncSlider(); render(); });
+  const inp=box.querySelector('#pdays');
+  inp.oninput=()=>later(()=>{ const v=parseInt(inp.value,10); if(v>=1){ S.days=v; saveSettings(); render(); box.querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.d===periodCur(v,span))); inp.classList.toggle('on',!PDAYS.includes(v)); } });
+  inp.onchange=()=>syncSlider();
+}
 document.getElementById('minn').oninput=e=>later(()=>{const v=parseInt(e.target.value,10); if(v>=1){S.minN=v;saveSettings();render();}});
 document.getElementById('coinq').oninput=()=>later(render);
 document.getElementById('copymd').onclick=copyMarkdown;

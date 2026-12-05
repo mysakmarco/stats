@@ -182,15 +182,18 @@ td.hb{background-image:linear-gradient(color-mix(in srgb,var(--bad) var(--a),tra
 .ctl .grp>label{min-width:58px;color:var(--muted)}
 .ctl .grp button{padding:5px 11px;min-width:40px}
 .ctl input[type=number]{width:64px}
-#dslider,.tl-dsl{width:380px;accent-color:var(--acc)}
-#dlabel{min-width:60px;font-weight:600}
+/* період: сегментовані кнопки + свої дні */
+.seg{display:inline-flex}
+.seg button,.ctl .grp .seg button{border-radius:0;margin-left:-1px;min-width:42px;padding:5px 10px}
+.seg button:first-child{border-radius:7px 0 0 7px;margin-left:0}
+.seg button:last-child{border-radius:0 7px 7px 0}
+.seg button.on{position:relative;z-index:1}
+.pbox{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap}
+input.pcust,.ctl input.pcust{width:62px;margin-left:4px}
+input.pcust.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}
+@media (max-width:600px){.seg button,.ctl .grp .seg button{min-width:0;padding:5px 7px;font-size:13px}.seg{flex-wrap:wrap}}
 .tlp{display:inline-flex;gap:0}.tlp button:first-child{border-top-right-radius:0;border-bottom-right-radius:0}.tlp .tlpx{min-width:0!important;padding:5px 8px!important;border-top-left-radius:0;border-bottom-left-radius:0;color:var(--dim)}
 
-.dsl-wrap{position:relative;display:inline-block;padding-bottom:16px}
-#dmarks,.tl-marks{position:absolute;left:8px;right:8px;bottom:0;height:14px;font-size:10.5px;color:var(--dim2)}
-#dmarks span,.tl-marks span{position:absolute;transform:translateX(-50%);cursor:pointer;white-space:nowrap}
-#dmarks span:hover,.tl-marks span:hover{color:var(--text)}
-#dmarks span.on,.tl-marks span.on{color:var(--acc);font-weight:600}
 
 /* топ-лист + панель налаштувань праворуч, такої ж висоти як таблиця */
 .topwrap{display:flex;gap:18px;align-items:stretch}
@@ -289,8 +292,7 @@ body.rowresizing{cursor:row-resize;user-select:none}
         <div class="ctl-sec">Дані</div>
         <div class="grp"><label>Спайк</label><span class="muted">від</span><input id="smin" type="number" step="0.5" min="0"><span class="muted">до</span><input id="smax" type="number" step="0.5" min="0" placeholder="∞"><span class="muted">%</span></div>
         <div class="grp" id="periods"><label>Період</label>
-          <span class="dsl-wrap"><input id="dslider" type="range" min="1" max="60" step="1" list="dticks"><datalist id="dticks"></datalist><span id="dmarks"></span></span>
-          <b id="dlabel">—</b></div>
+          <span id="pbox" class="pbox"></span></div>
       </div>
       <div class="ctl-row">
         <div class="ctl-sec">Фільтри</div>
@@ -387,6 +389,6 @@ document.querySelectorAll('#pages button').forEach(b=>b.onclick=()=>{ if(locatio
 addEventListener('hashchange',show); show();})();
 </script>
 <script src="config.js?v=20261116b"></script>
-<script src="app.js?v=20261206c"></script>
+<script src="app.js?v=20261206d"></script>
 </body>
 </html>
