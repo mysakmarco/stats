@@ -125,7 +125,7 @@ const DEF={
   exclude:'Test_Program,MITOUSDT,PTBUSDT,SGCUSDT',
   negT:0, g0T:0, good:21, g35T:35, g50T:50, k:3, m:0.5,
   minN:5, top:20, days:10, side:'all',
-  spike:{Events:4,_other:1}
+  spike:{Events:4,_other:0.5}
 };
 const SET_FIELDS=[
   ['dateFrom','Дані з дати','text'],['cutFrom','Вирізати шматок: від','text'],['cutTo','Вирізати шматок: до','text'],
@@ -755,6 +755,11 @@ async function refreshNow(manual){
     try{ await refreshServer(MY); busy=false; if(PENDING){ PENDING=false; refreshNow(true); } return; }
     catch(e){ console.warn('Moon Stats: готових даних з сервера немає, качаю таблицю напряму:',e); if(SRC!==MY){ busy=false; return; } setLive('сервер недоступний, качаю таблицю напряму...'); }
   }
+  if(MY.type==='spike'){
+    try{ await refreshSpike(MY); }
+    catch(e){ if(SRC===MY){ setLive('Помилка: '+e.message,true); if(!BOOK) document.getElementById('fname').innerHTML='<span class="neg">'+esc(e.message)+'</span>'; } }
+    busy=false; if(PENDING){ PENDING=false; refreshNow(true); } return;
+  }
   try{
     let buf,name,stamp;
     if(SRC.type==='handle'){
@@ -781,6 +786,68 @@ async function refreshNow(manual){
   }catch(e){ if(SRC===MY){ setLive('Помилка: '+e.message,true); if(!BOOK) document.getElementById('fname').innerHTML='<span class="neg">'+esc(e.message)+'</span>'; } }
   busy=false;
   if(PENDING){ PENDING=false; refreshNow(true); }
+}
+// ---------- MoonSpikeStats: одна Google-таблиця для всіх бірж ----------
+// На кожну біржу свій аркуш (Binance, Bybit, ...) з колонками Date, Type, Coin, Leverage, Side,
+// SpikePercent, RollbackPercent(%). Качаємо лише аркуш обраної біржі як CSV і ділимо його за Type
+// на вкладки Events / BigCoin_Events / TradFi_Events (як у Moon_Scanner).
+const SPIKE_GID={binance:0,bybit:1,okx:2,bitget:3,gate:4,htx:5,hyperliquid:6};
+const SPIKE_TABS=[['Events','Events'],['BigCoin_Events','BigCoins'],['TradFi_Events','TradFi']];
+function spikeCsvUrl(raw,ex){
+  const gid=SPIKE_GID[ex]; if(gid==null) return null;
+  raw=String(raw||'').trim();
+  if(/\/pub(html)?\b|output=/.test(raw)){
+    const u=raw.replace('/pubhtml','/pub').replace(/[?&](gid|single|output)=[^&]*/g,'');
+    return u+(u.includes('?')?'&':'?')+'output=csv&single=true&gid='+gid;
+  }
+  const m=/\/spreadsheets\/d\/([a-zA-Z0-9_-]{20,})/.exec(raw);
+  return m?'https://docs.google.com/spreadsheets/d/'+m[1]+'/export?format=csv&gid='+gid:null;
+}
+function parseCsv(txt){
+  const rows=[]; let row=[], f='', q=false;
+  for(let i=0;i<txt.length;i++){
+    const ch=txt[i];
+    if(q){ if(ch==='"'){ if(txt[i+1]==='"'){ f+='"'; i++; } else q=false; } else f+=ch; }
+    else if(ch==='"') q=true;
+    else if(ch===','){ row.push(f); f=''; }
+    else if(ch==='\n'){ row.push(f.replace(/\r$/,'')); rows.push(row); row=[]; f=''; }
+    else f+=ch;
+  }
+  if(f||row.length){ row.push(f); rows.push(row); }
+  return rows;
+}
+function spikeBook(rows,sig){
+  const h=(rows[0]||[]).map(c=>String(c||'').trim().toLowerCase());
+  const f=p=>h.findIndex(x=>x&&x.startsWith(p));
+  const ci={d:f('date'),ty:f('type'),c:f('coin'),l:f('leverage'),s:f('side'),sp:f('spike'),rb:f('rollback')};
+  for(const [k,n] of [['d','Date'],['ty','Type'],['c','Coin'],['s','Side'],['sp','SpikePercent'],['rb','RollbackPercent']]) if(ci[k]<0) throw new Error('у таблиці MoonSpikeStats немає колонки '+n);
+  const by={}, bad={}; for(const [,ty] of SPIKE_TABS){ by[ty]=[]; bad[ty]=0; }
+  for(let i=1;i<rows.length;i++){
+    const r=rows[i]; const coin=String(r[ci.c]??'').trim(); if(!coin) continue;
+    const ty=String(r[ci.ty]??'').trim(); if(!by[ty]) continue;
+    const t=parseDt(r[ci.d]), sp=parsePct(r[ci.sp]), rb=parsePct(r[ci.rb]);
+    if(t==null||sp==null||rb==null){ bad[ty]++; continue; }
+    let side=String(r[ci.s]??'').replace(/\s+/g,''); const sl=side.toLowerCase(); if(sl==='long') side='Long'; else if(sl==='short') side='Short';
+    const lev=ci.l>=0?String(r[ci.l]??'').trim().replace(/x$/i,''):'';
+    by[ty].push({t,coin,cu:coin.toUpperCase(),side,lev,sp,rb,x:[]});
+  }
+  return {server:true,spike:true,sig,sheets:SPIKE_TABS.map(([n])=>({name:n})),
+    loadTab:async name=>{ const ty=(SPIKE_TABS.find(x=>x[0]===name)||[])[1]; return {ev:by[ty]||[],bad:bad[ty]||0,xcols:[]}; }};
+}
+async function refreshSpike(MY){
+  const url=spikeCsvUrl(MY.url,MY.ex);
+  if(!url) throw new Error('це не схоже на посилання Google-таблиці');
+  let r;
+  try{ r=await fetch(url+(url.includes('?')?'&':'?')+'_t='+Date.now(),{cache:'no-store'}); }
+  catch(e){ throw new Error('не вдалося завантажити MoonSpikeStats. Відкрий доступ до таблиці: Поділитися → «Усі, хто має посилання» → Читач (або опублікуй її в Інтернеті).'); }
+  if(!r.ok) throw new Error('Google відповів '+r.status+'. Перевір доступ до таблиці MoonSpikeStats за посиланням.');
+  const txt=await r.text();
+  if(/^\s*<(!doctype|html)/i.test(txt)) throw new Error('замість таблиці прийшла сторінка входу Google. Відкрий доступ: Поділитися → «Усі, хто має посилання» → Читач.');
+  if(SRC!==MY) return;
+  const sig=txt.length+':'+txt.slice(0,300);
+  if(BOOK&&BOOK.spike&&BOOK.sig===sig&&FILE.startsWith(EXN[MY.ex])){ setLive('без змін, перевірено о '+hm()); return; }
+  await useBook(spikeBook(parseCsv(txt),sig),EXN[MY.ex]+' · MoonSpikeStats');
+  setLive('оновлено о '+hm()+' · остання подія '+(LAST?fDT(LAST.last):'—'));
 }
 // ---------- Готові дані з сервера (GitHub Actions → гілка moonstats-data) ----------
 // Сервер сам качає таблицю, розбирає і шифрує ключем сайту. Браузер вантажить лише
@@ -846,6 +913,15 @@ document.getElementById('gsbtn').onclick=()=>{ const b=document.getElementById('
 document.getElementById('gsclose').onclick=()=>document.getElementById('gsbox').style.display='none';
 document.getElementById('gsgo').onclick=async()=>{
   const raw=document.getElementById('gsurl').value; const url=gsToUrl(raw); if(!url){toast('Встав посилання');return;}
+  if(document.getElementById('gsspike').checked){ // MoonSpikeStats: одне посилання для всіх бірж
+    VAULT.urls.spike=raw;
+    if(KEY){ try{ const box=await seal(KEY,{url:raw}); localStorage.setItem('moonstats_ex_spike',JSON.stringify(box));
+      const g=document.getElementById('gsex'); g.style.display='';
+      g.innerHTML='MoonSpikeStats збережено зашифрованим у цьому браузері. Щоб він працював на всіх пристроях, скопіюй цей рядок і надішли Claude (пароля в ньому немає): <button id="gsexcp">Копіювати</button><pre style="white-space:pre-wrap;word-break:break-all;font:11px var(--mono)">'+esc(JSON.stringify({ex:'spike',box}))+'</pre>';
+      document.getElementById('gsexcp').onclick=()=>copy(JSON.stringify({ex:'spike',box}));
+    }catch(e){} }
+    setExchange(EXCH,true); return;
+  }
   VAULT.urls[EXCH]=raw;
   if(EXCH!=='binance'&&KEY){ // посилання іншої біржі: шифруємо ключем сайту і зберігаємо в цьому браузері
     try{ const box=await seal(KEY,{url:raw}); localStorage.setItem('moonstats_ex_'+EXCH,JSON.stringify(box));
@@ -921,6 +997,12 @@ function setExchange(ex,first){
     document.getElementById('app').style.display='none'; document.getElementById('empty').style.display='';
     document.getElementById('fname').textContent='';
   }
+  // одна таблиця MoonSpikeStats на всі біржі: беремо з неї аркуш обраної біржі
+  if(VAULT.urls.spike){
+    document.getElementById('gsex').style.display='none'; document.getElementById('gsbox').style.display='none';
+    document.getElementById('empty').textContent='Завантажую '+EXN[ex]+' з MoonSpikeStats...';
+    SRC={type:'spike',ex,url:VAULT.urls.spike}; startLive(); refreshNow(true); return;
+  }
   const raw=VAULT.urls[ex], g=document.getElementById('gsex');
   if(!raw){
     document.getElementById('empty').textContent='Для '+EXN[ex]+' ще немає таблиці. Встав посилання на опубліковану таблицю '+EXN[ex]+' (як .xlsx) у полі вгорі й натисни «Підключити».';
@@ -960,6 +1042,13 @@ async function tryKey(key){
     let box=(window.MOON_CFG_EX||{})[ex]; if(cfg[ex]) { VAULT.urls[ex]=cfg[ex]; continue; }
     if(!box){ try{ box=JSON.parse(localStorage.getItem('moonstats_ex_'+ex)||'null'); }catch(e){} }
     if(box){ try{ const o=await open_(key,box); if(o&&o.url) VAULT.urls[ex]=o.url; }catch(e){} } }
+  // MoonSpikeStats (одна таблиця для всіх бірж): з config.js або збережене в цьому браузері
+  if(cfg.spike) VAULT.urls.spike=cfg.spike;
+  else {
+    let box=(window.MOON_CFG_EX||{}).spike;
+    if(!box){ try{ box=JSON.parse(localStorage.getItem('moonstats_ex_spike')||'null'); }catch(e){} }
+    if(box){ try{ const o=await open_(key,box); if(o&&o.url) VAULT.urls.spike=o.url; }catch(e){} }
+  }
 }
 const NAMEKEY='moonstats_name';
 function getName(){ try{ return localStorage.getItem(NAMEKEY)||''; }catch(e){ return ''; } }

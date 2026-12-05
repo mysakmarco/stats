@@ -247,6 +247,7 @@ body.rowresizing{cursor:row-resize;user-select:none}
     <input id="gsurl" type="text" placeholder="посилання на Google-таблицю" style="flex:1;min-width:320px">
     <button id="gsgo" class="on">Підключити</button> <button id="gsclose">Сховати</button>
   </div>
+  <label class="muted" style="display:flex;gap:6px;align-items:center;margin-top:8px"><input id="gsspike" type="checkbox"> Це MoonSpikeStats: одна таблиця для всіх бірж (аркуші Binance, Bybit, OKX, …)</label>
   <div class="note" id="gsex" style="display:none"></div>
   <div class="note">Як отримати посилання: у Google-таблиці <b>Файл → Поділитися → Опублікувати в Інтернеті</b> → «Увесь документ» → формат <b>Microsoft Excel (.xlsx)</b> → Опублікувати → скопіюй посилання сюди.
   Google сам оновлює опубліковану версію при змінах (із затримкою до ~5 хв). Увага: опубліковане посилання може відкрити будь-хто, у кого воно є.
@@ -360,6 +361,6 @@ document.querySelectorAll('#pages button').forEach(b=>b.onclick=()=>{ if(locatio
 addEventListener('hashchange',show); show();})();
 </script>
 <script src="config.js?v=20261116b"></script>
-<script src="app.js?v=20261203c"></script>
+<script src="app.js?v=20261205a"></script>
 </body>
 </html>
