@@ -39,7 +39,9 @@ function unesc(s){
     return ENT[e]??m;
   });
 }
-function attr(s,k){ const m=new RegExp('(?:^|\\s)(?:\\w+:)?'+k+'\\s*=\\s*"([^"]*)"').exec(s)||new RegExp('(?:^|\\s)(?:\\w+:)?'+k+"\\s*=\\s*'([^']*)'").exec(s); return m?unesc(m[1]):null; }
+// регулярки для attr() створюються один раз на ім'я атрибута (раніше — двічі на кожну клітинку)
+const ATTR_RE={};
+function attr(s,k){ const R=ATTR_RE[k]||(ATTR_RE[k]=[new RegExp('(?:^|\\s)(?:\\w+:)?'+k+'\\s*=\\s*"([^"]*)"'),new RegExp('(?:^|\\s)(?:\\w+:)?'+k+"\\s*=\\s*'([^']*)'")]); const m=R[0].exec(s)||R[1].exec(s); return m?unesc(m[1]):null; }
 async function openBook(buf){
   const z=readZip(buf);
   const wb=await z.text('xl/workbook.xml'); if(!wb) throw new Error('У файлі немає xl/workbook.xml');
@@ -69,16 +71,23 @@ async function openBook(buf){
     const rows=[]; let autoRow=0;
     const re=/<(?:\w+:)?c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?c>)/g;
     let m;
+    // швидкий шлях для типового запису Google/Excel: r="A2" [s="3"] [t="s"] і <v>…</v> без вкладених тегів
+    const FAST=/^\s+r="([A-Z]+)(\d+)"(?:\s+s="\d+")?(?:\s+t="(\w+)")?\s*$/;
     while((m=re.exec(xml))){
       const a=m[1], inner=m[2]||'';
-      const r=attr(a,'r'); let row, col;
-      if(r){ const mm=/^([A-Z]+)(\d+)$/i.exec(r); col=0; for(const ch of mm[1].toUpperCase()) col=col*26+(ch.charCodeAt(0)-64); col--; row=+mm[2]-1; }
-      else { row=autoRow; col=(rows[row]||[]).length; }
+      const fm=FAST.exec(a);
+      let row, col, t;
+      if(fm){ const L=fm[1]; col=0; for(let k=0;k<L.length;k++) col=col*26+(L.charCodeAt(k)-64); col--; row=+fm[2]-1; t=fm[3]||'n'; }
+      else {
+        const r=attr(a,'r');
+        if(r){ const mm=/^([A-Z]+)(\d+)$/i.exec(r); col=0; for(const ch of mm[1].toUpperCase()) col=col*26+(ch.charCodeAt(0)-64); col--; row=+mm[2]-1; }
+        else { row=autoRow; col=(rows[row]||[]).length; }
+        t=attr(a,'t')||'n';
+      }
       autoRow=row;
       if(wantRows && row>=wantRows) break;
-      const t=attr(a,'t')||'n';
       let v=null;
-      const vm=/<(?:\w+:)?v>([\s\S]*?)<\/(?:\w+:)?v>/.exec(inner);
+      const vm=inner.length>7&&inner.startsWith('<v>')&&inner.endsWith('</v>')&&inner.indexOf('<',3)===inner.length-4?[inner,inner.slice(3,-4)]:/<(?:\w+:)?v>([\s\S]*?)<\/(?:\w+:)?v>/.exec(inner);
       if(t==='s'){ v=vm?(sst[+vm[1]]??''):''; }
       else if(t==='inlineStr'){ let s=''; for(const tt of inner.matchAll(/<(?:\w+:)?t(?:\s[^>]*)?>([\s\S]*?)<\/(?:\w+:)?t>/g)) s+=tt[1]; v=unesc(s); }
       else if(t==='str'||t==='e'||t==='d'){ v=vm?unesc(vm[1]):''; }
@@ -93,9 +102,20 @@ async function openBook(buf){
 
 // ================= Розбір значень =================
 const DAY=86400000;
+// швидкий шлях для «дд.мм.рррр гг:хх[:сс]» (формат MoonSpikeStats) — той самий результат, без регулярок
+const d2=(s,i)=>{ const a=s.charCodeAt(i)-48, b=s.charCodeAt(i+1)-48; return a>=0&&a<=9&&b>=0&&b<=9?a*10+b:-1; };
+function parseDtFast(s){
+  const L=s.length; if((L!==16&&L!==19)||s.charCodeAt(2)!==46||s.charCodeAt(5)!==46||s.charCodeAt(10)!==32||s.charCodeAt(13)!==58||(L===19&&s.charCodeAt(16)!==58)) return undefined;
+  const d=d2(s,0), mo=d2(s,3), y1=d2(s,6), y2=d2(s,8), h=d2(s,11), mi=d2(s,14), se=L===19?d2(s,17):0;
+  if(d<0||mo<0||y1<0||y2<0||h<0||mi<0||se<0) return undefined;
+  const y=y1*100+y2; if(y<=1900) return undefined;
+  if(mo<1||mo>12||d<1||d>31||h>23||mi>59) return null;
+  return Date.UTC(y,mo-1,d,h,mi,se);
+}
 function parseDt(v){
   if(v==null||v==='') return null;
   if(typeof v==='number'){ if(v>20000&&v<100000) return Math.round((v-25569)*DAY/1000)*1000; return null; }
+  if(typeof v==='string'){ const f=parseDtFast(v); if(f!==undefined) return f; }
   const s=String(v).trim(); if(!s) return null;
   const n=s.match(/\d+/g); if(!n||n.length<3) return null;
   const N=n.map(Number); let y,mo,d,r;
@@ -111,6 +131,7 @@ function parseDt(v){
 function parsePct(v){
   if(v==null||v==='') return null;
   if(typeof v==='number') return v*100;
+  if(typeof v==='string'&&/^-?\d+(?:,\d+)?%?$/.test(v)){ const f=Number(v.replace('%','').replace(',','.')); return Number.isFinite(f)?f:null; }
   const t=String(v).replace(/%/g,'').replace(/,/g,'.').replace(/\s+/g,'').replace(/−/g,'-');
   if(t==='') return null; const f=Number(t); return Number.isFinite(f)?f:null;
 }
@@ -172,7 +193,31 @@ function xSel(){ const all=(CACHE[TAB]&&CACHE[TAB].xcols)||[]; const saved=(S.xc
 async function loadTab(name){
   if(CACHE[name]) return CACHE[name];
   if(BOOK&&BOOK.server) return CACHE[name]=await BOOK.loadTab(name);
-  const rows=await BOOK.readSheet(name);
+  if(BOOK&&BOOK.tabCols){ const cols=await BOOK.tabCols(name); (BOOK.cols||(BOOK.cols={}))[name]=cols; return CACHE[name]=colsToTab(cols); }
+  return CACHE[name]=colsToTab(rowsToTabCols(await BOOK.readSheet(name),name));
+}
+// ---------- Колонковий формат подій: його готує фоновий потік (Web Worker) і він же йде в кеш ----------
+// t/sp/rb — Float64Array, монета/сторона/плече — індекси в словники, доп. метрики — Float64Array (NaN = порожньо).
+function makeCols(nx){
+  const T=[],SP=[],RB=[],C=[],SD=[],L=[],X=Array.from({length:nx},()=>[]);
+  const coins=[],sides=[],levs=[],cm=new Map(),sm=new Map(),lm=new Map();
+  const idx=(m,arr,v)=>{ let i=m.get(v); if(i===undefined){ i=arr.length; arr.push(v); m.set(v,i); } return i; };
+  return {push(t,coin,side,lev,sp,rb,xs){ T.push(t); SP.push(sp); RB.push(rb); C.push(idx(cm,coins,coin)); SD.push(idx(sm,sides,side)); L.push(idx(lm,levs,lev)); for(let j=0;j<nx;j++) X[j].push(xs[j]==null?NaN:xs[j]); },
+    done(bad,xcols){ return {n:T.length,bad,xcols:xcols||[],t:Float64Array.from(T),sp:Float64Array.from(SP),rb:Float64Array.from(RB),
+      c:Uint32Array.from(C),s:Uint16Array.from(SD),l:Uint16Array.from(L),coins,sides,levs,x:X.map(a=>Float64Array.from(a))}; }};
+}
+function colsBuffers(C){ return [C.t.buffer,C.sp.buffer,C.rb.buffer,C.c.buffer,C.s.buffer,C.l.buffer,...C.x.map(a=>a.buffer)]; }
+// нормалізація сторони й плеча — як і раніше, але один раз на кожне різне значення
+function normSide(raw){ let side=raw.replace(/\s+/g,''); const sl=side.toLowerCase(); if(sl==='long') side='Long'; else if(sl==='short') side='Short'; return side; }
+function normLev(raw){ let lev=raw.trim().replace(/x$/i,''); if(!(parseFloat(lev.replace(',','.'))>0)) lev=''; return lev; }
+function memo(f){ const m=new Map(); return k=>{ let v=m.get(k); if(v===undefined){ v=f(k); m.set(k,v); } return v; }; }
+function colsToTab(C){
+  const cu=C.coins.map(c=>c.toUpperCase()), nx=C.x.length, ev=new Array(C.n);
+  for(let i=0;i<C.n;i++){ const ci=C.c[i]; const x=new Array(nx); for(let j=0;j<nx;j++){ const v=C.x[j][i]; x[j]=v!==v?null:v; }
+    ev[i]={t:C.t[i],coin:C.coins[ci],cu:cu[ci],side:C.sides[C.s[i]],lev:C.levs[C.l[i]],sp:C.sp[i],rb:C.rb[i],x}; }
+  return {ev,bad:C.bad,xcols:C.xcols};
+}
+function rowsToTabCols(rows,name){
   let hi=-1; for(let i=0;i<Math.min(rows.length,20);i++){ if((rows[i]||[]).some(c=>String(c??'').trim().toLowerCase()==='coin')){hi=i;break;} }
   if(hi<0) throw new Error(`На аркуші ${name} немає рядка заголовків (Date, Coin, ...)`);
   const h=rows[hi].map(c=>String(c??'').trim().toLowerCase());
@@ -182,20 +227,19 @@ async function loadTab(name){
   // додаткові метрики: усі інші колонки, крім Notes
   const core=new Set(Object.values(ci).filter(x=>x>=0));
   const xcols=[]; rows[hi].forEach((c,idx)=>{ const lab=String(c??'').trim(); if(!lab||core.has(idx)||/^notes?$/i.test(lab)) return; xcols.push({label:lab,idx,pct:/\(%\)\s*$/.test(lab)}); });
-  const ev=[]; let bad=0;
+  const cols=makeCols(xcols.length); let bad=0; const SD=memo(normSide), LV=memo(normLev);
   for(let i=hi+1;i<rows.length;i++){
     const r=rows[i]; if(!r) continue;
     const coin=String(r[ci.c]??'').trim(); if(!coin) continue;
     const t=parseDt(r[ci.d]), sp=parsePct(r[ci.sp]), rb=parsePct(r[ci.rb]);
     if(t==null||sp==null||rb==null){bad++;continue;}
-    let side=String(r[ci.s]??'').replace(/\s+/g,''); const sl=side.toLowerCase(); if(sl==='long') side='Long'; else if(sl==='short') side='Short';
-    let lev=ci.l>=0?String(r[ci.l]??'').trim().replace(/x$/i,''):''; if(!(parseFloat(lev.replace(',','.'))>0)) lev='';
-    ev.push({t,coin,cu:coin.toUpperCase(),side,lev,sp,rb,x:xcols.map(c=>parseX(r[c.idx],c.pct))});
+    cols.push(t,coin,SD(String(r[ci.s]??'')),ci.l>=0?LV(String(r[ci.l]??'')):'',sp,rb,xcols.map(c=>parseX(r[c.idx],c.pct)));
   }
+  const C=cols.done(bad,xcols);
   // прибрати колонки без жодного числа (порожні/службові)
-  const keep=xcols.map((c,j)=>!/^unnamed/i.test(c.label)&&ev.some(e=>e.x[j]!=null));
-  if(keep.some(k=>!k)){ for(const e of ev) e.x=e.x.filter((_,j)=>keep[j]); }
-  return CACHE[name]={ev,bad,xcols:xcols.filter((_,j)=>keep[j])};
+  const keep=xcols.map((c,j)=>!/^unnamed/i.test(c.label)&&C.x[j].some(v=>v===v));
+  C.x=C.x.filter((_,j)=>keep[j]); C.xcols=xcols.filter((_,j)=>keep[j]);
+  return C;
 }
 function cleaned(name){
   const raw=CACHE[name]; const ex=S.exclude.split(',').map(x=>x.trim().toUpperCase()).filter(Boolean);
@@ -212,7 +256,8 @@ function cleaned(name){
 
 // ================= Метрики =================
 function metrics(a){
-  const n=a.length; const v=a.slice().sort((x,y)=>x-y);
+  // Float64Array.sort — числове сортування без функції-порівняння (у рази швидше на 100k+ подій)
+  const n=a.length; const v=Float64Array.from(a).sort();
   const mean=v.reduce((s,x)=>s+x,0)/n;
   const med=n%2?v[(n-1)/2]:(v[n/2-1]+v[n/2])/2;
   const sd=n>1?Math.sqrt(v.reduce((s,x)=>s+(x-mean)**2,0)/(n-1)):0;
@@ -224,6 +269,16 @@ function metrics(a){
   return {n,mean,med,cv,g0,g19,g35,g50,neg,mid,min:v[0],e};
 }
 const P=(k,n)=>`${Math.round(100*k/n)}% (${k})`;
+// клітинка «частка (кількість)»: текст той самий, що в P(), але кількість приглушена,
+// а фон підсвічено пропорційно частці (зелений — добрі відкати, червоний — мінуси)
+const HEAT_KEY='moonstats_heat';
+let HEAT=(()=>{ try{ return localStorage.getItem(HEAT_KEY)!=='0'; }catch(e){ return true; } })();
+function hcell(k,n,cls,bad){
+  const a=n?k/n:0, h=HEAT&&k>0;
+  return `<td class="${cls||''}${h?(bad?' hb':' ht'):''}"${h?` style="--a:${Math.max(4,Math.round(a*38))}%"`:''}>${Math.round(100*k/n)}%<span class="ct"> (${k})</span></td>`;
+}
+const COLGROUP={rank:'id',coin:'id',lev:'id',n:'smp',med:'smp',cv:'smp',neg:'pct',g0:'pct',g19:'pct',g35:'pct',g50:'pct',min:'res',e:'res',pnl:'res',pnla:'res',L:'side',S:'side'};
+const colGroupLabel=g=>({id:'',smp:'Вибірка',pct:'Частка подій з відкатом',res:'Ризик і результат',side:'Сторони',x:'Доп. метрики (медіана)'})[g]??'';
 const p1=x=>x.toFixed(1).replace('.',',')+'%';
 const sg=x=>(x<0?'−':'+')+Math.abs(x).toFixed(1).replace('.',',')+'%';
 const sg2=x=>(x<-1e-9?'−':'+')+Math.abs(x).toFixed(2).replace('.',',');
@@ -247,7 +302,7 @@ function compute(){
 
 function render(){
   if(!BOOK||!TAB||!CACHE[TAB]) return;
-  const R=compute(); if(R.err){ document.getElementById('sum').textContent=R.err; return; }
+  const R=compute(); if(R.err){ LAST=null; document.getElementById('sum').textContent=R.err; for(const id of ['cards','coins','market','lists']) document.getElementById(id).innerHTML=''; document.getElementById('coinnote').textContent=''; return; }
   LAST=R;
   const {ev,last,from,days,smin,smax,c}=R; const n=ev.length;
   const first=ev.length?ev.reduce((m,e)=>e.t<m?e.t:m,Infinity):last;
@@ -295,25 +350,31 @@ function render(){
   ].map(([v,l])=>`<div class="card"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('')+
   (nSel<n?`<div class="card" style="opacity:.75"><div class="v">${n} / ${coinsAll.size}</div><div class="l">усього подій / монет за період</div></div>`:'');
   const sd=(x)=>x?`${Math.round(100*x.k/x.n)}% (${x.n})`:'—';
-  const ls=(x,n)=>{ const k=x?x.n:0; return `${Math.round(100*k/n)}% (${k})`; };
+  const ls=(x,n)=>{ const k=x?x.n:0; return `${Math.round(100*k/n)}%<span class="ct"> (${k})</span>`; };
   const MAIN=mainCols();
   const hid=new Set(S.hideCols||[]);
   const cell={
-    rank:r=>`<td>${r.rank}</td>`, coin:r=>`<td class="l"><b>${esc(short(r.coin))}</b></td>`, n:r=>`<td>${r.m.n}</td>`,
-    med:r=>`<td>${p1(r.m.med)}</td>`, cv:r=>`<td>${cvs(r.m.cv)}</td>`, neg:r=>`<td class="${r.m.neg?'neg':''}">${P(r.m.neg,r.m.n)}</td>`,
-    g0:r=>`<td>${P(r.m.g0,r.m.n)}</td>`, g19:r=>`<td>${P(r.m.g19,r.m.n)}</td>`, g35:r=>`<td>${P(r.m.g35,r.m.n)}</td>`, g50:r=>`<td>${P(r.m.g50,r.m.n)}</td>`,
+    rank:r=>`<td class="rk">${r.rank}</td>`, coin:r=>`<td class="l"><b>${esc(short(r.coin))}</b></td>`, n:r=>`<td>${r.m.n}</td>`,
+    med:r=>`<td>${p1(r.m.med)}</td>`, cv:r=>`<td>${cvs(r.m.cv)}</td>`, neg:r=>hcell(r.m.neg,r.m.n,r.m.neg?'neg':'',true),
+    g0:r=>hcell(r.m.g0,r.m.n), g19:r=>hcell(r.m.g19,r.m.n), g35:r=>hcell(r.m.g35,r.m.n), g50:r=>hcell(r.m.g50,r.m.n),
     min:r=>`<td class="${r.m.min<0?'neg':'pos'}">${sg(r.m.min)}</td>`, e:r=>`<td class="${r.m.e<0?'neg':''}">${sg2(r.m.e)}</td>`,
     pnl:r=>`<td class="${r.pnl<0?'neg':'pos'}" title="сума чистих % по ${r.m.n} позиціях = $ при позиціях по $100${r.liq?'; ліквідацій: '+r.liq:''}">${sg2(r.pnl)}%</td>`,
     pnla:r=>`<td class="${r.pnla<0?'neg':'pos'}" title="середній чистий % на позицію">${sg2(r.pnla)}%</td>`,
-    L:r=>`<td title="${r.L?'≥'+S.good+'% на Long: '+sd(r.L):''}">${ls(r.L,r.m.n)}</td>`, S:r=>`<td title="${r.S?'≥'+S.good+'% на Short: '+sd(r.S):''}">${ls(r.S,r.m.n)}</td>`, lev:r=>`<td>${esc(r.lev)}</td>`
+    L:r=>`<td title="${r.L?'≥'+S.good+'% на Long: '+sd(r.L):''}">${ls(r.L,r.m.n)}</td>`, S:r=>`<td title="${r.S?'≥'+S.good+'% на Short: '+sd(r.S):''}">${ls(r.S,r.m.n)}</td>`, lev:r=>`<td class="lv">${esc(r.lev)}</td>`
   };
   XS.forEach(c=>{ const j=XALL.indexOf(c); cell['x'+j]=r=>{ const v=r.xs?r.xs[j]:null; return `<td class="${c.pct&&v<0?'neg':''}">${fx(v,c.pct)}</td>`; }; });
   const cols=MAIN.filter(([k,,,fixed])=>fixed||!hid.has(k)).concat(XS.map(c=>['x'+XALL.indexOf(c),c.label,'xm']));
+  // групи колонок: підпис над групою і розділювач лише між групами — око не губиться в рядку
+  const gOf=k=>k[0]==='x'&&k!=='x'?'x':(COLGROUP[k]||'id');
+  const starts=new Set(); cols.forEach(([k],i)=>{ if(i>0&&gOf(k)!==gOf(cols[i-1][0])) starts.add(k); });
+  const spans=[]; for(const [k] of cols){ const g=gOf(k), last=spans[spans.length-1]; if(last&&last.g===g) last.n++; else spans.push({g,n:1,k}); }
+  const gcell=(k,html)=>starts.has(k)?html.replace(/^<t([dh])/,'<t$1 data-g="1"'):html;
   document.getElementById('coins').innerHTML=
-    `<thead><tr>${cols.map(([k,t,cl])=>`<th class="${cl||''} ${sortKey===k?'sorted':''}" data-k="${k}"${cl==='xm'?' title="медіана по подіях монети"':''}>${t}${sortKey===k?(sortDir<0?' ↓':' ↑'):''}</th>`).join('')}</tr></thead><tbody>`+
-    shown.map(r=>`<tr class="click" data-c="${esc(r.coin)}">${cols.map(([k])=>cell[k](r)).join('')}</tr>`).join('')+'</tbody>';
+    `<thead><tr class="cgrp">${spans.map(s=>`<th colspan="${s.n}"${starts.has(s.k)?' data-g="1"':''} class="g-${s.g}">${esc(colGroupLabel(s.g))}</th>`).join('')}</tr>`+
+    `<tr>${cols.map(([k,t,cl])=>gcell(k,`<th class="${cl||''} ${sortKey===k?'sorted':''}" data-k="${k}"${cl==='xm'?' title="медіана по подіях монети"':''}>${t}${sortKey===k?(sortDir<0?' ↓':' ↑'):''}</th>`)).join('')}</tr></thead><tbody>`+
+    shown.map(r=>`<tr class="click" data-c="${esc(r.coin)}">${cols.map(([k])=>gcell(k,cell[k](r))).join('')}</tr>`).join('')+'</tbody>';
   buildColPanel(); applyColW();
-  document.querySelectorAll('#coins th').forEach(th=>th.onclick=()=>{if(Date.now()-COLDRAG<400)return; const k=th.dataset.k; if(k==='lev')return; if(k==='rank')return; if(sortKey===k) sortDir=-sortDir; else {sortKey=k; sortDir=(k==='coin'||k==='cv'||k==='neg')?1:-1;} render();});
+  document.querySelectorAll('#coins th[data-k]').forEach(th=>th.onclick=()=>{if(Date.now()-COLDRAG<400)return; const k=th.dataset.k; if(k==='lev')return; if(k==='rank')return; if(sortKey===k) sortDir=-sortDir; else {sortKey=k; sortDir=(k==='coin'||k==='cv'||k==='neg')?1:-1;} render();});
   document.querySelectorAll('#coins tr.click').forEach(tr=>tr.onclick=()=>{ if(Date.now()-COLDRAG<400) return; coinModal(tr.dataset.c); });
   document.getElementById('coinnote').innerHTML=`Монети з N &lt; ${minN} не показані: ${skC} монет, ${skE} подій. Клік по монеті — детальна статистика. Клік по заголовку — сортування, # — номер рядка в поточному сортуванні.`;
   const tot=rows.reduce((s,r)=>s+r.m.n,0)+skE;
@@ -352,7 +413,8 @@ function render(){
   const ok=checks.every(x=>x[1]===n);
   mk.push(`<div><h2>Перевірка сум (має бути ${n})</h2>${checks.map(([k,v])=>`<div class="${v===n?'':'neg'}">${k}: ${v} — ${v===n?'зійшлося':'НЕ ЗІЙШЛОСЯ'}</div>`).join('')}</div>`);
   document.getElementById('market').innerHTML=mk.join('');
-  renderTL(c.ev,last);
+  // TopList рахується лише коли його сторінка відкрита (інакше — при переході на неї)
+  TLARGS=[c.ev,last]; if(document.getElementById('pg-toplist').style.display!=='none') renderTL(c.ev,last);
   if(!ok) toast('Суми не зійшлися — перевір файл');
 }
 
@@ -494,9 +556,9 @@ document.getElementById('tlcopy').onclick=()=>{
 };
 function tbl(title,first,groups){
   let i=0;
-  return `<div><h2>${title}</h2><div class="tw"><table><thead><tr><th>#</th><th class="l">${first}</th><th>N</th><th>Медіана</th><th>CV</th><th>${esc(lNeg())}</th><th>${lG0()}</th><th>${lGood()}</th><th>${lG35()}</th><th>${lG50()}</th><th>Мін.</th><th>E</th></tr></thead><tbody>`+
+  return `<div><h2>${title}</h2><div class="tw"><table><thead><tr><th>#</th><th class="l">${first}</th><th data-g="1">N</th><th>Медіана</th><th>CV</th><th data-g="1">${esc(lNeg())}</th><th>${lG0()}</th><th>${lGood()}</th><th>${lG35()}</th><th>${lG50()}</th><th data-g="1">Мін.</th><th>E</th></tr></thead><tbody>`+
     groups.filter(g=>g[1].length).map(([nm,es])=>{const m=metrics(es.map(e=>e.rb)); i++;
-      return `<tr><td>${i}</td><td class="l">${nm==='Long'||nm==='Short'?sideTag(nm):esc(nm)}</td><td>${m.n}</td><td>${p1(m.med)}</td><td>${cvs(m.cv)}</td><td class="${m.neg?'neg':''}">${P(m.neg,m.n)}</td><td>${P(m.g0,m.n)}</td><td>${P(m.g19,m.n)}</td><td>${P(m.g35,m.n)}</td><td>${P(m.g50,m.n)}</td><td class="${m.min<0?'neg':'pos'}">${sg(m.min)}</td><td class="${m.e<0?'neg':''}">${sg2(m.e)}</td></tr>`;}).join('')+'</tbody></table></div></div>';
+      return `<tr><td>${i}</td><td class="l">${nm==='Long'||nm==='Short'?sideTag(nm):esc(nm)}</td><td data-g="1">${m.n}</td><td>${p1(m.med)}</td><td>${cvs(m.cv)}</td>${hcell(m.neg,m.n,m.neg?'neg':'',true).replace('<td','<td data-g="1"')}${hcell(m.g0,m.n)}${hcell(m.g19,m.n)}${hcell(m.g35,m.n)}${hcell(m.g50,m.n)}<td data-g="1" class="${m.min<0?'neg':'pos'}">${sg(m.min)}</td><td class="${m.e<0?'neg':''}">${sg2(m.e)}</td></tr>`;}).join('')+'</tbody></table></div></div>';
 }
 
 function coinModal(coin){
@@ -528,7 +590,7 @@ function coinModal(coin){
     `<div style="margin-top:12px"><button id="mcopy">Копіювати рядок монети (Markdown)</button></div>`;
   const md=document.getElementById('modal'); md.style.display='flex';
   document.getElementById('mclose').onclick=()=>{md.style.display='none';window._lastCoin=null;};
-  md.onclick=e=>{if(e.target===md) md.style.display='none';};
+  md.onclick=e=>{if(e.target===md){ md.style.display='none'; window._lastCoin=null; }};
   document.getElementById('mcopy').onclick=()=>{
     const sd=s=>{const x=es.filter(e=>e.side===s);return x.length?`${Math.round(100*x.filter(e=>e.rb>=S.good).length/x.length)}% (${x.length})`:'—';};
     copy(`| # | Монета | N | Медіана | CV | ${lNeg()} | ${lG0()} | ${lGood()} | ${lG35()} | ${lG50()} | Мін. | E | Long | Short | Плече |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n| 1 | ${short(coin)} | ${m.n} | ${p1(m.med)} | ${cvs(m.cv)} | ${P(m.neg,m.n)} | ${P(m.g0,m.n)} | ${P(m.g19,m.n)} | ${P(m.g35,m.n)} | ${P(m.g50,m.n)} | ${sg(m.min)} | ${sg2(m.e)} | ${sd('Long')} | ${sd('Short')} | ${[...new Set(es.map(e=>e.lev).filter(Boolean))].join(', ')} |`);
@@ -584,7 +646,7 @@ function startRowResize(e,tr){
 function saveColW(){ try{ localStorage.setItem(COLW_KEY,JSON.stringify(COLW)); }catch(e){} }
 function applyTZ(){ document.documentElement.style.setProperty('--tz',TZ); const b=document.getElementById('tzval'); if(b) b.textContent=Math.round(TZ*100)+'%'; }
 function setTZ(z){ TZ=Math.min(2,Math.max(0.6,Math.round(z*10)/10)); try{ localStorage.setItem(TZ_KEY,TZ); }catch(e){} applyTZ(); applyRowH(); applyColW(); }
-function coinThs(){ const t=document.getElementById('coins'); return t&&t.tHead?[...t.tHead.rows[0].cells]:[]; }
+function coinThs(){ const t=document.getElementById('coins'); return t&&t.tHead&&t.tHead.rows.length?[...t.tHead.rows[t.tHead.rows.length-1].cells]:[]; }
 function applyColW(){
   const t=document.getElementById('coins'), ths=coinThs(); if(!ths.length) return;
   ths.forEach(th=>{ if(th.querySelector('.crz')) return;
@@ -636,13 +698,17 @@ document.getElementById('tzminus').onclick=()=>setTZ(TZ-0.1);
 document.getElementById('tzplus').onclick=()=>setTZ(TZ+0.1);
 document.getElementById('tzval').onclick=()=>setTZ(1);
 document.getElementById('colwreset').onclick=resetColW;
+// підсвітка часток кольором (вмикається/вимикається, пам'ятається в браузері)
+function paintHeatBtn(){ const b=document.getElementById('heatbtn'); if(b){ b.classList.toggle('on',HEAT); b.textContent=HEAT?'Підсвітка: увімк.':'Підсвітка: вимк.'; } }
+document.getElementById('heatbtn').onclick=()=>{ HEAT=!HEAT; try{ localStorage.setItem(HEAT_KEY,HEAT?'1':'0'); }catch(e){} paintHeatBtn(); render(); if(document.getElementById('modal').style.display==='flex'&&window._lastCoin) coinModal(window._lastCoin); };
+paintHeatBtn();
 // Ctrl + коліщатко над таблицею: масштаб таблиці (а не всієї сторінки)
 addEventListener('wheel',e=>{ if(!(e.ctrlKey||e.metaKey)||!e.target.closest||!e.target.closest('#coins')) return; e.preventDefault(); setTZ(TZ+(e.deltaY<0?0.1:-0.1)); },{passive:false});
 applyTZ();
 
 function copyMarkdown(){
   const trs=[...document.querySelectorAll('#coins tbody tr')];
-  const ths=[...document.querySelectorAll('#coins thead th')].map(th=>th.textContent.replace(/[↓↑]/g,'').trim());
+  const ths=[...document.querySelectorAll('#coins thead th[data-k]')].map(th=>th.textContent.replace(/[↓↑]/g,'').trim());
   const head='| '+ths.join(' | ')+' |\n|'+ths.map(()=>'---').join('|')+'|';
   copy(head+'\n'+trs.map(tr=>'| '+[...tr.children].map(td=>td.textContent.trim().replace(/\s*мало$/,' (мало)')).join(' | ')+' |').join('\n'));
 }
@@ -699,21 +765,26 @@ async function selectTab(t){
     try{ await loadTab(t); }catch(e){ document.getElementById('sum').innerHTML='<span class="neg">Помилка: '+esc(e.message)+'</span>'; return; } }
   render();
 }
-async function openBuffer(buf,name,silent){
+async function openBuffer(buf,name,silent,snap){
   if(!silent) document.getElementById('fname').textContent='Відкриваю '+name+'...';
-  await useBook(await openBook(buf),name);
+  const zsig=zipSig(buf);
+  const book=await openBookW(buf,zsig);
+  if(snap){ book.snapKey=snap; book.snapMeta={sig:zsig,name}; }
+  await useBook(book,name);
 }
 async function useBook(book,name){
   const names=book.sheets.map(s=>s.name);
   const tabs=names.filter(n=>/events$/i.test(n.trim())&&!/^arhiv/i.test(n));
   if(!tabs.length) throw new Error('У файлі немає аркушів *Events. Аркуші: '+names.join(', '));
   tabs.sort((a,b)=>(isMain(b)-isMain(a)));
+  if(BOOK&&BOOK!==book&&BOOK.close) BOOK.close();
   BOOK=book; FILE=name; CACHE={}; TABS=tabs;
   document.getElementById('fname').textContent=name;
   document.getElementById('empty').style.display='none'; document.getElementById('app').style.display='';
   const modalOpen=document.getElementById('modal').style.display==='flex';
   await selectTab(TABS.includes(TAB)?TAB:TABS[0]);
   if(modalOpen&&LAST&&window._lastCoin) coinModal(window._lastCoin);
+  if(book.tabCols) finishBook(book,book.snapKey,book.snapMeta);
 }
 async function openFile(f){
   if(!f) return;
@@ -725,7 +796,9 @@ async function openFile(f){
 // ---------- Живе оновлення: файл з ПК або Google Sheets ----------
 let SRC=null, liveTimer=null, watchTimer=null, busy=false, PENDING=false;
 const hm=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds());};
-function setLive(txt,bad){ const el=document.getElementById('livest'); el.innerHTML=bad?'<span class="neg">'+esc(txt)+'</span>':esc(txt); }
+function setLive(txt,bad){ const h=bad?'<span class="neg">'+esc(txt)+'</span>':esc(txt); document.getElementById('livest').innerHTML=h;
+  // верхня панель прихована, тож стан оновлення дублюється праворуч від «Моя таблиця / TopList»
+  const s2=document.getElementById('livest2'); if(s2){ s2.innerHTML=h; s2.classList.toggle('busy',/оновлюю|качаю|показано збережене/.test(txt)); } }
 function stopLive(){ clearInterval(liveTimer); clearInterval(watchTimer); SRC=null; document.getElementById('live').style.display='none'; }
 function startLive(){
   document.getElementById('live').style.display='';
@@ -753,9 +826,13 @@ function gsToUrl(u){
 async function refreshNow(manual){
   if(!SRC||busy){ if(busy&&manual) PENDING=true; return; } busy=true; const MY=SRC;
   setLive('оновлюю...');
-  if(MY.type==='srv'){
+  if(MY.type==='srv'&&!srvDead()){
     try{ await refreshServer(MY); busy=false; if(PENDING){ PENDING=false; refreshNow(true); } return; }
-    catch(e){ console.warn('Moon Stats: готових даних з сервера немає, качаю таблицю напряму:',e); if(SRC!==MY){ busy=false; return; } setLive('сервер недоступний, качаю таблицю напряму...'); }
+    catch(e){
+      // гілки з готовими даними немає (404) — до кінця сесії не смикаємо сервер щохвилини
+      if(/HTTP 404/.test(e.message)) try{ sessionStorage.setItem('moonstats_srv_dead','1'); }catch(_){}
+      else console.warn('Moon Stats: готових даних з сервера немає, качаю таблицю напряму:',e);
+      if(SRC!==MY){ busy=false; if(PENDING){ PENDING=false; refreshNow(true); } return; } setLive('качаю таблицю...'); }
   }
   if(MY.type==='spike'){
     try{ await refreshSpike(MY); }
@@ -781,8 +858,11 @@ async function refreshNow(manual){
       name='Moon_Scanner (Google Sheets)'; stamp='завантажено з Google';
     }
     if(SRC!==MY){ busy=false; if(PENDING){PENDING=false; refreshNow(true);} return; }
-    if(MY.type!=='handle') name=EXN[EXCH]+' · '+name;
-    await openBuffer(buf,name,true);
+    if(MY.type!=='handle') name=EXN[MY.ex||EXCH]+' · '+name;
+    // таблиця не змінилась (ті самі CRC аркушів) — нічого не перераховуємо
+    const zs=zipSig(buf);
+    if(zs&&BOOK&&BOOK.zsig===zs&&FILE===name){ setLive('без змін, перевірено о '+hm()+' · остання подія '+(LAST?fDT(LAST.last):'—')); busy=false; if(PENDING){PENDING=false; refreshNow(true);} return; }
+    await openBuffer(buf,name,true,MY.type!=='handle'?snapKey(MY.ex||EXCH,'xlsx',MY.url):null);
     const lastEv=LAST?fDT(LAST.last):'—';
     setLive('оновлено о '+hm()+' · '+stamp+' · остання подія '+lastEv);
   }catch(e){ if(SRC===MY){ setLive('Помилка: '+e.message,true); if(!BOOK) document.getElementById('fname').innerHTML='<span class="neg">'+esc(e.message)+'</span>'; } }
@@ -805,51 +885,187 @@ function spikeCsvUrl(raw,ex){
   const m=/\/spreadsheets\/d\/([a-zA-Z0-9_-]{20,})/.exec(raw);
   return m?'https://docs.google.com/spreadsheets/d/'+m[1]+'/export?format=csv&gid='+gid:null;
 }
+// CSV: поля вирізаються цілими шматками (indexOf), а не по одному символу — у рази швидше на 300k рядків
 function parseCsv(txt){
-  const rows=[]; let row=[], f='', q=false;
-  for(let i=0;i<txt.length;i++){
-    const ch=txt[i];
-    if(q){ if(ch==='"'){ if(txt[i+1]==='"'){ f+='"'; i++; } else q=false; } else f+=ch; }
-    else if(ch==='"') q=true;
-    else if(ch===','){ row.push(f); f=''; }
-    else if(ch==='\n'){ row.push(f.replace(/\r$/,'')); rows.push(row); row=[]; f=''; }
-    else f+=ch;
+  const rows=[], N=txt.length; let row=[], i=0;
+  while(i<N){
+    let f;
+    if(txt.charCodeAt(i)===34){ // поле в лапках
+      f=''; let j=i+1;
+      for(;;){ const k=txt.indexOf('"',j); if(k<0){ f+=txt.slice(j); i=N; break; }
+        if(txt.charCodeAt(k+1)===34){ f+=txt.slice(j,k+1); j=k+2; continue; }
+        f+=txt.slice(j,k); i=k+1; break; }
+      // як і раніше: символи після закриваючої лапки до коми/кінця рядка дописуються до поля
+      let c=txt.indexOf(',',i), n=txt.indexOf('\n',i); if(c<0) c=N; if(n<0) n=N;
+      const e=Math.min(c,n); if(e>i) f+=txt.slice(i,e).replace(/"/g,''); i=e;
+    } else {
+      let c=txt.indexOf(',',i), n=txt.indexOf('\n',i); if(c<0) c=N; if(n<0) n=N;
+      const e=Math.min(c,n); f=txt.slice(i,e); i=e;
+    }
+    if(i>=N){ row.push(f); rows.push(row); break; }
+    if(txt.charCodeAt(i)===44){ row.push(f); i++; if(i>=N){ row.push(''); rows.push(row); } }
+    else { row.push(f.endsWith('\r')?f.slice(0,-1):f); rows.push(row); row=[]; i++; }
   }
-  if(f||row.length){ row.push(f); rows.push(row); }
   return rows;
 }
-function spikeBook(rows,sig){
+function rowsToSpikeCols(rows){
   const h=(rows[0]||[]).map(c=>String(c||'').trim().toLowerCase());
   const f=p=>h.findIndex(x=>x&&x.startsWith(p));
   const ci={d:f('date'),ty:f('type'),c:f('coin'),l:f('leverage'),s:f('side'),sp:f('spike'),rb:f('rollback')};
   for(const [k,n] of [['d','Date'],['ty','Type'],['c','Coin'],['s','Side'],['sp','SpikePercent'],['rb','RollbackPercent']]) if(ci[k]<0) throw new Error('у таблиці MoonSpikeStats немає колонки '+n);
-  const by={}, bad={}; for(const [,ty] of SPIKE_TABS){ by[ty]=[]; bad[ty]=0; }
+  const by=Object.create(null), bad={}; for(const [,ty] of SPIKE_TABS){ by[ty]=makeCols(0); bad[ty]=0; }
+  const SD=memo(normSide), LV=memo(normLev), CO=memo(s=>s.trim()), TY=memo(s=>s.trim());
   for(let i=1;i<rows.length;i++){
-    const r=rows[i]; const coin=String(r[ci.c]??'').trim(); if(!coin) continue;
-    const ty=String(r[ci.ty]??'').trim(); if(!by[ty]) continue;
+    const r=rows[i]; const coin=CO(String(r[ci.c]??'')); if(!coin) continue;
+    const ty=TY(String(r[ci.ty]??'')); const B=by[ty]; if(!B) continue;
     const t=parseDt(r[ci.d]), sp=parsePct(r[ci.sp]), rb=parsePct(r[ci.rb]);
     if(t==null||sp==null||rb==null){ bad[ty]++; continue; }
-    let side=String(r[ci.s]??'').replace(/\s+/g,''); const sl=side.toLowerCase(); if(sl==='long') side='Long'; else if(sl==='short') side='Short';
-    let lev=ci.l>=0?String(r[ci.l]??'').trim().replace(/x$/i,''):''; if(!(parseFloat(lev.replace(',','.'))>0)) lev='';
-    by[ty].push({t,coin,cu:coin.toUpperCase(),side,lev,sp,rb,x:[]});
+    B.push(t,coin,SD(String(r[ci.s]??'')),ci.l>=0?LV(String(r[ci.l]??'')):'',sp,rb,[]);
   }
-  return {server:true,spike:true,sig,sheets:SPIKE_TABS.map(([n])=>({name:n})),
-    loadTab:async name=>{ const ty=(SPIKE_TABS.find(x=>x[0]===name)||[])[1]; return {ev:by[ty]||[],bad:bad[ty]||0,xcols:[]}; }};
+  const out={}; for(const [name,ty] of SPIKE_TABS) out[name]=by[ty].done(bad[ty]); return out;
 }
-async function refreshSpike(MY){
-  const url=spikeCsvUrl(MY.url,MY.ex);
-  if(!url) throw new Error('це не схоже на посилання Google-таблиці');
+function spikeBookFromCols(cols,sig){
+  return {server:true,spike:true,sig,cols,sheets:SPIKE_TABS.map(([n])=>({name:n})),
+    loadTab:async name=>colsToTab(cols[name])};
+}
+function spikeBook(rows,sig){ return spikeBookFromCols(rowsToSpikeCols(rows),sig); }
+
+// ---------- Фоновий потік: завантаження й розбір CSV/XLSX не блокують сторінку ----------
+// Той самий код (функції вище) збирається в Blob-worker; якщо Worker недоступний — працює тут же.
+let WK=null, WKN=0; const WKP=new Map();
+function wkSrc(){
+  const fns=[inflateRaw,readZip,unesc,attr,openBook,parseDtFast,parseDt,parsePct,parseX,parseCsv,makeCols,colsBuffers,normSide,normLev,memo,rowsToTabCols,rowsToSpikeCols,spikeFetchText];
+  return `"use strict";const DAY=${DAY};const ENT=${JSON.stringify(ENT)};const ATTR_RE={};const d2=${d2};const SPIKE_TABS=${JSON.stringify(SPIKE_TABS)};\n`+
+    fns.map(String).join('\n')+`
+const BOOKS=new Map();
+onmessage=async e=>{ const {id,op}=e.data; const post=(o,tr)=>postMessage(Object.assign({id},o),tr||[]);
+  try{
+    if(op==='csv'){ const txt=await spikeFetchText(e.data.url); const sig=txt.length+':'+txt.slice(0,300);
+      if(sig===e.data.sig){ post({same:true,sig}); return; }
+      const cols=rowsToSpikeCols(parseCsv(txt)); post({sig,cols},Object.values(cols).flatMap(colsBuffers)); }
+    else if(op==='xlsx'){ const b=await openBook(e.data.buf); BOOKS.set(e.data.book,b); post({sheets:b.sheets}); }
+    else if(op==='tab'){ const b=BOOKS.get(e.data.book); if(!b) throw new Error('книга вже закрита'); const C=rowsToTabCols(await b.readSheet(e.data.name),e.data.name); post({cols:C},colsBuffers(C)); }
+    else if(op==='drop'){ BOOKS.delete(e.data.book); }
+  }catch(err){ post({err:String(err&&err.message||err)}); } };`;
+}
+function wk(){
+  if(WK!==null) return WK;
+  try{ const u=URL.createObjectURL(new Blob([wkSrc()],{type:'text/javascript'})); WK=new Worker(u);
+    WK.onmessage=e=>{ const p=WKP.get(e.data.id); if(!p) return; WKP.delete(e.data.id); e.data.err?p[1](new Error(e.data.err)):p[0](e.data); };
+    WK.onerror=e=>{ console.warn('Moon Stats: фоновий потік недоступний, рахую на сторінці',e); for(const [,p] of WKP) p[1](new Error('worker')); WKP.clear(); WK=false; };
+  }catch(e){ WK=false; }
+  return WK;
+}
+function wcall(msg,tr){ const w=wk(); if(!w) return null; const id=++WKN; return new Promise((res,rej)=>{ WKP.set(id,[res,rej]); w.postMessage(Object.assign({id},msg),tr||[]); }); }
+async function spikeFetchText(url){
   let r;
   try{ r=await fetch(url+(url.includes('?')?'&':'?')+'_t='+Date.now(),{cache:'no-store'}); }
   catch(e){ throw new Error('не вдалося завантажити MoonSpikeStats. Відкрий доступ до таблиці: Поділитися → «Усі, хто має посилання» → Читач (або опублікуй її в Інтернеті).'); }
   if(!r.ok) throw new Error('Google відповів '+r.status+'. Перевір доступ до таблиці MoonSpikeStats за посиланням.');
   const txt=await r.text();
   if(/^\s*<(!doctype|html)/i.test(txt)) throw new Error('замість таблиці прийшла сторінка входу Google. Відкрий доступ: Поділитися → «Усі, хто має посилання» → Читач.');
+  return txt;
+}
+// CSV MoonSpikeStats → колонки (у фоні). Повертає {same:true}, якщо дані не змінились.
+async function spikeCols(url,prevSig){
+  const p=wcall({op:'csv',url,sig:prevSig});
+  if(p){ try{ return await p; }catch(e){ if(e.message!=='worker') throw e; } }
+  const txt=await spikeFetchText(url); const sig=txt.length+':'+txt.slice(0,300);
+  if(sig===prevSig) return {same:true,sig};
+  await new Promise(r=>setTimeout(r,0));
+  return {sig,cols:rowsToSpikeCols(parseCsv(txt))};
+}
+// .xlsx → книга, аркуші якої розбираються у фоні
+let BOOKN=0;
+async function openBookW(buf,zsig){
+  const id=++BOOKN, p=wcall({op:'xlsx',buf,book:id},[buf]);
+  if(p){ try{ const r=await p;
+      return {sheets:r.sheets,zsig,tabCols:name=>wcall({op:'tab',book:id,name}).then(x=>x.cols),close:()=>wcall({op:'drop',book:id})}; }
+    catch(e){ if(e.message!=='worker') throw e; throw new Error('фоновий потік зупинився, онови сторінку'); } }
+  const b=await openBook(buf);
+  return {sheets:b.sheets,zsig,readSheet:b.readSheet,tabCols:async name=>rowsToTabCols(await b.readSheet(name),name)};
+}
+// «відбиток» .xlsx без розпаковки: імена + CRC32 + розміри файлів з центрального каталогу zip
+function zipSig(buf){
+  try{ const d=new DataView(buf), n=buf.byteLength; let e=-1;
+    for(let i=n-22;i>=Math.max(0,n-22-65535);i--){ if(d.getUint32(i,true)===0x06054b50){e=i;break;} }
+    if(e<0) return null; const cnt=d.getUint16(e+10,true); let p=d.getUint32(e+16,true); const u8=new Uint8Array(buf), dec=new TextDecoder(); let s='';
+    for(let k=0;k<cnt;k++){ if(d.getUint32(p,true)!==0x02014b50) return null;
+      const nl=d.getUint16(p+28,true), xl=d.getUint16(p+30,true), cl=d.getUint16(p+32,true); const nm=dec.decode(u8.subarray(p+46,p+46+nl));
+      if(!/^docprops\//i.test(nm)) s+=nm+':'+d.getUint32(p+16,true).toString(16)+':'+d.getUint32(p+24,true)+';';
+      p+=46+nl+xl+cl; }
+    return s; }catch(e){ return null; }
+}
+
+// ---------- Кеш у браузері: останні дані біржі, зашифровані ключем сайту ----------
+// Відкриття сайту/перемикання біржі показує їх одразу, а свіжі дані підтягуються у фоні.
+const SNAP_CACHE='moonstats-snap-v1';
+const snapKey=(ex,kind,url)=>{ let h=0; for(const ch of String(url||'')) h=(h*31+ch.charCodeAt(0))|0; return 'https://moonstats.local/snap/'+ex+'/'+kind+'/'+(h>>>0).toString(36); };
+function packCols(meta,tabs){
+  const head={meta,tabs:[]}, bufs=[]; let off=0;
+  for(const [name,C] of Object.entries(tabs)){
+    const parts=[['t',C.t],['sp',C.sp],['rb',C.rb],['c',C.c],['s',C.s],['l',C.l],...C.x.map((a,j)=>['x'+j,a])].map(([k,a])=>{ const pad=(8-off%8)%8; off+=pad; if(pad) bufs.push(new Uint8Array(pad)); const r={k,o:off,n:a.length,ty:a.constructor.name}; bufs.push(new Uint8Array(a.buffer,a.byteOffset,a.byteLength)); off+=a.byteLength; return r; });
+    head.tabs.push({name,n:C.n,bad:C.bad,xcols:C.xcols,coins:C.coins,sides:C.sides,levs:C.levs,nx:C.x.length,parts});
+  }
+  const hj=te.encode(JSON.stringify(head)), out=new Uint8Array(4+hj.length+((8-(4+hj.length)%8)%8)+off);
+  new DataView(out.buffer).setUint32(0,hj.length,true); out.set(hj,4); let p=out.length-off; for(const b of bufs){ out.set(b,p); p+=b.length; }
+  return out;
+}
+function unpackCols(u8){
+  const hl=new DataView(u8.buffer,u8.byteOffset).getUint32(0,true); const head=JSON.parse(td.decode(u8.subarray(4,4+hl)));
+  const base=4+hl+((8-(4+hl)%8)%8), T={Float64Array,Uint32Array,Uint16Array}; const tabs={};
+  for(const t of head.tabs){ const P={}; for(const p of t.parts){ const Ty=T[p.ty]; P[p.k]=new Ty(u8.buffer.slice(u8.byteOffset+base+p.o,u8.byteOffset+base+p.o+p.n*Ty.BYTES_PER_ELEMENT)); }
+    tabs[t.name]={n:t.n,bad:t.bad,xcols:t.xcols,coins:t.coins,sides:t.sides,levs:t.levs,t:P.t,sp:P.sp,rb:P.rb,c:P.c,s:P.s,l:P.l,x:Array.from({length:t.nx},(_,j)=>P['x'+j])}; }
+  return {meta:head.meta,tabs};
+}
+async function snapSave(key,meta,tabs){
+  if(!KEY||typeof caches==='undefined') return;
+  try{ const raw=packCols(meta,tabs);
+    const gz=new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+    const iv=crypto.getRandomValues(new Uint8Array(12)); const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},KEY,gz));
+    const out=new Uint8Array(15+ct.length); out.set([77,83,49]); out.set(iv,3); out.set(ct,15);
+    await (await caches.open(SNAP_CACHE)).put(key,new Response(out));
+  }catch(e){ console.warn('Moon Stats: не вдалося зберегти кеш',e); }
+}
+async function snapLoad(key){
+  if(!KEY||typeof caches==='undefined') return null;
+  try{ const hit=await (await caches.open(SNAP_CACHE)).match(key); if(!hit) return null;
+    return unpackCols(await unseal(new Uint8Array(await hit.arrayBuffer()))); }catch(e){ return null; }
+}
+// книга з готових колонок (кеш або фоновий розбір усіх аркушів)
+function colsBook(tabs,extra){ return Object.assign({server:true,cols:tabs,sheets:Object.keys(tabs).map(name=>({name})),loadTab:async name=>colsToTab(tabs[name])},extra||{}); }
+// після показу першого аркуша — у фоні розбираємо решту і кладемо все в кеш
+async function finishBook(book,key,meta){
+  if(!book||!book.tabCols) return;
+  try{ const names=book.sheets.map(s=>s.name).filter(n=>TABS.includes(n));
+    for(const n of names){ if(BOOK!==book) return; if(!(book.cols&&book.cols[n])){ const C=await book.tabCols(n); (book.cols||(book.cols={}))[n]=C; } }
+    if(BOOK!==book) return;
+    for(const n of names){ if(!CACHE[n]) CACHE[n]=colsToTab(book.cols[n]); }
+    if(key) snapSave(key,meta,Object.fromEntries(names.map(n=>[n,book.cols[n]])));
+  }catch(e){ console.warn('Moon Stats: фоновий розбір аркушів',e); }
+}
+async function refreshSpike(MY){
+  const url=spikeCsvUrl(MY.url,MY.ex);
+  if(!url) throw new Error('це не схоже на посилання Google-таблиці');
+  const same=BOOK&&BOOK.spike&&FILE.startsWith(EXN[MY.ex]);
+  // завантаження і розбір — у фоновому потоці, сторінка не зависає
+  const R=await spikeCols(url,same?BOOK.sig:null);
   if(SRC!==MY) return;
-  const sig=txt.length+':'+txt.slice(0,300);
-  if(BOOK&&BOOK.spike&&BOOK.sig===sig&&FILE.startsWith(EXN[MY.ex])){ setLive('без змін, перевірено о '+hm()); return; }
-  await useBook(spikeBook(parseCsv(txt),sig),EXN[MY.ex]+' · MoonSpikeStats');
+  if(R.same){ setLive('без змін, перевірено о '+hm()+' · остання подія '+(LAST?fDT(LAST.last):'—')); return; }
+  const name=EXN[MY.ex]+' · MoonSpikeStats';
+  await useBook(spikeBookFromCols(R.cols,R.sig),name);
   setLive('оновлено о '+hm()+' · остання подія '+(LAST?fDT(LAST.last):'—'));
+  snapSave(snapKey(MY.ex,'spike',MY.url),{sig:R.sig,name},R.cols);
+}
+function srvDead(){ try{ return sessionStorage.getItem('moonstats_srv_dead')==='1'; }catch(e){ return false; } }
+// показати дані біржі з кешу браузера (якщо є), поки качаються свіжі
+async function showSnap(MY,kind){
+  const key=snapKey(MY.ex,kind,MY.url); const s=await snapLoad(key);
+  if(!s||SRC!==MY||BOOK) return false;
+  const book=colsBook(s.tabs,kind==='spike'?{spike:true,sig:s.meta.sig}:{zsig:s.meta.sig});
+  await useBook(book,s.meta.name);
+  setLive('показано збережене · оновлюю...');
+  return true;
 }
 // ---------- Готові дані з сервера (GitHub Actions → гілка moonstats-data) ----------
 // Сервер сам качає таблицю, розбирає і шифрує ключем сайту. Браузер вантажить лише
@@ -977,7 +1193,7 @@ document.getElementById('minn').oninput=e=>later(()=>{const v=parseInt(e.target.
 document.getElementById('coinq').oninput=()=>later(render);
 document.getElementById('copymd').onclick=copyMarkdown;
 document.getElementById('reset').onclick=()=>{const keep=S.tlPresets; S=structuredClone(DEF); if(keep) S.tlPresets=keep;saveSettings();buildSettings();syncControls();render();};
-document.addEventListener('keydown',e=>{if(e.key==='Escape') document.getElementById('modal').style.display='none';});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){ document.getElementById('modal').style.display='none'; window._lastCoin=null; }});
 if(typeof DecompressionStream==='undefined'){ document.getElementById('empty').innerHTML='<span class="neg">Цей браузер застарий: потрібен Chrome, Edge або Firefox свіжої версії.</span>'; }
 
 
@@ -1003,7 +1219,8 @@ function setExchange(ex,first){
   if(VAULT.urls.spike){
     document.getElementById('gsex').style.display='none'; document.getElementById('gsbox').style.display='none';
     document.getElementById('empty').textContent='Завантажую '+EXN[ex]+' з MoonSpikeStats...';
-    SRC={type:'spike',ex,url:VAULT.urls.spike}; startLive(); refreshNow(true); return;
+    const my=SRC={type:'spike',ex,url:VAULT.urls.spike}; startLive();
+    showSnap(my,'spike').catch(()=>{}).then(()=>{ if(SRC===my) refreshNow(true); }); return;
   }
   const raw=VAULT.urls[ex], g=document.getElementById('gsex');
   if(!raw){
@@ -1016,8 +1233,8 @@ function setExchange(ex,first){
   // спершу готові дані з сервера (GitHub Actions), таблиця напряму — лише запасний варіант
   const my=SRC={type:'srv',ex,url:gsToUrl(raw)}; startLive();
   let cached=null; try{ cached=JSON.parse(localStorage.getItem('moonstats_idx_'+ex)||'null'); }catch(e){}
-  if(cached&&cached.tabs) openServer(cached,ex).catch(()=>{}).then(()=>{ if(SRC===my) refreshNow(true); });
-  else refreshNow(true);
+  if(cached&&cached.tabs&&!srvDead()) openServer(cached,ex).catch(()=>{}).then(()=>{ if(SRC===my) refreshNow(true); });
+  else showSnap(my,'xlsx').catch(()=>{}).then(()=>{ if(SRC===my) refreshNow(true); });
 }
 document.querySelectorAll('#exbar button').forEach(b=>b.onclick=()=>{ if(b.dataset.ex!==EXCH) setExchange(b.dataset.ex); });
 paintEx();

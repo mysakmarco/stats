@@ -129,8 +129,8 @@ summary{cursor:pointer;font-weight:600}
 .toast{position:fixed;bottom:18px;right:18px;background:var(--acc);color:#fff;padding:8px 14px;border-radius:8px;display:none;z-index:9}
 .xchk{display:inline-flex;gap:5px;align-items:center;color:var(--muted);font-size:13px;white-space:nowrap}
 th.xm,td.xm{color:var(--xm)}
-#coins td:nth-child(2),#coins th:nth-child(2){position:sticky;left:0;background:var(--panel);z-index:1}
-#coins th:nth-child(2){background:var(--panel2);z-index:2}
+#coins td:nth-child(2),#coins tr:not(.cgrp)>th:nth-child(2){position:sticky;left:0;background:var(--panel);z-index:1}
+#coins tr:not(.cgrp)>th:nth-child(2){background:var(--panel2);z-index:2}
 #gear{position:fixed;right:22px;bottom:22px;width:48px;height:48px;border-radius:50%;font-size:22px;line-height:1;padding:0;background:var(--panel2);border:1px solid var(--line);box-shadow:0 4px 14px var(--shadow);z-index:8}
 #gear:hover{border-color:var(--acc)}
 #colpanel{position:fixed;top:0;right:0;bottom:0;width:320px;max-width:90vw;background:var(--panel);border-left:1px solid var(--line);padding:16px 16px 80px;overflow:auto;z-index:9;transform:translateX(105%);transition:transform .2s}
@@ -144,17 +144,34 @@ th.xm,td.xm{color:var(--xm)}
 #coins{width:100%;min-width:0;font-size:13.5px}
 #coins th,#coins td{padding:5px 10px;text-align:right}
 #coins th.l,#coins td.l{text-align:left}
-#coins tbody tr:nth-child(even) td{background:var(--stripe)}
-#coins tbody tr:hover td{background:var(--hov2)}
+#coins tbody tr:nth-child(even) td{background-color:var(--stripe)}
+#coins tbody tr:hover td{background-color:var(--hov2)}
 #coins td{color:var(--cell);-webkit-font-smoothing:antialiased}
-#coins td:nth-child(2),#coins th:nth-child(2){background:var(--panel)!important;box-shadow:inset -1px 0 0 var(--line)}
+#coins td:nth-child(2),#coins tr:not(.cgrp)>th:nth-child(2){background:var(--panel)!important;box-shadow:inset -1px 0 0 var(--line)}
 #coins th{font-size:12.5px;letter-spacing:.2px}
 #coins td.neg{color:var(--bad)}#coins td.pos{color:var(--good)}
 .tw:has(> #coins){display:block;max-width:100%}
 
-/* вертикальні розділювачі колонок */
-#coins th+th,#coins td+td{border-left:1px solid var(--sep)}
-#coins td:nth-child(2),#coins th:nth-child(2){box-shadow:inset -1px 0 0 var(--sep2)}
+/* групи колонок: вертикальна лінія лише між групами, підпис групи над заголовками */
+#coins td:nth-child(2),#coins tr:not(.cgrp)>th:nth-child(2){box-shadow:inset -1px 0 0 var(--sep2)}
+#coins [data-g],.grid2 [data-g],#mbox [data-g]{border-left:1px solid var(--sep2)}
+#coins thead tr.cgrp th{font-size:calc(10.5px*var(--tz,1));text-transform:uppercase;letter-spacing:.8px;color:var(--dim2);font-weight:600;text-align:center;cursor:default;border-bottom:none;padding-top:calc(7px*var(--tz,1));padding-bottom:calc(1px*var(--tz,1))}
+#coins thead tr.cgrp th.g-pct{color:color-mix(in srgb,var(--good) 70%,var(--dim2))}
+#coins thead tr:not(.cgrp) th{border-bottom:1px solid var(--sep2)}
+#coins tbody td{border-bottom-color:var(--sep)}
+#coins tbody tr:hover td:nth-child(2){background:var(--hov2)!important}
+#coins tbody tr:hover td:first-child{box-shadow:inset 3px 0 0 var(--exc)}
+#coins td.rk{color:var(--dim);font-size:.88em}
+#coins td.lv{color:var(--muted)}
+/* частки: кількість приглушена, фон — сила відкату */
+.ct{color:var(--dim);font-size:.86em}
+td.ht{background-image:linear-gradient(color-mix(in srgb,var(--good) var(--a),transparent),color-mix(in srgb,var(--good) var(--a),transparent))}
+td.hb{background-image:linear-gradient(color-mix(in srgb,var(--bad) var(--a),transparent),color-mix(in srgb,var(--bad) var(--a),transparent))}
+#coins td.neg .ct,.grid2 td.neg .ct{color:color-mix(in srgb,var(--bad) 55%,var(--dim))}
+/* стан оновлення (верхня панель прихована) */
+.livest2{margin-left:auto;align-self:center;font-size:12px;color:var(--dim2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60%;padding-left:12px}
+.livest2.busy::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--exc);margin-right:7px;vertical-align:1px;animation:mspulse 1s ease-in-out infinite}
+@keyframes mspulse{50%{opacity:.2}}
 
 /* впорядкована панель фільтрів */
 .ctl{display:flex;flex-direction:column;align-items:stretch;gap:0;padding:4px 16px}
@@ -261,7 +278,7 @@ body.rowresizing{cursor:row-resize;user-select:none}
   Google сам оновлює опубліковану версію при змінах (із затримкою до ~5 хв). Увага: опубліковане посилання може відкрити будь-хто, у кого воно є.
   У розширенні можна спершу спробувати звичайне посилання на таблицю (з адресного рядка): якщо ти увійшов у Google в цьому Chrome і маєш доступ, воно може завантажитись без публікації.</div>
 </div>
-<nav id="pages"><button data-p="table">Моя таблиця</button><button data-p="toplist">TopList</button></nav>
+<nav id="pages"><button data-p="table">Моя таблиця</button><button data-p="toplist">TopList</button><span id="livest2" class="livest2"></span></nav>
 <nav id="tabs"></nav>
 <main>
   <div id="empty">Завантажую таблицю... Якщо дані не з'явились, натисни «Оновити зараз» або відкрий xlsx вручну.</div>
@@ -296,7 +313,7 @@ body.rowresizing{cursor:row-resize;user-select:none}
         <div class="tblcol">
         <div style="display:flex;justify-content:space-between;align-items:end;gap:10px;flex-wrap:wrap">
           <h2 id="toptitle">Топ-лист</h2>
-          <div class="grp"><span class="zoom" title="Масштаб таблиці (також Ctrl + коліщатко над таблицею)"><button id="tzminus">−</button><button id="tzval" title="Повернути 100%">100%</button><button id="tzplus">+</button></span><button id="colwreset" title="Повернути автоматичну ширину колонок і висоту рядків">Авто-розмір</button><button id="copymd">Копіювати таблицю (Markdown)</button></div>
+          <div class="grp"><span class="zoom" title="Масштаб таблиці (також Ctrl + коліщатко над таблицею)"><button id="tzminus">−</button><button id="tzval" title="Повернути 100%">100%</button><button id="tzplus">+</button></span><button id="heatbtn" title="Підсвічувати частки кольором: чим більша частка, тим насиченіший фон">Підсвітка</button><button id="colwreset" title="Повернути автоматичну ширину колонок і висоту рядків">Авто-розмір</button><button id="copymd">Копіювати таблицю (Markdown)</button></div>
         </div>
         <div class="tw"><table id="coins"></table></div>
         </div>
@@ -364,11 +381,12 @@ function show(){let p=location.hash.slice(1); if(!P.includes(p)){ try{p=localSto
   document.querySelectorAll('#pages button').forEach(b=>b.classList.toggle('on',b.dataset.p===p));
   document.getElementById('gear').style.display=p==='table'?'':'none';
   if(p!=='table') document.getElementById('colpanel').classList.remove('open');
+  if(p==='toplist'){ try{ if(TLARGS) renderTL(...TLARGS); }catch(e){} }
   try{localStorage.setItem('moonstats_page',p);}catch(e){}}
 document.querySelectorAll('#pages button').forEach(b=>b.onclick=()=>{ if(location.hash!=='#'+b.dataset.p) location.hash=b.dataset.p; else show(); window.scrollTo(0,0); });
 addEventListener('hashchange',show); show();})();
 </script>
 <script src="config.js?v=20261116b"></script>
-<script src="app.js?v=20261205f"></script>
+<script src="app.js?v=20261206a"></script>
 </body>
 </html>
