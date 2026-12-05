@@ -14,7 +14,7 @@
   --acc:#4c8dff;--good:#3fb27f;--warn:#d9a441;--bad:#e05d5d;--mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Consolas,monospace;
   --sans:"Onest",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--exc:var(--acc);
   --hov:#1b1f27;--hov2:#1f2430;--stripe:rgba(255,255,255,.025);--cell:#e9ecf1;--sep:#2f3542;--sep2:#3a4150;
-  --long:#b7e0cd;--short:#f4c6c3;--longt:#b7e0cd;--shortt:#f4c6c3;
+  --long:var(--good);--short:var(--bad);
   --btnhov:#3d4452;--dim:#6c7486;--dim2:#7d8597;--xm:#b9c3d6;--pre:#cfd3da;--shadow:rgba(0,0,0,.4);--overlay:rgba(0,0,0,.6);
   color-scheme:dark;
 }
@@ -26,7 +26,7 @@
 }
 :root[data-theme=light]{
   --bg:#f3f5f8;--panel:#fff;--panel2:#eef1f5;--line:#d8dde5;--text:#1b1f27;--muted:#5d6676;
-  --acc:#2f6fe4;--good:#18895a;--warn:#a86f0c;--bad:#cf3a3a;--longt:#2f8a63;--shortt:#c0504a;
+  --acc:#2f6fe4;--good:#18895a;--warn:#a86f0c;--bad:#cf3a3a;
   --hov:#e8eef7;--hov2:#e2e9f4;--stripe:rgba(0,0,0,.025);--cell:#1b1f27;--sep:#e2e6ec;--sep2:#cdd3dd;
   --btnhov:#b4bcc8;--dim:#7a8292;--dim2:#7a8292;--xm:#3e5a88;--pre:#2a2f3a;--shadow:rgba(0,0,0,.12);--overlay:rgba(0,0,0,.35);
   color-scheme:light;
@@ -105,11 +105,11 @@ tr.click{cursor:pointer}
 .st.bl{background:rgba(224,93,93,.15);color:var(--bad)}
 /* сторони: Long / Short — свої кольори */
 .sd{display:inline-block;padding:1px 8px;border-radius:5px;font-size:12px;font-weight:600}
-.sd.L,.st.lg{color:#1b1f27;background:var(--long)}
-.sd.S,.st.sh{color:#1b1f27;background:var(--short)}
-th.cL{color:var(--longt)} th.cS{color:var(--shortt)}
-button.on[data-v=Long],button.on[data-a="s:Long"]{background:var(--long);border-color:var(--long);color:#1b1f27}
-button.on[data-v=Short],button.on[data-a="s:Short"]{background:var(--short);border-color:var(--short);color:#1b1f27}
+.sd.L,.st.lg{color:var(--long);background:color-mix(in srgb,var(--long) 16%,transparent)}
+.sd.S,.st.sh{color:var(--short);background:color-mix(in srgb,var(--short) 16%,transparent)}
+th.cL{color:var(--long)} th.cS{color:var(--short)}
+button.on[data-v=Long],button.on[data-a="s:Long"]{background:var(--long);border-color:var(--long);color:#fff}
+button.on[data-v=Short],button.on[data-a="s:Short"]{background:var(--short);border-color:var(--short);color:#fff}
 .neg{color:var(--bad)}.pos{color:var(--good)}
 .lists{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:10px}
 .list{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
@@ -369,6 +369,6 @@ document.querySelectorAll('#pages button').forEach(b=>b.onclick=()=>{ if(locatio
 addEventListener('hashchange',show); show();})();
 </script>
 <script src="config.js?v=20261116b"></script>
-<script src="app.js?v=20261205c"></script>
+<script src="app.js?v=20261205d"></script>
 </body>
 </html>
