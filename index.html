@@ -129,8 +129,8 @@ summary{cursor:pointer;font-weight:600}
 .toast{position:fixed;bottom:18px;right:18px;background:var(--acc);color:#fff;padding:8px 14px;border-radius:8px;display:none;z-index:9}
 .xchk{display:inline-flex;gap:5px;align-items:center;color:var(--muted);font-size:13px;white-space:nowrap}
 th.xm,td.xm{color:var(--xm)}
-#coins td:nth-child(2),#coins tr:not(.cgrp)>th:nth-child(2){position:sticky;left:0;background:var(--panel);z-index:1}
-#coins tr:not(.cgrp)>th:nth-child(2){background:var(--panel2);z-index:2}
+:is(#coins,#qt) td:nth-child(2),:is(#coins,#qt) tr:not(.cgrp)>th:nth-child(2){position:sticky;left:0;background:var(--panel);z-index:1}
+:is(#coins,#qt) tr:not(.cgrp)>th:nth-child(2){background:var(--panel2);z-index:2}
 #gear{position:fixed;right:22px;bottom:22px;width:48px;height:48px;border-radius:50%;font-size:22px;line-height:1;padding:0;background:var(--panel2);border:1px solid var(--line);box-shadow:0 4px 14px var(--shadow);z-index:8}
 #gear:hover{border-color:var(--acc)}
 #colpanel{position:fixed;top:0;right:0;bottom:0;width:320px;max-width:90vw;background:var(--panel);border-left:1px solid var(--line);padding:16px 16px 80px;overflow:auto;z-index:9;transform:translateX(105%);transition:transform .2s}
@@ -141,37 +141,37 @@ th.xm,td.xm{color:var(--xm)}
 .cp-list .xchk{font-size:13.5px;color:var(--text)}
 
 /* компактна, чітка таблиця монет */
-#coins{width:100%;min-width:0;font-size:13.5px}
+:is(#coins,#qt){width:100%;min-width:0;font-size:13.5px}
 /* значення й заголовки по центру колонок; назва монети — зліва (так легше читати список) */
-#coins th,#coins td{padding:5px 10px;text-align:center}
-#coins th.l,#coins td.l{text-align:left}
-#coins tbody tr:nth-child(even) td{background-color:var(--stripe)}
-#coins tbody tr:hover td{background-color:var(--hov2)}
-#coins td{color:var(--cell);-webkit-font-smoothing:antialiased}
+:is(#coins,#qt) th,:is(#coins,#qt) td{padding:5px 10px;text-align:center}
+:is(#coins,#qt) th.l,:is(#coins,#qt) td.l{text-align:left}
+:is(#coins,#qt) tbody tr:nth-child(even) td{background-color:var(--stripe)}
+:is(#coins,#qt) tbody tr:hover td{background-color:var(--hov2)}
+:is(#coins,#qt) td{color:var(--cell);-webkit-font-smoothing:antialiased}
 /* колонка «Монета» закріплена, тому фон непрозорий, але з тим самим чергуванням рядків і підсвіткою, що й решта */
-#coins tbody td:nth-child(2){background-color:var(--panel)!important}
-#coins tbody tr:nth-child(even) td:nth-child(2){background-image:linear-gradient(var(--stripe),var(--stripe))}
-#coins tr:not(.cgrp)>th:nth-child(2){background:var(--panel2)!important}
-#coins th{font-size:12.5px;letter-spacing:.2px}
-#coins td.neg{color:var(--bad)}#coins td.pos{color:var(--good)}
-.tw:has(> #coins){display:block;max-width:100%}
+:is(#coins,#qt) tbody td:nth-child(2){background-color:var(--panel)!important}
+:is(#coins,#qt) tbody tr:nth-child(even) td:nth-child(2){background-image:linear-gradient(var(--stripe),var(--stripe))}
+:is(#coins,#qt) tr:not(.cgrp)>th:nth-child(2){background:var(--panel2)!important}
+:is(#coins,#qt) th{font-size:12.5px;letter-spacing:.2px}
+:is(#coins,#qt) td.neg{color:var(--bad)}:is(#coins,#qt) td.pos{color:var(--good)}
+.tw:has(> :is(#coins,#qt)){display:block;max-width:100%}
 
 /* групи колонок: вертикальна лінія лише між групами, підпис групи над заголовками */
-#coins td:nth-child(2),#coins tr:not(.cgrp)>th:nth-child(2){box-shadow:inset -1px 0 0 var(--sep2)}
-#coins [data-g],.grid2 [data-g],#mbox [data-g]{border-left:1px solid var(--sep2)}
-#coins thead tr.cgrp th{font-size:calc(10.5px*var(--tz,1));text-transform:uppercase;letter-spacing:.8px;color:var(--dim2);font-weight:600;text-align:center;cursor:default;border-bottom:none;padding-top:calc(7px*var(--tz,1));padding-bottom:calc(1px*var(--tz,1))}
-#coins thead tr.cgrp th.g-pct{color:color-mix(in srgb,var(--good) 70%,var(--dim2))}
-#coins thead tr:not(.cgrp) th{border-bottom:1px solid var(--sep2)}
-#coins tbody td{border-bottom-color:var(--sep)}
-#coins tbody tr:hover td:nth-child(2){background-color:var(--hov2)!important;background-image:none}
-#coins tbody tr:hover td:first-child{box-shadow:inset 3px 0 0 var(--exc)}
-#coins td.rk{color:var(--dim);font-size:.88em}
-#coins td.lv{color:var(--muted)}
+:is(#coins,#qt) td:nth-child(2),:is(#coins,#qt) tr:not(.cgrp)>th:nth-child(2){box-shadow:inset -1px 0 0 var(--sep2)}
+:is(#coins,#qt) [data-g],.grid2 [data-g],#mbox [data-g]{border-left:1px solid var(--sep2)}
+:is(#coins,#qt) thead tr.cgrp th{font-size:calc(10.5px*var(--tz,1));text-transform:uppercase;letter-spacing:.8px;color:var(--dim2);font-weight:600;text-align:center;cursor:default;border-bottom:none;padding-top:calc(7px*var(--tz,1));padding-bottom:calc(1px*var(--tz,1))}
+:is(#coins,#qt) thead tr.cgrp th.g-pct{color:color-mix(in srgb,var(--good) 70%,var(--dim2))}
+:is(#coins,#qt) thead tr:not(.cgrp) th{border-bottom:1px solid var(--sep2)}
+:is(#coins,#qt) tbody td{border-bottom-color:var(--sep)}
+:is(#coins,#qt) tbody tr:hover td:nth-child(2){background-color:var(--hov2)!important;background-image:none}
+:is(#coins,#qt) tbody tr:hover td:first-child{box-shadow:inset 3px 0 0 var(--exc)}
+:is(#coins,#qt) td.rk{color:var(--dim);font-size:.88em}
+:is(#coins,#qt) td.lv{color:var(--muted)}
 /* частки: кількість приглушена, фон — сила відкату */
 .ct{color:var(--dim);font-size:.86em}
 td.ht{background-image:linear-gradient(color-mix(in srgb,var(--good) var(--a),transparent),color-mix(in srgb,var(--good) var(--a),transparent))}
 td.hb{background-image:linear-gradient(color-mix(in srgb,var(--bad) var(--a),transparent),color-mix(in srgb,var(--bad) var(--a),transparent))}
-#coins td.neg .ct,.grid2 td.neg .ct{color:color-mix(in srgb,var(--bad) 55%,var(--dim))}
+:is(#coins,#qt) td.neg .ct,.grid2 td.neg .ct{color:color-mix(in srgb,var(--bad) 55%,var(--dim))}
 /* стан оновлення (верхня панель прихована) */
 .livest2{margin-left:auto;align-self:center;font-size:12px;color:var(--dim2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60%;padding-left:12px}
 .livest2.busy::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--exc);margin-right:7px;vertical-align:1px;animation:mspulse 1s ease-in-out infinite}
@@ -218,10 +218,10 @@ input.pcust.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}
 @media (max-width:1000px){.topwrap{flex-wrap:wrap}.setbox{flex:1 1 100%;margin-left:0;position:static;min-height:0}.setin{position:static}}
 
 /* масштаб таблиці монет і ручна ширина колонок */
-#coins{font-size:calc(13.5px*var(--tz,1))}
-#coins th,#coins td{padding:calc(5px*var(--tz,1)) calc(10px*var(--tz,1))}
-#coins th{font-size:calc(12.5px*var(--tz,1))}
-#coins th{position:sticky}
+:is(#coins,#qt){font-size:calc(13.5px*var(--tz,1))}
+:is(#coins,#qt) th,:is(#coins,#qt) td{padding:calc(5px*var(--tz,1)) calc(10px*var(--tz,1))}
+:is(#coins,#qt) th{font-size:calc(12.5px*var(--tz,1))}
+:is(#coins,#qt) th{position:sticky}
 #coins .crz{position:absolute;top:0;right:0;width:7px;height:100%;cursor:col-resize;z-index:3;touch-action:none}
 #coins .crz::after{content:"";position:absolute;top:20%;bottom:20%;right:2px;width:2px;border-radius:2px;background:transparent;transition:background .12s}
 #coins th:hover .crz::after{background:var(--sep2)}
@@ -364,7 +364,7 @@ body.rowresizing{cursor:row-resize;user-select:none}
     <section style="margin-top:0">
       <h2 id="qttitle">Тестовий</h2>
       <div class="controls ctl" id="qtctl" style="margin-bottom:10px"></div>
-      <div class="tw"><table id="qt"></table></div>
+      <div class="tblcol"><div class="tw"><table id="qt"></table></div></div>
       <div class="lists" id="qtlists" style="margin-top:10px"></div>
       <div class="note" id="qtnote"></div>
     </section>
@@ -404,6 +404,6 @@ document.querySelectorAll('#pages button').forEach(b=>b.onclick=()=>{ if(locatio
 addEventListener('hashchange',show); show();})();
 </script>
 <script src="config.js?v=20261116b"></script>
-<script src="app.js?v=20261208e"></script>
+<script src="app.js?v=20261208f"></script>
 </body>
 </html>

@@ -473,8 +473,8 @@ function qtCalc(all,last){
   const rows=[]; let few=0;
   for(const [coin,o] of by){
     if(o.es.length<QT_MIN){ few++; continue; }
-    rows.push({coin,q:(o.s+QT_K*s0/n0)/(o.es.length+QT_K),m:metrics(o.es.map(e=>e.rb)),z:[r=>r<0,r=>r<QT_LO,r=>r>=QT_LO&&r<QT_OK,r=>r>=QT_OK&&r<QT_TOP,r=>r>=QT_TOP].map(f=>o.es.filter(e=>f(e.rb)).length),pnla:o.es.reduce((a,e)=>a+netPct(e),0)/o.es.length,
-      lev:[...new Set(o.es.map(e=>e.lev).filter(Boolean))].sort((a,b)=>(+a||1e9)-(+b||1e9)).join(', ')});
+    rows.push({coin,q:(o.s+QT_K*s0/n0)/(o.es.length+QT_K),m:metrics(o.es.map(e=>e.rb)),z:[r=>r<0,r=>r<QT_LO,r=>r>=QT_LO&&r<QT_OK,r=>r>=QT_OK&&r<QT_TOP,r=>r>=QT_TOP].map(f=>o.es.filter(e=>f(e.rb)).length),pnl:o.es.reduce((a,e)=>a+netPct(e),0),spm:o.es.reduce((a,e)=>a+e.sp,0)/o.es.length,
+      L:o.es.filter(e=>e.side==='Long').length,S:o.es.filter(e=>e.side==='Short').length,lev:[...new Set(o.es.map(e=>e.lev).filter(Boolean))].sort((a,b)=>(+a||1e9)-(+b||1e9)).join(', ')});
   }
   rows.sort((a,b)=>a.q-b.q); let p=0;
   rows.forEach((r,i)=>{ if(i&&r.q!==rows[i-1].q) p=i; r.v=rows.length>1?100*p/(rows.length-1):50; });
@@ -513,14 +513,28 @@ function renderQT(all,last,keepCtl){
   const T=qtS(), ae=document.activeElement, box=document.getElementById('qtctl');
   if(!keepCtl&&!(ae&&ae.tagName==='INPUT'&&box.contains(ae))) qtControls(all);
   const R=qtCalc(all,last), q=(T.q||'').trim().toUpperCase();
-  const cols=[['#','#',''],['coin','Монета','l'],['q','Бал',''],['n','Подій',''],['med','Медіана',''],['z0','<0%',''],['z1','<'+QT_LO+'%',''],['z2',QT_LO+'–'+QT_OK+'%',''],['z3',QT_OK+'–'+(QT_TOP-1)+'%',''],['z4',QT_TOP+'%+',''],['pnla','Профіт сер.',''],['lev','Плече','']];
-  const kf={coin:r=>r.coin,q:r=>r.q,n:r=>r.m.n,med:r=>r.m.med,z0:r=>r.z[0]/r.m.n,z1:r=>r.z[1]/r.m.n,z2:r=>r.z[2]/r.m.n,z3:r=>r.z[3]/r.m.n,z4:r=>r.z[4]/r.m.n,pnla:r=>r.pnla}[QTSORT.k];
+  // порядок, групи й вигляд — як у «Моїй таблиці»; спільні колонки показуються, якщо ввімкнені там
+  const mc=new Map(mainCols().map(c=>[c[0],c])), own=k=>{ const c=mc.get(k); return colVis(c)?[[k,c[1],c[2]||'',COLGROUP[k]]]:[]; };
+  const cols=[['rank','#','','id'],['coin','Монета','l','id'],['q','Бал','','id'],...own('lev'),...['n','spm','med','mean','cv'].flatMap(own),
+    ['z0','<0%','','pct'],['z1','<'+QT_LO+'%','','pct'],['z2',QT_LO+'–'+QT_OK+'%','','pct'],['z3',QT_OK+'–'+(QT_TOP-1)+'%','','pct'],['z4',QT_TOP+'%+','','pct'],
+    ...['min','pnl','pnla','L','S'].flatMap(own)];
+  if(!cols.some(c=>c[0]===QTSORT.k)) QTSORT={k:'q',d:-1};
+  const kf={coin:r=>r.coin,q:r=>r.q,n:r=>r.m.n,spm:r=>r.spm,med:r=>r.m.med,mean:r=>r.m.mean,cv:r=>r.m.cv??99,z0:r=>r.z[0]/r.m.n,z1:r=>r.z[1]/r.m.n,z2:r=>r.z[2]/r.m.n,z3:r=>r.z[3]/r.m.n,z4:r=>r.z[4]/r.m.n,
+    min:r=>r.m.min,pnl:r=>r.pnl,pnla:r=>r.pnl/r.m.n,L:r=>r.L/r.m.n,S:r=>r.S/r.m.n}[QTSORT.k];
+  const pc=(k,n)=>`<td>${Math.round(100*k/n)}%<span class="ct"> (${k})</span></td>`, pr=v=>`<td class="${v<0?'neg':'pos'}">${sg2(v)}%</td>`;
+  const cell={rank:(r,i)=>`<td class="rk">${i+1}</td>`,coin:r=>`<td class="l"><b>${esc(short(r.coin))}</b></td>`,q:r=>`<td title="Q ${sg2(r.q)}"><b>${Math.round(r.v)}</b></td>`,lev:r=>`<td class="lv">${esc(r.lev)}</td>`,
+    n:r=>`<td>${r.m.n}</td>`,spm:r=>`<td>${p1(r.spm)}</td>`,med:r=>`<td>${p1(r.m.med)}</td>`,mean:r=>`<td>${p1(r.m.mean)}</td>`,cv:r=>`<td>${cvs(r.m.cv)}</td>`,
+    z0:r=>hcell(r.z[0],r.m.n,r.z[0]?'neg':'',true),z1:r=>hcell(r.z[1],r.m.n,r.z[1]?'neg':'',true),z2:r=>pc(r.z[2],r.m.n),z3:r=>hcell(r.z[3],r.m.n),z4:r=>hcell(r.z[4],r.m.n),
+    min:r=>`<td class="${r.m.min<0?'neg':'pos'}">${sg(r.m.min)}</td>`,pnl:r=>pr(r.pnl),pnla:r=>pr(r.pnl/r.m.n),L:r=>pc(r.L,r.m.n),S:r=>pc(r.S,r.m.n)};
+  const spans=[]; cols.forEach((c,i)=>{ const l=spans[spans.length-1]; if(l&&l.g===c[3]) l.n++; else { spans.push({g:c[3],n:1}); c[4]=i>0; } });
+  const gc=(c,html)=>c[4]?html.replace(/^<t([dh])/,'<t$1 data-g="1"'):html;
   const sorted=R.rows.filter(r=>r.m.n>=(+T.minN||0)&&(!q||r.coin.toUpperCase().includes(q))).sort((a,b)=>{const x=kf(a),y=kf(b); return (x<y?-1:x>y?1:0)*QTSORT.d||b.q-a.q||(a.coin<b.coin?-1:1);});
   const view=+T.top>0?sorted.slice(0,+T.top):sorted;
   document.getElementById('qttitle').textContent=`Тестовий — якість монет за ${QT_DAYS} днів (${view.length} з ${R.rows.length} монет)`;
-  document.getElementById('qt').innerHTML=`<thead><tr>${cols.map(([k,t,cl])=>`<th class="${cl} ${QTSORT.k===k?'sorted':''}" data-k="${k}">${t}${QTSORT.k===k?(QTSORT.d<0?' ↓':' ↑'):''}</th>`).join('')}</tr></thead><tbody>`+
-    (view.length?view.map((r,i)=>`<tr><td>${i+1}</td><td class="l"><b>${esc(short(r.coin))}</b></td><td title="Q ${sg2(r.q)}"><b>${Math.round(r.v)}</b></td><td>${r.m.n}</td><td class="${r.m.med<QT_LO?'neg':r.m.med>=QT_OK?'pos':''}">${p1(r.m.med)}</td>${hcell(r.z[0],r.m.n,'',true)}${hcell(r.z[1],r.m.n,'',true)}<td>${Math.round(100*r.z[2]/r.m.n)}%<span class="ct"> (${r.z[2]})</span></td>${hcell(r.z[3],r.m.n)}${hcell(r.z[4],r.m.n)}<td class="${r.pnla<0?'neg':'pos'}">${sg2(r.pnla)}%</td><td>${esc(r.lev)}</td></tr>`).join(''):`<tr><td class="l" colspan="${cols.length}">Немає монет за цими умовами</td></tr>`)+'</tbody>';
-  document.querySelectorAll('#qt th').forEach(th=>th.onclick=()=>{const k=th.dataset.k; if(k==='#'||k==='lev') return; if(QTSORT.k===k) QTSORT.d=-QTSORT.d; else QTSORT={k,d:(k==='coin'||k==='z0'||k==='z1')?1:-1}; renderQT(all,last,true);});
+  document.getElementById('qt').innerHTML=`<thead><tr class="cgrp">${spans.map((g,i)=>`<th colspan="${g.n}"${i?' data-g="1"':''} class="g-${g.g}">${esc(colGroupLabel(g.g))}</th>`).join('')}</tr>`+
+    `<tr>${cols.map(c=>gc(c,`<th class="${c[2]} ${QTSORT.k===c[0]?'sorted':''}" data-k="${c[0]}">${c[1]}${QTSORT.k===c[0]?(QTSORT.d<0?' ↓':' ↑'):''}</th>`)).join('')}</tr></thead><tbody>`+
+    (view.length?view.map((r,i)=>`<tr>${cols.map(c=>gc(c,cell[c[0]](r,i))).join('')}</tr>`).join(''):`<tr><td class="l" colspan="${cols.length}">Немає монет за цими умовами</td></tr>`)+'</tbody>';
+  document.querySelectorAll('#qt th[data-k]').forEach(th=>th.onclick=()=>{const k=th.dataset.k; if(k==='rank'||k==='lev') return; if(QTSORT.k===k) QTSORT.d=-QTSORT.d; else QTSORT={k,d:(k==='coin'||k==='cv'||k==='z0'||k==='z1')?1:-1}; renderQT(all,last,true);});
   document.getElementById('qtlists').innerHTML=`<div class="list"><div class="head"><span>Монети в таблиці — ${view.length}</span><span><button data-u="1">Копіювати з USDT</button> <button data-u="0">без USDT</button></span></div><pre>${esc(view.map(r=>r.coin).join(',')||'—')}</pre></div>`;
   document.querySelectorAll('#qtlists button').forEach(b=>b.onclick=()=>copy(view.map(r=>b.dataset.u==='1'?r.coin:short(r.coin)).join(',')));
   document.getElementById('qtnote').innerHTML=`Період: завжди останні ${QT_DAYS} днів (${fDT(R.from)} — ${fDT(last)}). Фільтри цієї сторінки окремі від «Моєї таблиці». Подій: ${R.n0}; монет з менш ніж ${QT_MIN} подіями (без балу): ${R.few}.<br>`+
