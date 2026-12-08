@@ -285,7 +285,7 @@ body.rowresizing{cursor:row-resize;user-select:none}
   Google сам оновлює опубліковану версію при змінах (із затримкою до ~5 хв). Увага: опубліковане посилання може відкрити будь-хто, у кого воно є.
   У розширенні можна спершу спробувати звичайне посилання на таблицю (з адресного рядка): якщо ти увійшов у Google в цьому Chrome і маєш доступ, воно може завантажитись без публікації.</div>
 </div>
-<nav id="pages"><button data-p="table">Моя таблиця</button><button data-p="toplist">TopList</button><span id="livest2" class="livest2"></span></nav>
+<nav id="pages"><button data-p="table">Моя таблиця</button><button data-p="toplist">TopList</button><button data-p="test">Тестовий</button><span id="livest2" class="livest2"></span></nav>
 <nav id="tabs"></nav>
 <main>
   <div id="empty">Завантажую таблицю... Якщо дані не з'явились, натисни «Оновити зараз» або відкрий xlsx вручну.</div>
@@ -360,6 +360,16 @@ body.rowresizing{cursor:row-resize;user-select:none}
     </section>
     </div>
 
+    <div id="pg-test" class="pg">
+    <section style="margin-top:0">
+      <h2 id="qttitle">Тестовий</h2>
+      <div class="controls ctl" id="qtctl" style="margin-bottom:10px"></div>
+      <div class="tw"><table id="qt"></table></div>
+      <div class="lists" id="qtlists" style="margin-top:10px"></div>
+      <div class="note" id="qtnote"></div>
+    </section>
+    </div>
+
   </div>
 </main>
 <div id="modal"><div class="box" id="mbox"></div></div>
@@ -380,19 +390,20 @@ body.rowresizing{cursor:row-resize;user-select:none}
 (function(){const sel=document.getElementById('theme'),root=document.documentElement;
 sel.value=root.dataset.theme||'dark';
 sel.onchange=()=>{const t=sel.value; if(t==='dark') delete root.dataset.theme; else root.dataset.theme=t; try{localStorage.setItem('moonstats_theme',t);}catch(e){} if(window.paintEx) paintEx();};})();
-// окремі сторінки: #table — моя таблиця, #toplist — TopList (у кожної своє посилання)
-(function(){const P=['table','toplist'];
+// окремі сторінки: #table — моя таблиця, #toplist — TopList, #test — Тестовий (у кожної своє посилання)
+(function(){const P=['table','toplist','test'];
 function show(){let p=location.hash.slice(1); if(!P.includes(p)){ try{p=localStorage.getItem('moonstats_page');}catch(e){} if(!P.includes(p)) p='table'; }
   P.forEach(x=>{document.getElementById('pg-'+x).style.display=x===p?'':'none';});
   document.querySelectorAll('#pages button').forEach(b=>b.classList.toggle('on',b.dataset.p===p));
   document.getElementById('gear').style.display=p==='table'?'':'none';
   if(p!=='table') document.getElementById('colpanel').classList.remove('open');
   if(p==='toplist'){ try{ if(TLARGS) renderTL(...TLARGS); }catch(e){} }
+  if(p==='test'){ try{ if(TLARGS) renderQT(...TLARGS); }catch(e){} }
   try{localStorage.setItem('moonstats_page',p);}catch(e){}}
 document.querySelectorAll('#pages button').forEach(b=>b.onclick=()=>{ if(location.hash!=='#'+b.dataset.p) location.hash=b.dataset.p; else show(); window.scrollTo(0,0); });
 addEventListener('hashchange',show); show();})();
 </script>
 <script src="config.js?v=20261116b"></script>
-<script src="app.js?v=20261208b"></script>
+<script src="app.js?v=20261208c"></script>
 </body>
 </html>
