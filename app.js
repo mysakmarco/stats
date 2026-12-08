@@ -1335,8 +1335,9 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){ document.getElemen
 if(typeof DecompressionStream==='undefined'){ document.getElementById('empty').innerHTML='<span class="neg">Цей браузер застарий: потрібен Chrome, Edge або Firefox свіжої версії.</span>'; }
 
 
-// ================= Вхід за паролем (сайт) =================
-let VAULT={settings:null,urls:{}}, KEY=null, LOGCFG=null;
+// ================= Відкритий вхід: пароля немає, дані — з таблиці MoonSpikeStats =================
+const SPIKE_URL='https://docs.google.com/spreadsheets/d/1aEtmeordwiM-h3FcFROvfYQ6mD8wkRDxL9WYj4HbH94/edit';
+let VAULT={settings:null,urls:{}}, KEY=null; // KEY — випадковий ключ цього браузера, лише для локального кешу
 // ---------- Біржі: у кожної своя таблиця ----------
 // біржі, які підтримує MoonBot
 const EXN={binance:'Binance',bybit:'Bybit',okx:'OKX',bitget:'Bitget',gate:'Gate',htx:'HTX',hyperliquid:'Hyperliquid'};
@@ -1353,20 +1354,6 @@ function setExchange(ex,first){
     document.getElementById('app').style.display='none'; document.getElementById('empty').style.display='';
     document.getElementById('fname').textContent='';
   }
-  // MoonSpikeStats з колектора (гілка spike-data) — основне джерело для всіх бірж і пристроїв;
-  // запасне — пряме посилання на MoonSpikeStats або таблиця Moon_Scanner цієї біржі
-  {
-    document.getElementById('gsex').style.display='none'; document.getElementById('gsbox').style.display='none';
-    document.getElementById('empty').textContent='Завантажую '+EXN[ex]+' (MoonSpikeStats)...';
-    const spike=VAULT.urls.spike||null, url=spike||(VAULT.urls[ex]?gsToUrl(VAULT.urls[ex]):null);
-    const my=SRC={type:'pub',ex,base:SPIKE_BASE,spike,url}; startLive();
-    let cached=null; try{ cached=JSON.parse(localStorage.getItem(idxKey(SPIKE_BASE,ex))||'null'); }catch(e){}
-    if(cached&&cached.tabs) openServer(cached,ex,SPIKE_BASE).catch(()=>{ BOOK=null; }).then(()=>{ if(SRC===my) refreshNow(true); });
-    else if(url) showSnap(my,spike?'spike':'xlsx').catch(()=>{}).then(()=>{ if(SRC===my) refreshNow(true); });
-    else refreshNow(true);
-    return;
-  }
-  // (нижче — старі шляхи, лишаються для ручного підключення)
   if(VAULT.urls.spike){
     document.getElementById('gsex').style.display='none'; document.getElementById('gsbox').style.display='none';
     document.getElementById('empty').textContent='Завантажую '+EXN[ex]+' з MoonSpikeStats...';
@@ -1392,95 +1379,19 @@ paintEx();
 const te=new TextEncoder(), td=new TextDecoder();
 const b64=u=>btoa(String.fromCharCode(...u));
 const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-async function deriveKey(pw,salt){
-  const base=await crypto.subtle.importKey('raw',te.encode(pw),'PBKDF2',false,['deriveKey']);
-  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:310000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},true,['encrypt','decrypt']);
-}
 async function seal(key,obj){ const iv=crypto.getRandomValues(new Uint8Array(12)); const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,te.encode(JSON.stringify(obj)))); return {iv:b64(iv),ct:b64(ct)}; }
 async function open_(key,box){ const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(box.iv)},key,unb64(box.ct)); return JSON.parse(td.decode(pt)); }
 function persist(){ try{ localStorage.setItem('moonstats_site',JSON.stringify(VAULT.settings)); }catch(e){} }
-const KEYSTORE='moonstats_site_key';
-function storedKey(){ try{ return sessionStorage.getItem(KEYSTORE)||localStorage.getItem(KEYSTORE); }catch(e){ return null; } }
-function forgetKey(){ try{ sessionStorage.removeItem(KEYSTORE); localStorage.removeItem(KEYSTORE); }catch(e){} }
-async function tryKey(key){
-  const cfg=await open_(key,window.MOON_CFG);
-  if(!cfg||!cfg.url) throw new Error('bad');
-  KEY=key; VAULT.urls={binance:cfg.url}; LOGCFG=cfg.log&&cfg.k?{u:cfg.log,k:cfg.k}:null;
+const KEYSTORE='moonstats_site_key', CACHEKEY='moonstats_cache_key';
+const NAMEKEY_OLD='moonstats_name';
+async function start(){
+  try{ localStorage.removeItem(KEYSTORE); sessionStorage.removeItem(KEYSTORE); localStorage.removeItem(NAMEKEY_OLD); }catch(e){}
+  let k=null; try{ k=localStorage.getItem(CACHEKEY); }catch(e){}
+  try{ if(!k){ k=b64(crypto.getRandomValues(new Uint8Array(32))); localStorage.setItem(CACHEKEY,k); } }catch(e){}
+  KEY=await crypto.subtle.importKey('raw',unb64(k),{name:'AES-GCM'},true,['encrypt','decrypt']);
+  VAULT.urls={spike:SPIKE_URL};
   try{ VAULT.settings=JSON.parse(localStorage.getItem('moonstats_site')||'null'); }catch(e){ VAULT.settings=null; }
-  // таблиці інших бірж: спершу з config.js (MOON_CFG_EX, для всіх пристроїв), інакше збережене в цьому браузері
-  for(const ex of Object.keys(EXN)){ if(ex==='binance') continue;
-    let box=(window.MOON_CFG_EX||{})[ex]; if(cfg[ex]) { VAULT.urls[ex]=cfg[ex]; continue; }
-    if(!box){ try{ box=JSON.parse(localStorage.getItem('moonstats_ex_'+ex)||'null'); }catch(e){} }
-    if(box){ try{ const o=await open_(key,box); if(o&&o.url) VAULT.urls[ex]=o.url; }catch(e){} } }
-  // MoonSpikeStats (одна таблиця для всіх бірж): з config.js або збережене в цьому браузері
-  if(cfg.spike) VAULT.urls.spike=cfg.spike;
-  else {
-    let box=(window.MOON_CFG_EX||{}).spike;
-    if(!box){ try{ box=JSON.parse(localStorage.getItem('moonstats_ex_spike')||'null'); }catch(e){} }
-    if(box){ try{ const o=await open_(key,box); if(o&&o.url) VAULT.urls.spike=o.url; }catch(e){} }
-  }
-}
-const NAMEKEY='moonstats_name';
-function getName(){ try{ return localStorage.getItem(NAMEKEY)||''; }catch(e){ return ''; } }
-function tabId(){ try{ let t=sessionStorage.getItem('moonstats_tab'); if(!t){ t=Math.random().toString(36).slice(2,10); sessionStorage.setItem('moonstats_tab',t); } return t; }catch(e){ return 'x'; } }
-function device(){
-  const ua=navigator.userAgent;
-  const os=/Android/i.test(ua)?'Android':/iPhone|iPad|iPod/i.test(ua)?'iOS':/Windows/i.test(ua)?'Windows':/Mac OS X/i.test(ua)?'Mac':/Linux/i.test(ua)?'Linux':'?';
-  const mob=/Mobi|Android|iPhone|iPad/i.test(ua)?'телефон':'ПК';
-  const m=ua.match(/(Edg|OPR|YaBrowser|Firefox|Chrome|Version)\/(\d+)/);
-  const br=m?(({Edg:'Edge',OPR:'Opera',YaBrowser:'Yandex',Version:'Safari'})[m[1]]||m[1])+' '+m[2]:'?';
-  return {d:mob+', '+os, b:br, s:screen.width+'x'+screen.height};
-}
-function ping(ev){
-  if(!LOGCFG) return;
-  try{
-    const q=new URLSearchParams(Object.assign({k:LOGCFG.k,n:getName()||'?',e:ev,i:tabId()},device()));
-    fetch(LOGCFG.u+'?'+q.toString(),{mode:'no-cors',cache:'no-store'}).catch(()=>{});
-  }catch(e){}
-}
-let hbT=null;
-function startHeartbeat(){
-  clearInterval(hbT);
-  hbT=setInterval(()=>{ if(document.visibilityState==='visible') ping('онлайн'); },4*60000);
-  document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') ping('онлайн'); });
-}
-function afterUnlock(ev){
-  document.getElementById('lock').style.display='none';
   document.getElementById('shell').style.display='';
-  S=loadSettings(); buildSettings();
-  setExchange(EXCH,true);
-  const who=document.getElementById('whoami'); if(who) who.textContent=getName()||'?';
-  let first=false; try{ first=!sessionStorage.getItem('moonstats_logged'); sessionStorage.setItem('moonstats_logged','1'); }catch(e){}
-  if(ev==='вхід'||first) ping(ev==='вхід'?'вхід':'повернення'); else ping('онлайн');
-  startHeartbeat();
+  S=loadSettings(); buildSettings(); setExchange(EXCH,true);
 }
-async function initLock(){
-  const L=document.getElementById('lock'), msg=document.getElementById('lmsg');
-  document.getElementById('lpw2').style.display='none';
-  if(!window.MOON_CFG||!window.MOON_CFG.ct){
-    L.style.display='flex';
-    document.getElementById('ltitle').textContent='Сайт ще не налаштовано: поклади поруч файл config.js, створений на сторінці setup.html.';
-    document.getElementById('lform').querySelectorAll('input,button,label').forEach(e=>e.style.display='none');
-    return;
-  }
-  const SALT=unb64(window.MOON_CFG.salt);
-  const k=storedKey();
-  if(k){ try{ await tryKey(await crypto.subtle.importKey('raw',unb64(k),{name:'AES-GCM'},true,['encrypt','decrypt'])); return afterUnlock('повернення'); }catch(e){ forgetKey(); } }
-  L.style.display='flex'; document.getElementById('ltitle').textContent='Введи своє ім\'я і пароль';
-  const nm=document.getElementById('lname'); nm.style.display=''; nm.value=getName(); (nm.value?document.getElementById('lpw'):nm).focus();
-  document.getElementById('lform').onsubmit=async ev=>{
-    ev.preventDefault(); msg.textContent='Перевіряю...';
-    const pw=document.getElementById('lpw').value;
-    const nmv=document.getElementById('lname').value.trim();
-    if(!nmv){ msg.textContent='Вкажи ім\'я'; document.getElementById('lname').focus(); return; }
-    try{ localStorage.setItem(NAMEKEY,nmv.slice(0,40)); }catch(e){}
-    try{ await tryKey(await deriveKey(pw,SALT)); }
-    catch(e){ msg.textContent='Невірний пароль'; document.getElementById('lpw').select(); return; }
-    const raw=b64(new Uint8Array(await crypto.subtle.exportKey('raw',KEY)));
-    try{ sessionStorage.setItem(KEYSTORE,raw); if(document.getElementById('lrem').checked) localStorage.setItem(KEYSTORE,raw); }catch(e){}
-    document.getElementById('lpw').value=''; msg.textContent='';
-    afterUnlock('вхід');
-  };
-}
-document.getElementById('lockbtn').onclick=()=>{ forgetKey(); location.reload(); };
-initLock();
+start();
