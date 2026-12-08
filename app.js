@@ -431,7 +431,7 @@ function render(){
   buildColPanel(); applyColW();
   document.querySelectorAll('#coins th[data-k]').forEach(th=>th.onclick=()=>{if(Date.now()-COLDRAG<400)return; const k=th.dataset.k; if(k==='lev')return; if(k==='rank')return; if(sortKey===k) sortDir=-sortDir; else {sortKey=k; sortDir=(k==='coin'||k==='cv'||k==='neg'||k==='ser')?1:-1;} render();});
   document.querySelectorAll('#coins tr.click').forEach(tr=>tr.onclick=()=>{ if(Date.now()-COLDRAG<400) return; coinModal(tr.dataset.c); });
-  document.getElementById('coinnote').innerHTML=`Монети з N &lt; ${minN} не показані: ${skC} монет, ${skE} подій. Клік по монеті — детальна статистика. Клік по заголовку — сортування, # — номер рядка в поточному сортуванні.`;
+  document.getElementById('coinnote').innerHTML=`Монети з N &lt; ${minN} не показані: ${skC} монет, ${skE} подій. Клік по монеті — детальна статистика. Клік по заголовку — сортування, # — номер рядка в поточному сортуванні. «Тестовий» — завжди за останні ${QT_DAYS} днів, навіть якщо вибрано 1 чи 10 днів.`;
   const tot=rows.reduce((s,r)=>s+r.m.n,0)+skE;
 
   // списки
@@ -652,7 +652,7 @@ function netPct(e){ const lev=parseFloat(String(e.lev).replace(',','.')); const 
 function mainCols(){
   // [ключ, назва, клас, завжди видима]
   // 5-й елемент true — нова колонка, прихована за замовчуванням (вмикається в панелі колонок)
-  return [['rank','#','',true],['coin','Монета','l',true],['qt','Тестовий'],['lev','Плече'],['n','N'],['freq','Подій/добу','',false,true],['spm','Сер. спайк','',false,true],['med','Медіана'],['mean','Середнє','',false,true],['p25','P25','',false,true],['p75','P75','',false,true],['max','Макс.','',false,true],['cv','CV'],['neg',lNeg()],['g0',lG0()],['g19',lGood()],['g35',lG35()],['g50',lG50()],['wil','Надійна '+lGood(),'',false,true],['rec','Останні 10','',false,true],['min','Мін.'],['e','E'],['pnl','Профіт Σ'],['pnla','Профіт сер.'],['pf','PF','',false,true],['sh','Sharpe','',false,true],['dd','Просадка','',false,true],['ser','Серія мінусів','',false,true],['L','Long %','cL'],['S','Short %','cS']];
+  return [['rank','#','',true],['coin','Монета','l',true],['qt','Тестовий (30д)'],['lev','Плече'],['n','N'],['freq','Подій/добу','',false,true],['spm','Сер. спайк','',false,true],['med','Медіана'],['mean','Середнє','',false,true],['p25','P25','',false,true],['p75','P75','',false,true],['max','Макс.','',false,true],['cv','CV'],['neg',lNeg()],['g0',lG0()],['g19',lGood()],['g35',lG35()],['g50',lG50()],['wil','Надійна '+lGood(),'',false,true],['rec','Останні 10','',false,true],['min','Мін.'],['e','E'],['pnl','Профіт Σ'],['pnla','Профіт сер.'],['pf','PF','',false,true],['sh','Sharpe','',false,true],['dd','Просадка','',false,true],['ser','Серія мінусів','',false,true],['L','Long %','cL'],['S','Short %','cS']];
 }
 // видимість колонки: старі — видимі, якщо не в S.hideCols; нові (opt) — лише якщо в S.showCols
 function colVis(c){ return c[3]||(c[4]?(S.showCols||[]).includes(c[0]):!(S.hideCols||[]).includes(c[0])); }
