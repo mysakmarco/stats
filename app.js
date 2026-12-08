@@ -1383,15 +1383,45 @@ async function seal(key,obj){ const iv=crypto.getRandomValues(new Uint8Array(12)
 async function open_(key,box){ const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(box.iv)},key,unb64(box.ct)); return JSON.parse(td.decode(pt)); }
 function persist(){ try{ localStorage.setItem('moonstats_site',JSON.stringify(VAULT.settings)); }catch(e){} }
 const KEYSTORE='moonstats_site_key', CACHEKEY='moonstats_cache_key';
-const NAMEKEY_OLD='moonstats_name';
+// ---------- Журнал відвідувань (приватна таблиця власника) ----------
+// Ім'я береться з іменного посилання …/stats/#u=Ім'я (запам'ятовується в браузері), інакше — постійний номер гостя.
+const VISITS={u:'https://script.google.com/macros/s/AKfycbxYA1jymbUHraY-zlBQn3eqhJ4fYccIBE_OjX2OuMnpAO2t2PjKJhPzQ8v5kOqHRmes/exec',k:'lTHqy_LrVFFdhD5yg5SDzsmw'}, NAMEKEY='moonstats_name';
+function visitor(){
+  try{
+    const m=/[#&]u=([^&]+)/.exec(location.hash);
+    if(m){ let n=m[1]; try{ n=decodeURIComponent(n); }catch(e){} n=n.trim().slice(0,40); if(n) localStorage.setItem(NAMEKEY,n); history.replaceState(null,'',location.pathname+location.search); }
+    let n=localStorage.getItem(NAMEKEY);
+    if(!n){ n='Гість-'+Math.random().toString(36).slice(2,6); localStorage.setItem(NAMEKEY,n); }
+    return n;
+  }catch(e){ return 'Гість'; }
+}
+function tabId(){ try{ let t=sessionStorage.getItem('moonstats_tab'); if(!t){ t=Math.random().toString(36).slice(2,10); sessionStorage.setItem('moonstats_tab',t); } return t; }catch(e){ return 'x'; } }
+function device(){
+  const ua=navigator.userAgent;
+  const os=/Android/i.test(ua)?'Android':/iPhone|iPad|iPod/i.test(ua)?'iOS':/Windows/i.test(ua)?'Windows':/Mac OS X/i.test(ua)?'Mac':/Linux/i.test(ua)?'Linux':'?';
+  const mob=/Mobi|Android|iPhone|iPad/i.test(ua)?'телефон':'ПК';
+  const m=ua.match(/(Edg|OPR|YaBrowser|Firefox|Chrome|Version)\/(\d+)/);
+  const br=m?(({Edg:'Edge',OPR:'Opera',YaBrowser:'Yandex',Version:'Safari'})[m[1]]||m[1])+' '+m[2]:'?';
+  let tz=''; try{ tz=Intl.DateTimeFormat().resolvedOptions().timeZone||''; }catch(e){}
+  return {d:mob+', '+os+(tz?', '+tz:''), b:br, s:screen.width+'x'+screen.height};
+}
+function ping(ev){
+  if(location.hostname!=='mysakmarco.github.io') return;
+  try{ fetch(VISITS.u+'?'+new URLSearchParams({k:VISITS.k,n:visitor(),e:ev,i:tabId(),...device()}),{mode:'no-cors',cache:'no-store'}).catch(()=>{}); }catch(e){}
+}
+function logVisit(){
+  let first=true; try{ first=!sessionStorage.getItem('moonstats_logged'); sessionStorage.setItem('moonstats_logged','1'); }catch(e){}
+  ping(first?'вхід':'онлайн');
+  setInterval(()=>{ if(document.visibilityState==='visible') ping('онлайн'); },4*60000);
+}
 async function start(){
-  try{ localStorage.removeItem(KEYSTORE); sessionStorage.removeItem(KEYSTORE); localStorage.removeItem(NAMEKEY_OLD); }catch(e){}
+  try{ localStorage.removeItem(KEYSTORE); sessionStorage.removeItem(KEYSTORE); }catch(e){}
   let k=null; try{ k=localStorage.getItem(CACHEKEY); }catch(e){}
   try{ if(!k){ k=b64(crypto.getRandomValues(new Uint8Array(32))); localStorage.setItem(CACHEKEY,k); } }catch(e){}
   KEY=await crypto.subtle.importKey('raw',unb64(k),{name:'AES-GCM'},true,['encrypt','decrypt']);
   VAULT.urls={spike:SPIKE_URL};
   try{ VAULT.settings=JSON.parse(localStorage.getItem('moonstats_site')||'null'); }catch(e){ VAULT.settings=null; }
   document.getElementById('shell').style.display='';
-  S=loadSettings(); buildSettings(); setExchange(EXCH,true);
+  S=loadSettings(); buildSettings(); setExchange(EXCH,true); logVisit();
 }
 start();

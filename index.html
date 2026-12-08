@@ -357,6 +357,7 @@ body.rowresizing{cursor:row-resize;user-select:none}
     </div>
 
   </div>
+<p class="muted" style="font-size:11px;text-align:center;margin:18px 0 6px">Відвідування записуються: ім’я з посилання або номер гостя, час, пристрій і часовий пояс.</p>
 </main>
 <div id="modal"><div class="box" id="mbox"></div></div>
 <button id="gear" title="Колонки таблиці">⚙</button>
@@ -389,6 +390,6 @@ function show(){let p=location.hash.slice(1); if(!P.includes(p)){ try{p=localSto
 document.querySelectorAll('#pages button').forEach(b=>b.onclick=()=>{ if(location.hash!=='#'+b.dataset.p) location.hash=b.dataset.p; else show(); window.scrollTo(0,0); });
 addEventListener('hashchange',show); show();})();
 </script>
-<script src="app.js?v=20261208g"></script>
+<script src="app.js?v=20261208h"></script>
 </body>
 </html>
