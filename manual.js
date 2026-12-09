@@ -108,7 +108,7 @@ function renderMan(){
   // клік по монеті — вікно статистики монети; подвійний клік по монеті — фільтр «лише ця монета» (ще раз — зняти)
   let clickT=null;
   box.querySelectorAll('td.cc').forEach(td=>{ const tr=td.parentElement;
-    td.onclick=()=>{ clearTimeout(clickT); clickT=setTimeout(()=>coinModal(tr.dataset.c),260); };
+    td.onclick=()=>{ clearTimeout(clickT); clickT=setTimeout(()=>manCoinModal(tr.dataset.c),260); };
     td.ondblclick=e=>{ e.preventDefault(); clearTimeout(clickT); const sel=getSelection&&getSelection(); if(sel) sel.removeAllRanges(); manOnlyCoin(tr.dataset.c); }; });
   const more=document.getElementById('manmore');
   more.innerHTML=rows.length>MAN_LIMIT?`Показано ${shown.length} з ${rows.length}. <button id="manmore1">Показати ще ${Math.min(MAN_STEP,rows.length-MAN_LIMIT)}</button> <button id="manmoreall">Показати всі</button>`:(rows.length?`Показано всі ${rows.length}.`:'Під ці фільтри не підходить жодна подія.');
@@ -395,4 +395,75 @@ function manOnlyCoin(coin){
   if(f&&f.v&&f.v.length===1&&f.v[0]===name&&!f.cond){ delete C.f.coin; toast('Фільтр монети знято'); }
   else { C.f.coin={v:[name]}; if(C.q) C.q.coin=''; toast('Лише '+name+' · двічі клікни ще раз, щоб зняти'); }
   manChanged(); scrollTo({top:document.getElementById('pg-manual').offsetTop,behavior:'smooth'});
+}
+
+// ---------- Вікно монети для «Ручного»: рахує за фільтрами цієї сторінки, цифри не повторюють таблицю й підсумок ----------
+function manPassNoCoin(e){ // усі фільтри «Ручного», крім фільтрів монети
+  const Q=manCur().q; if(Q&&!manQPass(e,{...Q,coin:''},MAN_RG)) return false;
+  const F=manCur().f; for(const k in F){ if(k==='coin') continue; const c=F[k];
+    if(c.cond&&!manCond(c.cond,k,e)) return false; if(c.v&&!c.v.includes(manDisp(k,e))) return false; }
+  return true;
+}
+const manMed=a=>{ const s=a.filter(v=>v!=null).sort((x,y)=>x-y), n=s.length; return n?(n%2?s[(n-1)/2]:(s[n/2-1]+s[n/2])/2):null; };
+const manPct=(k,n)=>n?Math.round(100*k/n)+'%':'—';
+function manDur(ms){ if(ms==null||!isFinite(ms)) return '—'; const m=Math.round(ms/60000); if(m<1) return Math.max(1,Math.round(ms/1000))+' с';
+  if(m<60) return m+' хв'; const h=Math.floor(m/60); if(h<48) return h+' год'+(m%60?' '+m%60+' хв':''); const d=Math.floor(h/24); return d+' дн'+(h%24?' '+h%24+' год':''); }
+function manGrpRows(groups){ // [назва, події] → рядки: N, медіана, ≥35%, <0%
+  return groups.filter(g=>g[1].length).map(([nm,a])=>{ const rb=a.map(e=>e.rb), md=manMed(rb);
+    return `<tr><td class="l">${nm}</td><td>${a.length}</td><td class="${md<0?'neg':md>=35?'pos':''}">${md==null?'—':p1(md)}</td><td>${manPct(rb.filter(v=>v>=35).length,a.length)}</td><td class="${rb.some(v=>v<0)?'neg':''}">${manPct(rb.filter(v=>v<0).length,a.length)}</td></tr>`; }).join(''); }
+const manGrpTbl=(title,first,groups,note)=>`<div><h2>${title}${note?` <span class="muted" style="font-weight:400;font-size:12px">${note}</span>`:''}</h2><div class="tw"><table><thead><tr><th class="l">${first}</th><th>N</th><th>Медіана відкату</th><th>≥35%</th><th>&lt;0%</th></tr></thead><tbody>${manGrpRows(groups)||'<tr><td colspan="5" class="muted">немає даних</td></tr>'}</tbody></table></div></div>`;
+
+function manCoinModal(coin){
+  MAN_RG=manRange(manQ());
+  const base=manAll().filter(manPassNoCoin), es=base.filter(e=>e.coin===coin).sort((a,b)=>a.t-b.t);
+  if(!es.length){ toast('Під поточні фільтри подій цієї монети немає'); return; }
+  const name=short(coin), n=es.length, now=manNowK(), DAYMS=86400000;
+  // фільтри, за якими рахується вікно
+  const q=manQ(), per=(MAN_PER.find(p=>p[0]===(q.per||'all'))||[])[1];
+  const fl=[q.per==='custom'?'період '+manKUA(q.from)+' — '+(q.to?manKUA(q.to):'…'):'період: '+(per||'Усі'),
+    (manNum(q.smin)!=null||manNum(q.smax)!=null)?'спайк '+(manNum(q.smin)!=null?'від '+manFmt(manNum(q.smin)):'')+(manNum(q.smax)!=null?' до '+manFmt(manNum(q.smax)):'')+'%':'',
+    ...Object.keys(manCur().f).filter(k=>k!=='coin').map(k=>manTitle(k)+': '+manFDesc(k,manCur().f[k]))].filter(Boolean).join(' · ');
+  // ритм
+  const gaps=[]; let maxGap=0, maxGapAt=null; for(let i=1;i<n;i++){ const g=es[i].t-es[i-1].t; gaps.push(g); if(g>maxGap){ maxGap=g; maxGapAt=[es[i-1].t,es[i].t]; } }
+  const byDay=new Map(); es.forEach(e=>{ const d=manDay(e.t); byDay.set(d,(byDay.get(d)||0)+1); });
+  const span=Math.max(1,Math.round((Date.parse(manDay(es[n-1].t)+'T00:00:00Z')-Date.parse(manDay(es[0].t)+'T00:00:00Z'))/DAYMS)+1);
+  const top=[...byDay].sort((a,b)=>b[1]-a[1])[0];
+  // серії: спайки, між якими ≤ 60 с
+  const first=[], rep=[]; let clusters=0;
+  es.forEach((e,i)=>{ const inS=i>0&&e.t-es[i-1].t<=60000; if(inS){ rep.push(e); if(!(i>1&&es[i-1].t-es[i-2].t<=60000)) clusters++; } else first.push(e); });
+  const ago=now-es[n-1].t;
+  const cards=[[manDT(es[0].t).slice(5,15),'перша подія'],[manDT(es[n-1].t).slice(5,21),'остання подія'],[ago>=0?manDur(ago)+' тому':'—','від останньої'],
+    [manDur(manMed(gaps)),'типова пауза між подіями'],[manDur(maxGap),'найдовша пауза'+(maxGapAt?`<br><span class="muted">${manDT(maxGapAt[0]).slice(5,15)} → ${manDT(maxGapAt[1]).slice(5,15)}</span>`:'')],
+    [`${byDay.size} з ${span}`,'днів з подіями'],[top?`${top[1]}`:'—',top?'найбільше за день · '+manDayUA(top[0]):'найактивніший день'],[(n/byDay.size).toFixed(1).replace('.',','),'подій у день, коли вони є'],
+    [clusters,'серій (спайки з інтервалом ≤ 60 с)']];
+  // розподіл відкату
+  const B=[['< 0%',v=>v<0,'neg'],['0–10%',v=>v>=0&&v<10,''],['10–21%',v=>v>=10&&v<21,''],['21–35%',v=>v>=21&&v<35,''],['35–50%',v=>v>=35&&v<50,'pos'],['50–75%',v=>v>=50&&v<75,'pos'],['75–100%',v=>v>=75&&v<100,'pos'],['≥ 100%',v=>v>=100,'pos']];
+  const bc=B.map(([l,f,c])=>[l,es.filter(e=>e.rb!=null&&f(e.rb)).length,c]), bmax=Math.max(1,...bc.map(b=>b[1]));
+  const hist=`<div><h2>Розподіл відкату</h2><div class="mhist">${bc.map(([l,k,c])=>`<div class="mhr"><span class="mhl">${l}</span><span class="mhb"><i class="${c}" style="width:${(100*k/bmax).toFixed(1)}%"></i></span><span class="mhv">${k} · ${manPct(k,n)}</span></div>`).join('')}</div></div>`;
+  // години доби
+  const H=Array.from({length:24},(_,h)=>es.filter(e=>new Date(e.t).getUTCHours()===h)), hmax=Math.max(1,...H.map(a=>a.length));
+  const hc=a=>{ if(!a.length) return 'none'; const md=manMed(a.map(e=>e.rb)); return md>=35?'good':md>=21?'mid':'bad'; };
+  const hs=H.map((a,h)=>({h,n:a.length,md:manMed(a.map(e=>e.rb))})).filter(x=>x.n>=3).sort((a,b)=>b.md-a.md);
+  const hours=`<div><h2>Години доби <span class="muted" style="font-weight:400;font-size:12px">київський час · висота — кількість, колір — медіана відкату</span></h2>`+
+    `<div class="mhours">${H.map((a,h)=>`<div class="mhc" title="${pad2(h)}:00 — ${a.length} подій${a.length?', медіана відкату '+p1(manMed(a.map(e=>e.rb))):''}"><i class="${hc(a)}" style="height:${a.length?Math.max(6,100*a.length/hmax):0}%"></i><span>${h}</span></div>`).join('')}</div>`+
+    `<div class="muted mhleg"><i class="good"></i> ≥35% <i class="mid"></i> 21–35% <i class="bad"></i> &lt;21%${hs.length?` · найкраща година: <b>${pad2(hs[0].h)}:00</b> (${p1(hs[0].md)}, ${hs[0].n}) · найгірша: <b>${pad2(hs[hs.length-1].h)}:00</b> (${p1(hs[hs.length-1].md)}, ${hs[hs.length-1].n})`:''}</div></div>`;
+  // дні тижня і плече
+  const wd=[1,2,3,4,5,6,0].map(d=>[MAN_WD[d],es.filter(e=>new Date(e.t).getUTCDay()===d)]);
+  const levs=[...new Set(es.map(e=>e.lev||''))].sort((a,b)=>(+a||1e9)-(+b||1e9)).map(l=>[l?l+'x':'—',es.filter(e=>(e.lev||'')===l)]);
+  // порівняння з іншими монетами за тими самими фільтрами
+  const others=base.filter(e=>e.coin!==coin), byCoin=new Map(); base.forEach(e=>{ (byCoin.get(e.coin)||byCoin.set(e.coin,[]).get(e.coin)).push(e.rb); });
+  const ranked=[...byCoin].filter(([,a])=>a.length>=5).map(([c,a])=>[c,manMed(a)]).sort((a,b)=>b[1]-a[1]), place=ranked.findIndex(r=>r[0]===coin)+1;
+  const cmpRow=(l,a)=>{ const rb=a.map(e=>e.rb), md=manMed(rb); return `<tr><td class="l">${l}</td><td>${a.length}</td><td class="${md<0?'neg':md>=35?'pos':''}">${md==null?'—':p1(md)}</td><td>${manPct(rb.filter(v=>v>=35).length,a.length)}</td><td>${manPct(rb.filter(v=>v<0).length,a.length)}</td><td>${a.length?p1(manMed(a.map(e=>e.sp))):'—'}</td></tr>`; };
+  const cmp=`<div><h2>Порівняно з іншими монетами <span class="muted" style="font-weight:400;font-size:12px">ті самі фільтри</span></h2><div class="tw"><table><thead><tr><th class="l"></th><th>N</th><th>Медіана відкату</th><th>≥35%</th><th>&lt;0%</th><th>Медіана спайку</th></tr></thead><tbody>${cmpRow(esc(name),es)}${cmpRow('Інші монети ('+(byCoin.size-1)+')',others)}</tbody></table></div>`+
+    `<div class="muted" style="margin-top:6px;font-size:12.5px">${place?`Місце за медіаною відкату: <b>${place}</b> з ${ranked.length} монет (з 5+ подіями).`:`Менше 5 подій — у рейтинг монет не входить (${ranked.length} монет мають 5+).`}</div></div>`;
+  document.getElementById('mbox').innerHTML=
+    `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="font-size:18px">${esc(name)} · ${esc(TAB||'')} · ${n} подій</h2><button id="mclose">Закрити</button></div>`+
+    `<div class="muted" style="font-size:12.5px;margin:2px 0 10px">Рахується за фільтрами «Ручного»: ${esc(fl)}</div>`+
+    `<div class="cards mcards">${cards.map(([v,l])=>`<div class="card"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('')}</div>`+
+    `<div class="grid2">${hist}${hours}`+
+    (rep.length?manGrpTbl('Перший спайк серії і повторні','Спайк',[['Перший (або одиночний)',first],['Повторний ≤ 60 с після попереднього',rep]],'чи гірше відкочуються повторні'):'')+
+    manGrpTbl('Дні тижня','День',wd)+manGrpTbl('Плече','Плече',levs)+cmp+`</div>`;
+  const md=document.getElementById('modal'); md.style.display='flex'; md.scrollTop=0;
+  document.getElementById('mclose').onclick=()=>{ md.style.display='none'; };
+  md.onclick=e=>{ if(e.target===md) md.style.display='none'; };
 }

@@ -258,6 +258,21 @@ body.rowresizing{cursor:row-resize;user-select:none}
 .fchip button:hover{color:var(--bad)}
 #mantbl th{cursor:pointer;white-space:nowrap}
 #mantbl tbody tr{cursor:default}
+/* вікно монети «Ручного» */
+#mbox .mcards .card .v{font-size:16px}
+#mbox .mcards .card .l .muted{font-size:11px}
+.mhist{display:flex;flex-direction:column;gap:5px}
+.mhr{display:grid;grid-template-columns:70px 1fr 92px;gap:8px;align-items:center;font-size:12.5px}
+.mhl{color:var(--muted);text-align:right}.mhv{font-family:var(--mono);color:var(--muted)}
+.mhb{height:14px;background:var(--panel2);border-radius:4px;overflow:hidden}
+.mhb i{display:block;height:100%;background:var(--dim);border-radius:4px}
+.mhb i.pos{background:var(--good)}.mhb i.neg{background:var(--bad)}
+.mhours{display:grid;grid-template-columns:repeat(24,1fr);gap:3px;height:130px;align-items:end;padding-top:4px}
+.mhc{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;gap:3px}
+.mhc i{display:block;width:100%;border-radius:3px 3px 0 0;min-height:0}
+.mhc span{font-size:10px;color:var(--dim);font-family:var(--mono)}
+.mhc i.good,.mhleg i.good{background:var(--good)}.mhc i.mid,.mhleg i.mid{background:var(--warn)}.mhc i.bad,.mhleg i.bad{background:var(--bad)}
+.mhleg{font-size:12px;margin-top:6px}.mhleg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 3px 0 8px;vertical-align:-1px}
 #mantbl tbody td.cc{cursor:pointer;user-select:none}
 #mantbl tbody td.cc:hover b{color:var(--exc);text-decoration:underline;text-underline-offset:3px}
 /* колір спайку: 7–9,99% синій, 10–14,99% жовтий, від 15% червоний */
@@ -512,6 +527,6 @@ document.querySelectorAll('#pages button').forEach(b=>b.onclick=()=>{ if(locatio
 addEventListener('hashchange',show); show();})();
 </script>
 <script src="app.js?v=20261209a"></script>
-<script src="manual.js?v=20261209n"></script>
+<script src="manual.js?v=20261209o"></script>
 </body>
 </html>
