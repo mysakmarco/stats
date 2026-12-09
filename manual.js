@@ -105,7 +105,11 @@ function renderMan(){
     shown.map((e,i)=>`<tr class="click" data-c="${esc(e.coin)}"><td class="rk">${i+1}</td>${MAN_COLS.map(([ck])=>cell[ck](e)).join('')}</tr>`).join('')+'</tbody>';
   box.querySelectorAll('th[data-k]').forEach(th=>th.onclick=()=>{ const ck=th.dataset.k, s=manCur().s; manCur().s=s.k===ck?{k:ck,d:-s.d}:{k:ck,d:manType(ck)==='text'?1:-1}; manChanged(); });
   box.querySelectorAll('.fbtn').forEach(b=>b.onclick=ev=>{ ev.stopPropagation(); manMenu(b.dataset.f,b); });
-  box.querySelectorAll('tr.click').forEach(tr=>tr.onclick=()=>coinModal(tr.dataset.c));
+  // клік — вікно статистики монети; подвійний клік — фільтр «лише ця монета» (ще раз — зняти)
+  let clickT=null;
+  box.querySelectorAll('tr.click').forEach(tr=>{
+    tr.onclick=()=>{ clearTimeout(clickT); clickT=setTimeout(()=>coinModal(tr.dataset.c),260); };
+    tr.ondblclick=e=>{ e.preventDefault(); clearTimeout(clickT); const sel=getSelection&&getSelection(); if(sel) sel.removeAllRanges(); manOnlyCoin(tr.dataset.c); }; });
   const more=document.getElementById('manmore');
   more.innerHTML=rows.length>MAN_LIMIT?`Показано ${shown.length} з ${rows.length}. <button id="manmore1">Показати ще ${Math.min(MAN_STEP,rows.length-MAN_LIMIT)}</button> <button id="manmoreall">Показати всі</button>`:(rows.length?`Показано всі ${rows.length}.`:'Під ці фільтри не підходить жодна подія.');
   const m1=document.getElementById('manmore1'); if(m1) m1.onclick=()=>{ MAN_LIMIT+=MAN_STEP; renderMan(); };
@@ -383,4 +387,11 @@ function manSugKey(e){
     items.forEach((x,k)=>x.classList.toggle('on',k===i)); items[i].scrollIntoView({block:'nearest'}); }
   else if((e.key==='Enter'||e.key==='Tab')&&i>=0){ e.preventDefault(); manSugPick(items[i].dataset.v); }
   else if(e.key==='Escape'){ e.stopPropagation(); manSugHide(); }
+}
+
+function manOnlyCoin(coin){
+  const C=manCur(), name=short(coin), f=C.f.coin;
+  if(f&&f.v&&f.v.length===1&&f.v[0]===name&&!f.cond){ delete C.f.coin; toast('Фільтр монети знято'); }
+  else { C.f.coin={v:[name]}; if(C.q) C.q.coin=''; toast('Лише '+name+' · двічі клікни ще раз, щоб зняти'); }
+  manChanged(); scrollTo({top:document.getElementById('pg-manual').offsetTop,behavior:'smooth'});
 }
