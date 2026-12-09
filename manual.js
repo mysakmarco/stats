@@ -264,14 +264,16 @@ function manQBar(){
   const box=document.getElementById('manq'); if(!box) return; const q=manQ(), per=q.per||'all';
   if(box.contains(document.activeElement)&&document.activeElement.tagName==='INPUT'){ box.querySelectorAll('[data-per]').forEach(b=>b.classList.toggle('on',b.dataset.per===per)); return; }
   const cal='<svg viewBox="0 0 16 16" width="14" height="14"><rect x="2" y="3" width="12" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" stroke="currentColor" stroke-width="1.4"/></svg>';
-  box.innerHTML=`<div class="mqrow"><label>Монета</label><input id="mqcoin" type="text" placeholder="пошук, можна кілька через кому" value="${esc(q.coin||'')}">`+
+  box.innerHTML=`<div class="mqrow"><label>Монета</label><span class="mqwrap"><input id="mqcoin" type="text" autocomplete="off" spellcheck="false" placeholder="пошук, можна кілька через кому" value="${esc(q.coin||'')}"><div id="mqsug" role="listbox"></div></span>`+
     `<label>Спайк від</label><input id="mqsmin" type="text" inputmode="decimal" placeholder="—" value="${esc(q.smin??'')}"><label>до</label><input id="mqsmax" type="text" inputmode="decimal" placeholder="∞" value="${esc(q.smax??'')}"><span class="muted">%</span>`+
     (manQOn()?'<button id="mqreset" title="Скинути монету, спайк і період">Скинути</button>':'')+`</div>`+
     `<div class="mqper">${MAN_PER.map(([v,t])=>`<button data-per="${v}" class="${per===v?'on':''}">${t}</button>`).join('')}`+
     `<span class="mqsep"></span><span class="muted">Свій період</span><button class="mqdt ${per==='custom'&&q.from?'set':''}" title="Вибрати період у календарі">${per==='custom'&&q.from?manKUA(q.from)+' — '+(q.to?manKUA(q.to):'…'):'<span class="ph">з дати — по дату</span>'}${cal}</button></div>`;
   const later=()=>{ clearTimeout(manQDeb); manQDeb=setTimeout(manChanged,250); };
   const g=id=>document.getElementById(id);
-  g('mqcoin').oninput=e=>{ manQ().coin=e.target.value; later(); };
+  g('mqcoin').oninput=e=>{ manQ().coin=e.target.value; later(); manSuggest(e.target); };
+  g('mqcoin').onkeydown=e=>manSugKey(e);
+  g('mqcoin').onfocus=e=>manSuggest(e.target);
   g('mqsmin').oninput=e=>{ manQ().smin=e.target.value.trim(); later(); };
   g('mqsmax').oninput=e=>{ manQ().smax=e.target.value.trim(); later(); };
   box.querySelectorAll('input').forEach(i=>i.onblur=()=>setTimeout(()=>{ if(!box.contains(document.activeElement)) manQBar(); },0));
@@ -344,4 +346,40 @@ function manCal(_w,anchor){
   c.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px';
   c.style.top=Math.max(8,Math.min(r.bottom+6,innerHeight-c.offsetHeight-8))+'px';
   addEventListener('pointerdown',manCalOut,true); addEventListener('keydown',manCalEsc,true);
+}
+
+// ---------- Підказки монет у пошуку (як у Google): спершу ті, що починаються з введеного, далі ті, що містять ----------
+let MAN_SUGC={ref:null,list:[]};
+function manCoinList(){ const all=manAll(); if(MAN_SUGC.ref===all) return MAN_SUGC.list;
+  const m=new Map(); for(const e of all){ const s=short(e.coin); m.set(s,(m.get(s)||0)+1); }
+  MAN_SUGC={ref:all,list:[...m].map(([name,n])=>({name,u:name.toUpperCase(),n}))}; return MAN_SUGC.list; }
+function manSugHide(){ const b=document.getElementById('mqsug'); if(b){ b.style.display='none'; b.innerHTML=''; } }
+function manSuggest(inp){
+  const box=document.getElementById('mqsug'); if(!box) return;
+  const parts=inp.value.split(','), last=parts[parts.length-1].trim().toUpperCase();
+  if(!last){ manSugHide(); return; }
+  const chosen=new Set(parts.slice(0,-1).map(x=>x.trim().toUpperCase()).filter(Boolean));
+  const hits=manCoinList().filter(c=>c.u.includes(last)&&!chosen.has(c.u))
+    .sort((a,b)=>(b.u.startsWith(last)-a.u.startsWith(last))||(b.n-a.n)||a.u.localeCompare(b.u)).slice(0,8);
+  if(!hits.length||(hits.length===1&&hits[0].u===last)){ box.innerHTML='<div class="sgnone muted">'+(hits.length?'':'Такої монети немає на цій вкладці')+'</div>'; box.style.display=hits.length?'none':'block'; return; }
+  const hl=s=>{ const i=s.toUpperCase().indexOf(last); return esc(s.slice(0,i))+'<b>'+esc(s.slice(i,i+last.length))+'</b>'+esc(s.slice(i+last.length)); };
+  box.innerHTML=hits.map((c,i)=>`<div class="sg" role="option" data-v="${esc(c.name)}"><span>${hl(c.name)}</span><span class="ct">${c.n} подій</span></div>`).join('');
+  box.style.display='block';
+  box.querySelectorAll('.sg').forEach(el=>{ el.onpointerdown=ev=>{ ev.preventDefault(); manSugPick(el.dataset.v); };
+    el.onmouseenter=()=>{ box.querySelectorAll('.sg').forEach(x=>x.classList.toggle('on',x===el)); }; });
+}
+function manSugPick(v){
+  const inp=document.getElementById('mqcoin'); if(!inp) return;
+  const parts=inp.value.split(','); parts[parts.length-1]=(parts.length>1?' ':'')+v;
+  inp.value=parts.join(','); manQ().coin=inp.value; manSugHide(); clearTimeout(manQDeb); manChanged(); inp.focus();
+}
+function manSugKey(e){
+  const box=document.getElementById('mqsug'); if(!box||box.style.display!=='block') return;
+  if(e.key==='Escape'){ e.stopPropagation(); manSugHide(); return; }
+  const items=[...box.querySelectorAll('.sg')]; if(!items.length) return;
+  let i=items.findIndex(x=>x.classList.contains('on'));
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){ e.preventDefault(); i=e.key==='ArrowDown'?(i+1)%items.length:(i<=0?items.length-1:i-1);
+    items.forEach((x,k)=>x.classList.toggle('on',k===i)); items[i].scrollIntoView({block:'nearest'}); }
+  else if((e.key==='Enter'||e.key==='Tab')&&i>=0){ e.preventDefault(); manSugPick(items[i].dataset.v); }
+  else if(e.key==='Escape'){ e.stopPropagation(); manSugHide(); }
 }
