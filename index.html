@@ -284,6 +284,40 @@ body.rowresizing{cursor:row-resize;user-select:none}
 @media (hover:none){#fmenu .fonly{visibility:visible}}
 #fmenu .fhint{font-size:12px}
 #fmenu .fbtns{display:flex;gap:6px;justify-content:flex-end;margin-top:4px}
+/* швидкий пошук і календар */
+.manq{display:flex;flex-direction:column;gap:8px;margin:0 0 10px;padding:10px 12px;background:var(--panel);border:1px solid var(--line);border-radius:10px;font-size:13px}
+.mqrow,.mqper{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
+.mqrow label{color:var(--muted)}
+.mqrow input{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:7px;padding:6px 8px;font:inherit}
+#mqcoin{width:230px;max-width:100%}#mqsmin,#mqsmax{width:64px}
+.mqper>button[data-per]{border:none;background:none;padding:6px 9px;color:var(--muted);border-radius:7px;position:relative}
+.mqper>button[data-per]:hover{color:var(--text);background:var(--panel2)}
+.mqper>button[data-per].on{color:var(--exc);font-weight:600}
+.mqper>button[data-per].on::after{content:"";position:absolute;left:8px;right:8px;bottom:0;height:2px;border-radius:2px;background:var(--exc)}
+.mqsep{width:1px;align-self:stretch;background:var(--line);margin:0 4px}
+.mqdt{display:inline-flex;align-items:center;justify-content:space-between;gap:10px;min-width:150px;font-family:var(--mono);font-size:12.5px}
+.mqdt .ph{font-family:var(--sans);color:var(--dim)}.mqdt svg{color:var(--muted)}
+.mqdt.set{border-color:var(--acc);color:var(--text)}
+#mcal{position:fixed;z-index:31;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 36px var(--shadow);padding:12px;width:286px;font-size:13px;box-sizing:border-box}
+#mcal .mch{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+#mcal .mch span{font-weight:650;letter-spacing:.3px}
+#mcal .mch button{border:none;background:none;color:var(--muted);font-size:15px;padding:4px 8px}
+#mcal .mch button:hover{color:var(--text);background:var(--panel2)}
+#mcal .mcw,#mcal .mcd{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+#mcal .mcw span{color:var(--dim);font-size:11.5px;padding:3px 0}
+#mcal .mcd button{border:1px solid transparent;background:none;padding:6px 0;border-radius:7px;font-family:var(--mono);font-size:12.5px}
+#mcal .mcd button:hover{background:var(--panel2)}
+#mcal .mcd button.oth{color:var(--dim)}
+#mcal .mcd button.tod{border-color:var(--line);font-weight:700}
+#mcal .mcd button.inr{background:color-mix(in srgb,var(--acc) 16%,transparent)}
+#mcal .mcd button.sel{background:var(--acc);color:#fff;border-color:var(--acc)}
+#mcal .mct{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+#mcal .mct b{color:var(--muted)}
+#mcal .mwh{height:110px;width:96px;overflow-y:auto;scroll-snap-type:y mandatory;padding:44px 0;box-sizing:border-box;scrollbar-width:none;font-family:var(--mono);mask-image:linear-gradient(transparent,#000 35%,#000 65%,transparent)}
+#mcal .mwh::-webkit-scrollbar{display:none}
+#mcal .mwh div{height:22px;line-height:22px;text-align:center;scroll-snap-align:center;color:var(--dim);cursor:pointer;border-radius:6px}
+#mcal .mwh div.on{background:var(--acc);color:#fff;font-weight:700}
+#mcal .mcb{display:flex;gap:6px;justify-content:flex-end;margin-top:10px}
 </style>
 </head>
 <body>
@@ -404,6 +438,7 @@ body.rowresizing{cursor:row-resize;user-select:none}
         <h2>Ручний</h2>
         <div class="grp"><button id="mancopy" title="Монети, що підходять під фільтри, через кому">Копіювати монети</button></div>
       </div>
+      <div class="manq" id="manq"></div>
       <div class="manbar" id="manpre"></div>
       <div class="manbar" id="manchips"></div>
       <div class="sum" id="mansum"></div>
@@ -449,6 +484,6 @@ document.querySelectorAll('#pages button').forEach(b=>b.onclick=()=>{ if(locatio
 addEventListener('hashchange',show); show();})();
 </script>
 <script src="app.js?v=20261209a"></script>
-<script src="manual.js?v=20261209b"></script>
+<script src="manual.js?v=20261209c"></script>
 </body>
 </html>

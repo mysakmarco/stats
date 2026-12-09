@@ -61,7 +61,9 @@ function manCond(c,k,e){
   if(t==='btw'||t==='nbtw'){ if(a==null||b==null) return true; const lo=Math.min(a,b), hi=Math.max(a,b), in_=v>=lo-1e-9&&v<=hi+1e-9; return t==='btw'?in_:!in_; }
   return true;
 }
+let MAN_RG=null; // діапазон дат швидкого пошуку, рахується перед проходом по подіях
 function manPass(e,skip){
+  const Q=manCur().q; if(Q&&!manQPass(e,Q,MAN_RG)) return false;
   const F=manCur().f;
   for(const k in F){ if(k===skip) continue; const c=F[k];
     if(c.cond&&!manCond(c.cond,k,e)) return false;
@@ -81,7 +83,7 @@ function manFDesc(k,c){
 
 function renderMan(){
   const box=document.getElementById('mantbl'); if(!box) return;
-  manBar();
+  manBar(); MAN_RG=manRange(manQ()); manQBar();
   const all=manAll(), C=manCur();
   if(!all.length){ box.innerHTML=''; document.getElementById('mansum').textContent='Немає подій для цієї біржі й вкладки.'; document.getElementById('manmore').textContent=''; return; }
   const rows=all.filter(e=>manPass(e));
@@ -115,7 +117,7 @@ function manChanged(){ MAN_LIMIT=MAN_STEP; manSave(); renderMan(); }
 function manNewName(base){ const names=new Set(Object.values(MAN.views).map(v=>v.name)); let i=1; while(names.has(base+' '+i)) i++; return base+' '+i; }
 function manOpenView(id){ MAN.view=id; manChanged(); }
 function manCreate(copyFrom){ const id='v'+Date.now().toString(36);
-  MAN.views[id]={name:manNewName('Режим фільтра'),f:copyFrom?structuredClone(copyFrom.f):{},s:copyFrom?structuredClone(copyFrom.s):{k:'t',d:-1}};
+  MAN.views[id]={name:manNewName('Режим фільтра'),f:copyFrom?structuredClone(copyFrom.f):{},s:copyFrom?structuredClone(copyFrom.s):{k:'t',d:-1},q:copyFrom?structuredClone(copyFrom.q||{}):{}};
   manOpenView(id); setTimeout(()=>{ const i=document.getElementById('manvname'); if(i){ i.focus(); i.select(); } },0); }
 function manBar(){
   const bar=document.getElementById('manpre'), V=MAN.view&&MAN.views[MAN.view];
@@ -127,7 +129,7 @@ function manBar(){
       `<button id="manvclose" class="fvx" title="Закрити режим фільтра">✕</button></div>`
      :`<span class="muted">${ids.length?'Режим не відкрито: фільтри тимчасові.':'Фільтри тимчасові. Щоб зберегти їх під назвою, створи режим фільтра.'}</span>`);
   const C=manCur(), fk=Object.keys(C.f);
-  document.getElementById('manchips').innerHTML=(fk.length?fk.map(k=>`<span class="fchip">${esc(manTitle(k))}: ${esc(manFDesc(k,C.f[k]))}<button data-x="${k}" title="Прибрати фільтр">×</button></span>`).join('')+'<button id="manclr">Скинути всі фільтри</button>'
+  document.getElementById('manchips').innerHTML=(fk.length||manQOn()?fk.map(k=>`<span class="fchip">${esc(manTitle(k))}: ${esc(manFDesc(k,C.f[k]))}<button data-x="${k}" title="Прибрати фільтр">×</button></span>`).join('')+'<button id="manclr">Скинути всі фільтри</button>'
     :'<span class="muted">Фільтрів немає. Натисни значок фільтра біля назви колонки.</span>')+
     `<span class="muted mansort">Сортування: ${esc(manTitle(C.s.k))} ${C.s.d<0?'↓':'↑'}</span>`;
   const g=id=>document.getElementById(id);
@@ -140,18 +142,18 @@ function manBar(){
     g('manvclose').onclick=()=>{ MAN.view=''; manChanged(); };
   }
   document.querySelectorAll('#manchips [data-x]').forEach(b=>b.onclick=()=>{ delete manCur().f[b.dataset.x]; manChanged(); });
-  const clr=g('manclr'); if(clr) clr.onclick=()=>{ manCur().f={}; manChanged(); };
+  const clr=g('manclr'); if(clr) clr.onclick=()=>{ manCur().f={}; manCur().q={}; manChanged(); };
 }
 function manViewMenu(anchor){
   const was=document.getElementById('fmenu'); manClose(); if(was&&was.dataset.k==='#views') return;
   const ids=Object.keys(MAN.views).sort((a,b)=>MAN.views[a].name.localeCompare(MAN.views[b].name));
   const m=manPop('#views',
     `<button data-a="new">+ Створити новий режим фільтра</button>`+
-    (!MAN.view&&Object.keys(MAN.f).length?`<button data-a="save">Зберегти поточні фільтри як режим</button>`:'')+
+    (!MAN.view&&(Object.keys(MAN.f).length||manQOn())?`<button data-a="save">Зберегти поточні фільтри як режим</button>`:'')+
     (ids.length?'<hr><div class="ft muted">Збережені режими</div>'+ids.map(id=>`<button data-v="${id}" class="${id===MAN.view?'cur':''}">${id===MAN.def?'★ ':''}${esc(MAN.views[id].name)}</button>`).join(''):'')+
     (MAN.view?'<hr><button data-a="none">Закрити режим (без фільтра)</button>':''),anchor,true);
   m.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{ const a=b.dataset.a; manClose();
-    if(a==='new') manCreate(null); else if(a==='save'){ manCreate(MAN); MAN.f={}; manSave(); } else { MAN.view=''; manChanged(); } });
+    if(a==='new') manCreate(null); else if(a==='save'){ manCreate(MAN); MAN.f={}; MAN.q={}; manSave(); } else { MAN.view=''; manChanged(); } });
   m.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{ manClose(); manOpenView(b.dataset.v); });
 }
 
@@ -169,6 +171,7 @@ function manPop(k,html,anchor,left){
 }
 function manMenu(k,anchor){
   const was=document.getElementById('fmenu'); manClose(); if(was&&was.dataset.k===k) return;
+  MAN_RG=manRange(manQ());
   const C=manCur(), ty=manType(k), cur=C.f[k]||{}, all=manAll(), cc=cur.cond||{};
   // значення для «за значеннями»: з урахуванням фільтрів інших колонок
   const cnt=new Map(), ord=new Map();
@@ -227,4 +230,102 @@ function manMenu(k,anchor){
   m.querySelectorAll('input[type=text],input[type=date]').forEach(i=>i.addEventListener('keydown',e=>{ if(e.key==='Enter'&&!i.classList.contains('fq')) ok(); }));
   q.onkeydown=e=>{ if(e.key==='Enter') ok(); };
   (cur.cond?sel:q).focus();
+}
+
+// ---------- Швидкий пошук над таблицею: монета, спайк від/до, період (кнопки + свій період з календарем) ----------
+// Стан у manCur().q = {coin, smin, smax, per, from, to}; from/to — 'YYYY-MM-DDTHH:MM' за Києвом.
+const MAN_PER=[['today','Сьогодні'],['yesterday','Вчора'],['7d','7 днів'],['month','Пот. місяць'],['pmonth','Мин. міс.'],['30d','30 днів'],['year','Пот. рік'],['365d','365 днів'],['all','Усі']];
+const MAN_MON=['Січень','Лютий','Березень','Квітень','Травень','Червень','Липень','Серпень','Вересень','Жовтень','Листопад','Грудень'];
+function manQ(){ const C=manCur(); C.q=C.q||{}; return C.q; }
+function manQOn(){ const q=manCur().q||{}; return !!((q.coin||'').trim()||manNum(q.smin)!=null||manNum(q.smax)!=null||(q.per&&q.per!=='all')); }
+// «зараз» у тій самій шкалі, що й час подій (київський час, записаний як UTC)
+function manNowK(){ try{ const p=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Kyiv',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).map(x=>[x.type,x.value]));
+  return Date.UTC(+p.year,+p.month-1,+p.day,+p.hour,+p.minute,+p.second); }catch(e){ return Date.now()+2*3600000; } }
+const manK=s=>{ const m=/^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)$/.exec(s||''); return m?Date.UTC(+m[1],m[2]-1,+m[3],+m[4],+m[5]):null; };
+const manKS=t=>{ const d=new Date(t); return d.getUTCFullYear()+'-'+pad2(d.getUTCMonth()+1)+'-'+pad2(d.getUTCDate())+'T'+pad2(d.getUTCHours())+':'+pad2(d.getUTCMinutes()); };
+const manKUA=s=>s?s.slice(8,10)+'.'+s.slice(5,7)+'.'+s.slice(0,4)+' '+s.slice(11,16):'';
+function manRange(q){ // [від, до) у мс або null
+  const per=q.per||'all'; if(per==='all') return null;
+  if(per==='custom'){ let a=manK(q.from), b=manK(q.to); if(b!=null) b+=60000; if(a!=null&&b!=null&&a>b){ const x=a; a=b-60000; b=x+60000; } return [a??-Infinity,b??Infinity]; }
+  const now=manNowK(), d=new Date(now), Y=d.getUTCFullYear(), M=d.getUTCMonth(), D=d.getUTCDate(), day0=Date.UTC(Y,M,D), DAYMS=86400000;
+  return {today:[day0,Infinity],yesterday:[day0-DAYMS,day0],'7d':[now-7*DAYMS,Infinity],month:[Date.UTC(Y,M,1),Infinity],pmonth:[Date.UTC(Y,M-1,1),Date.UTC(Y,M,1)],
+    '30d':[now-30*DAYMS,Infinity],year:[Date.UTC(Y,0,1),Infinity],'365d':[now-365*DAYMS,Infinity]}[per]||null;
+}
+function manQPass(e,q,rg){
+  const c=(q.coin||'').trim().toUpperCase();
+  if(c){ const cu=e.coin.toUpperCase(); if(!c.split(/[\s,;]+/).filter(Boolean).some(x=>cu.includes(x))) return false; }
+  const a=manNum(q.smin), b=manNum(q.smax);
+  if(a!=null&&!(e.sp>=a)) return false; if(b!=null&&!(e.sp<=b)) return false;
+  if(rg&&!(e.t>=rg[0]&&e.t<rg[1])) return false;
+  return true;
+}
+let manQDeb=null;
+function manQBar(){
+  const box=document.getElementById('manq'); if(!box) return; const q=manQ(), per=q.per||'all';
+  if(box.contains(document.activeElement)&&document.activeElement.tagName==='INPUT'){ box.querySelectorAll('[data-per]').forEach(b=>b.classList.toggle('on',b.dataset.per===per)); return; }
+  const cal='<svg viewBox="0 0 16 16" width="14" height="14"><rect x="2" y="3" width="12" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" stroke="currentColor" stroke-width="1.4"/></svg>';
+  box.innerHTML=`<div class="mqrow"><label>Монета</label><input id="mqcoin" type="text" placeholder="пошук, можна кілька через кому" value="${esc(q.coin||'')}">`+
+    `<label>Спайк від</label><input id="mqsmin" type="text" inputmode="decimal" placeholder="—" value="${esc(q.smin??'')}"><label>до</label><input id="mqsmax" type="text" inputmode="decimal" placeholder="∞" value="${esc(q.smax??'')}"><span class="muted">%</span>`+
+    (manQOn()?'<button id="mqreset" title="Скинути монету, спайк і період">Скинути</button>':'')+`</div>`+
+    `<div class="mqper">${MAN_PER.map(([v,t])=>`<button data-per="${v}" class="${per===v?'on':''}">${t}</button>`).join('')}`+
+    `<span class="mqsep"></span><span class="muted">Свій період з</span><button class="mqdt ${per==='custom'&&q.from?'set':''}" data-w="from">${q.from&&per==='custom'?manKUA(q.from):'<span class="ph">дата і час</span>'}${cal}</button>`+
+    `<span class="muted">по</span><button class="mqdt ${per==='custom'&&q.to?'set':''}" data-w="to">${q.to&&per==='custom'?manKUA(q.to):'<span class="ph">дата і час</span>'}${cal}</button></div>`;
+  const later=()=>{ clearTimeout(manQDeb); manQDeb=setTimeout(manChanged,250); };
+  const g=id=>document.getElementById(id);
+  g('mqcoin').oninput=e=>{ manQ().coin=e.target.value; later(); };
+  g('mqsmin').oninput=e=>{ manQ().smin=e.target.value.trim(); later(); };
+  g('mqsmax').oninput=e=>{ manQ().smax=e.target.value.trim(); later(); };
+  box.querySelectorAll('input').forEach(i=>i.onblur=()=>setTimeout(()=>{ if(!box.contains(document.activeElement)) manQBar(); },0));
+  const r=g('mqreset'); if(r) r.onclick=()=>{ manCur().q={}; manChanged(); };
+  box.querySelectorAll('[data-per]').forEach(b=>b.onclick=()=>{ const q=manQ(); q.per=b.dataset.per; q.from=''; q.to=''; manChanged(); });
+  box.querySelectorAll('.mqdt').forEach(b=>b.onclick=ev=>{ ev.stopPropagation(); manCal(b.dataset.w,b); });
+}
+
+// календар із вибором годин і хвилин
+function manCalClose(){ const c=document.getElementById('mcal'); if(c) c.remove(); removeEventListener('pointerdown',manCalOut,true); removeEventListener('keydown',manCalEsc,true); }
+function manCalOut(e){ const c=document.getElementById('mcal'); if(c&&!c.contains(e.target)&&!e.target.closest('.mqdt')){ manCalClose(); manQBar(); } }
+function manCalEsc(e){ if(e.key==='Escape'){ e.stopPropagation(); manCalClose(); } }
+function manCal(which,anchor){
+  const was=document.getElementById('mcal'); manCalClose(); if(was&&was.dataset.w===which) return;
+  const q=manQ(), today=manNowK();
+  let cur=q.per==='custom'&&q[which]?q[which]:'';
+  // якщо ще нічого не вибрано — відкриваємо місяць іншої дати або поточний
+  const base=manK(cur)??manK(q.per==='custom'?(which==='from'?q.to:q.from):'')??today;
+  let vy=new Date(base).getUTCFullYear(), vm=new Date(base).getUTCMonth();
+  let hh=cur?+cur.slice(11,13):(which==='to'?23:0), mm=cur?+cur.slice(14,16):(which==='to'?59:0);
+  const c=document.createElement('div'); c.id='mcal'; c.dataset.w=which; document.body.appendChild(c);
+  const setVal=(day)=>{ // day 'YYYY-MM-DD' або null (лише час)
+    const d=day||(cur?cur.slice(0,10):manKS(today).slice(0,10));
+    cur=d+'T'+pad2(hh)+':'+pad2(mm); const Q=manQ();
+    if(Q.per!=='custom'){ Q.per='custom'; Q.from=''; Q.to=''; }
+    Q[which]=cur; manChanged(); draw(); };
+  const draw=()=>{
+    const first=Date.UTC(vy,vm,1), dow=(new Date(first).getUTCDay()+6)%7, start=first-dow*86400000;
+    const Q=manQ(), fs=Q.per==='custom'?(Q.from||'').slice(0,10):'', ts=Q.per==='custom'?(Q.to||'').slice(0,10):'', td=manKS(today).slice(0,10), sel=cur.slice(0,10);
+    let cells=''; for(let i=0;i<42;i++){ const t=start+i*86400000, d=manKS(t).slice(0,10), m=new Date(t).getUTCMonth()!==vm;
+      const inr=fs&&ts&&d>=(fs<ts?fs:ts)&&d<=(fs<ts?ts:fs);
+      cells+=`<button data-d="${d}" class="${m?'oth ':''}${d===td?'tod ':''}${d===sel?'sel ':''}${inr?'inr':''}">${new Date(t).getUTCDate()}</button>`; }
+    const wheel=(n,v,cls)=>`<div class="mwh ${cls}">${Array.from({length:n},(_,i)=>`<div data-v="${i}" class="${i===v?'on':''}">${pad2(i)}</div>`).join('')}</div>`;
+    c.innerHTML=`<div class="mch"><button class="mprev" title="Попередній місяць">←</button><span>${MAN_MON[vm]} ${vy}</span><button class="mnext" title="Наступний місяць">→</button></div>`+
+      `<div class="mcw">${['Пн','Вт','Ср','Чт','Пт','Сб','Нд'].map(x=>`<span>${x}</span>`).join('')}</div><div class="mcd">${cells}</div>`+
+      `<div class="mct">${wheel(24,hh,'mh')}<b>:</b>${wheel(60,mm,'mm')}</div>`+
+      `<div class="mcb"><button class="mclr">Очистити</button><button class="mtoday">Сьогодні</button><button class="mok on">Готово</button></div>`;
+    c.querySelector('.mprev').onclick=()=>{ vm--; if(vm<0){ vm=11; vy--; } draw(); };
+    c.querySelector('.mnext').onclick=()=>{ vm++; if(vm>11){ vm=0; vy++; } draw(); };
+    c.querySelectorAll('.mcd button').forEach(b=>b.onclick=()=>setVal(b.dataset.d));
+    c.querySelector('.mtoday').onclick=()=>{ const t=new Date(today); vy=t.getUTCFullYear(); vm=t.getUTCMonth(); setVal(manKS(today).slice(0,10)); };
+    c.querySelector('.mclr').onclick=()=>{ const Q=manQ(); Q[which]=''; if(!Q.from&&!Q.to) Q.per='all'; cur=''; manCalClose(); manChanged(); };
+    c.querySelector('.mok').onclick=()=>{ manCalClose(); manQBar(); };
+    // колеса годин і хвилин: прокрутка або клік, вибране — посередині
+    [['.mh',v=>hh=v,hh],['.mm',v=>mm=v,mm]].forEach(([s,set,v0])=>{ const w=c.querySelector(s), IH=22;
+      w.scrollTop=v0*IH; let t=null;
+      w.onscroll=()=>{ clearTimeout(t); t=setTimeout(()=>{ const v=Math.max(0,Math.min(w.children.length-1,Math.round(w.scrollTop/IH)));
+        if(w.querySelector('.on')?.dataset.v==v) return; w.querySelectorAll('div').forEach(x=>x.classList.toggle('on',+x.dataset.v===v)); set(v); if(cur) setVal(null); },140); };
+      w.querySelectorAll('div').forEach(x=>x.onclick=()=>{ w.scrollTo({top:+x.dataset.v*IH,behavior:'smooth'}); }); });
+  };
+  draw();
+  const r=anchor.getBoundingClientRect(), w=c.offsetWidth;
+  c.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px';
+  c.style.top=Math.max(8,Math.min(r.bottom+6,innerHeight-c.offsetHeight-8))+'px';
+  addEventListener('pointerdown',manCalOut,true); addEventListener('keydown',manCalEsc,true);
 }
