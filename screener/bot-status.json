@@ -1,9 +1,9 @@
 {
- "at": "2026-12-09T07:54:54.792Z",
- "status": "Bitget + OKX + Gate + HTX + KuCoin + BingX + MEXC + Hyperliquid + BloFin + WOO X (не відповідає: Binance, Bybit) · 09:54 · перевірено 134, без тренду 47, ринок закритий 1, помилок 4 · нових сетапів: 2",
+ "at": "2026-12-09T07:59:54.522Z",
+ "status": "Bitget + OKX + Gate + HTX + KuCoin + BingX + MEXC + Hyperliquid + BloFin + WOO X (не відповідає: Bybit, Binance) · 09:59 · перевірено 134, без тренду 48, ринок закритий 1 · нових сетапів: 2",
  "ok": true,
- "exchange": "Bitget + OKX + Gate + HTX + KuCoin + BingX + MEXC + Hyperliquid + BloFin + WOO X (не відповідає: Binance, Bybit)",
- "signals": 71,
+ "exchange": "Bitget + OKX + Gate + HTX + KuCoin + BingX + MEXC + Hyperliquid + BloFin + WOO X (не відповідає: Bybit, Binance)",
+ "signals": 73,
  "enterNow": 2,
  "diag": {
   "trad": {
@@ -67,7 +67,7 @@
     "NCCOXAUJPY2USDUSDT",
     "NCCOXAUSGD2USDUSDT",
     "NCCOXAUXAG2USDUSDT",
-    "NCFXCAD2JPYUSDT"
+    "NCCOXAUCHF2USDUSDT"
    ],
    "mexc": [
     "XAUUSDT",
@@ -87,7 +87,7 @@
   }
  },
  "push": {
-  "at": "2026-12-09T07:54:54.790Z",
+  "at": "2026-12-09T07:59:54.519Z",
   "subs": 0,
   "sent": 0,
   "fail": 0,
@@ -137,13 +137,14 @@
    "XPLUSDT|SHORT|1796715900000",
    "AAVEUSDT|LONG|1796798700000",
    "AKEUSDT|LONG|1796797800000",
-   "BCHUSDT|LONG|1796798700000"
+   "BCHUSDT|LONG|1796798700000",
+   "NEARUSDT|LONG|1796793300000"
   ],
   "tested": {},
   "dead": {},
   "seen": {},
   "last": null
  },
- "trades": 58,
- "open": 3
+ "trades": 59,
+ "open": 4
 }
