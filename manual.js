@@ -239,7 +239,7 @@ function manMenu(k,anchor){
 
 // ---------- Швидкий пошук над таблицею: монета, спайк від/до, період (кнопки + свій період з календарем) ----------
 // Стан у manCur().q = {coin, smin, smax, per, from, to}; from/to — 'YYYY-MM-DDTHH:MM' за Києвом.
-const MAN_PER=[['today','Сьогодні'],['yesterday','Вчора'],['7d','7 днів'],['month','Пот. місяць'],['pmonth','Мин. міс.'],['30d','30 днів'],['year','Пот. рік'],['365d','365 днів'],['all','Усі']];
+const MAN_PER=[['today','Сьогодні'],['yesterday','Вчора'],['7d','7 днів'],['month','Пот. місяць'],['30d','30 днів'],['all','Усі']];
 const MAN_MON=['Січень','Лютий','Березень','Квітень','Травень','Червень','Липень','Серпень','Вересень','Жовтень','Листопад','Грудень'];
 function manQ(){ const C=manCur(); C.q=C.q||{}; return C.q; }
 function manQOn(){ const q=manCur().q||{}; return !!((q.coin||'').trim()||manNum(q.smin)!=null||manNum(q.smax)!=null||(q.per&&q.per!=='all')); }
@@ -250,6 +250,7 @@ const manK=s=>{ const m=/^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)$/.exec(s||''); ret
 const manKS=t=>{ const d=new Date(t); return d.getUTCFullYear()+'-'+pad2(d.getUTCMonth()+1)+'-'+pad2(d.getUTCDate())+'T'+pad2(d.getUTCHours())+':'+pad2(d.getUTCMinutes()); };
 const manKUA=s=>s?s.slice(8,10)+'.'+s.slice(5,7)+'.'+s.slice(0,4)+' '+s.slice(11,16):'';
 function manRange(q){ // [від, до) у мс або null
+  if(['pmonth','year','365d'].includes(q.per)) q.per='all'; // ці кнопки прибрані
   const per=q.per||'all'; if(per==='all') return null;
   if(per==='custom'){ let a=manK(q.from), b=manK(q.to); if(b!=null) b+=60000; if(a!=null&&b!=null&&a>b){ const x=a; a=b-60000; b=x+60000; } return [a??-Infinity,b??Infinity]; }
   const now=manNowK(), d=new Date(now), Y=d.getUTCFullYear(), M=d.getUTCMonth(), D=d.getUTCDate(), day0=Date.UTC(Y,M,D), DAYMS=86400000;
