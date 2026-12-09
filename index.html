@@ -257,6 +257,13 @@ body.rowresizing{cursor:row-resize;user-select:none}
 .fchip button{border:none;background:none;padding:0 6px;color:var(--muted);line-height:1}
 .fchip button:hover{color:var(--bad)}
 #mantbl th{cursor:pointer;white-space:nowrap}
+/* колір спайку: 7–9,99% синій, 10–14,99% жовтий, від 15% червоний */
+#mantbl{--sp1:#4c8dff;--sp2:#e3b341;--sp3:#ef5350}
+:root[data-theme=light] #mantbl{--sp1:#1f63d6;--sp2:#a87400;--sp3:#cf2e2e}
+#mantbl tbody td:is(.sp1,.sp2,.sp3){font-weight:700}
+#mantbl tbody td.sp1{color:var(--sp1);background-color:color-mix(in srgb,var(--sp1) 20%,transparent)!important}
+#mantbl tbody td.sp2{color:var(--sp2);background-color:color-mix(in srgb,var(--sp2) 20%,transparent)!important}
+#mantbl tbody td.sp3{color:var(--sp3);background-color:color-mix(in srgb,var(--sp3) 20%,transparent)!important}
 #mantbl th .fbtn{display:inline-flex;align-items:center;justify-content:center;margin-left:6px;width:20px;height:18px;border-radius:4px;color:var(--dim);cursor:pointer;vertical-align:-3px}
 #mantbl th .fbtn:hover{color:var(--text);background:var(--panel)}
 #mantbl th .fbtn.on{color:#fff;background:var(--acc)}
@@ -502,6 +509,6 @@ document.querySelectorAll('#pages button').forEach(b=>b.onclick=()=>{ if(locatio
 addEventListener('hashchange',show); show();})();
 </script>
 <script src="app.js?v=20261209a"></script>
-<script src="manual.js?v=20261209g"></script>
+<script src="manual.js?v=20261209h"></script>
 </body>
 </html>
