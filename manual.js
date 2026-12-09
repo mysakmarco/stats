@@ -97,19 +97,19 @@ function renderMan(){
   const share=f=>rb.length?Math.round(100*rb.filter(f).length/rb.length)+'%':'—';
   document.getElementById('mansum').innerHTML=`Подій: <b>${rows.length}</b> з ${all.length} · монет: <b>${new Set(rows.map(e=>e.coin)).size}</b> · медіана відкату: <b>${med==null?'—':p1(med)}</b> · ≥21%: <b>${share(v=>v>=21)}</b> · ≥35%: <b>${share(v=>v>=35)}</b> · &lt;0%: <b class="neg">${share(v=>v<0)}</b>`;
   const shown=rows.slice(0,MAN_LIMIT);
-  const cell={t:e=>`<td class="l mono">${manDT(e.t)}</td>`,coin:e=>`<td class="l"><b>${esc(short(e.coin))}</b></td>`,lev:e=>`<td class="lv">${e.lev?esc(e.lev)+'x':'—'}</td>`,
+  const cell={t:e=>`<td class="l mono">${manDT(e.t)}</td>`,coin:e=>`<td class="l cc" title="Клік — статистика монети, подвійний клік — лише ця монета"><b>${esc(short(e.coin))}</b></td>`,lev:e=>`<td class="lv">${e.lev?esc(e.lev)+'x':'—'}</td>`,
     side:e=>`<td>${sideTag(e.side)}</td>`,sp:e=>`<td class="${e.sp>=15?'sp3':e.sp>=10?'sp2':e.sp>=7?'sp1':''}">${e.sp==null?'—':e.sp.toFixed(2).replace('.',',')+'%'}</td>`,rb:e=>`<td class="${e.rb<0?'neg':e.rb>=35?'pos':''}">${e.rb==null?'—':p1(e.rb)}</td>`};
   const ico=on=>on?'<svg viewBox="0 0 16 16" width="12" height="12"><path d="M2 3h12l-4.6 5.6V13l-2.8 1.4V8.6z" fill="currentColor"/></svg>'
     :'<svg viewBox="0 0 16 16" width="12" height="12"><path d="M2 4h12M4.5 8h7M7 12h2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
   box.innerHTML=`<thead><tr><th class="rk">#</th>${MAN_COLS.map(([ck,t,,cl])=>`<th class="${cl} ${k===ck?'sorted':''}" data-k="${ck}">${t}${k===ck?(d<0?' ↓':' ↑'):''}<span class="fbtn${C.f[ck]?' on':''}" data-f="${ck}" title="${C.f[ck]?'Фільтр: '+esc(manFDesc(ck,C.f[ck])):'Фільтр і сортування'}">${ico(!!C.f[ck])}</span></th>`).join('')}</tr></thead><tbody>`+
-    shown.map((e,i)=>`<tr class="click" data-c="${esc(e.coin)}"><td class="rk">${i+1}</td>${MAN_COLS.map(([ck])=>cell[ck](e)).join('')}</tr>`).join('')+'</tbody>';
+    shown.map((e,i)=>`<tr data-c="${esc(e.coin)}"><td class="rk">${i+1}</td>${MAN_COLS.map(([ck])=>cell[ck](e)).join('')}</tr>`).join('')+'</tbody>';
   box.querySelectorAll('th[data-k]').forEach(th=>th.onclick=()=>{ const ck=th.dataset.k, s=manCur().s; manCur().s=s.k===ck?{k:ck,d:-s.d}:{k:ck,d:manType(ck)==='text'?1:-1}; manChanged(); });
   box.querySelectorAll('.fbtn').forEach(b=>b.onclick=ev=>{ ev.stopPropagation(); manMenu(b.dataset.f,b); });
-  // клік — вікно статистики монети; подвійний клік — фільтр «лише ця монета» (ще раз — зняти)
+  // клік по монеті — вікно статистики монети; подвійний клік по монеті — фільтр «лише ця монета» (ще раз — зняти)
   let clickT=null;
-  box.querySelectorAll('tr.click').forEach(tr=>{
-    tr.onclick=()=>{ clearTimeout(clickT); clickT=setTimeout(()=>coinModal(tr.dataset.c),260); };
-    tr.ondblclick=e=>{ e.preventDefault(); clearTimeout(clickT); const sel=getSelection&&getSelection(); if(sel) sel.removeAllRanges(); manOnlyCoin(tr.dataset.c); }; });
+  box.querySelectorAll('td.cc').forEach(td=>{ const tr=td.parentElement;
+    td.onclick=()=>{ clearTimeout(clickT); clickT=setTimeout(()=>coinModal(tr.dataset.c),260); };
+    td.ondblclick=e=>{ e.preventDefault(); clearTimeout(clickT); const sel=getSelection&&getSelection(); if(sel) sel.removeAllRanges(); manOnlyCoin(tr.dataset.c); }; });
   const more=document.getElementById('manmore');
   more.innerHTML=rows.length>MAN_LIMIT?`Показано ${shown.length} з ${rows.length}. <button id="manmore1">Показати ще ${Math.min(MAN_STEP,rows.length-MAN_LIMIT)}</button> <button id="manmoreall">Показати всі</button>`:(rows.length?`Показано всі ${rows.length}.`:'Під ці фільтри не підходить жодна подія.');
   const m1=document.getElementById('manmore1'); if(m1) m1.onclick=()=>{ MAN_LIMIT+=MAN_STEP; renderMan(); };

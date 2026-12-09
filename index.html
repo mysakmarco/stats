@@ -257,6 +257,9 @@ body.rowresizing{cursor:row-resize;user-select:none}
 .fchip button{border:none;background:none;padding:0 6px;color:var(--muted);line-height:1}
 .fchip button:hover{color:var(--bad)}
 #mantbl th{cursor:pointer;white-space:nowrap}
+#mantbl tbody tr{cursor:default}
+#mantbl tbody td.cc{cursor:pointer;user-select:none}
+#mantbl tbody td.cc:hover b{color:var(--exc);text-decoration:underline;text-underline-offset:3px}
 /* колір спайку: 7–9,99% синій, 10–14,99% жовтий, від 15% червоний */
 #mantbl{--sp1:#8ab4f8;--sp2:#e3b341;--sp3:#ef5350}
 :root[data-theme=light] #mantbl{--sp1:#4a7bc8;--sp2:#a87400;--sp3:#cf2e2e}
@@ -469,7 +472,7 @@ body.rowresizing{cursor:row-resize;user-select:none}
       <div class="sum" id="mansum"></div>
       <div class="tblcol"><div class="tw"><table id="mantbl"></table></div></div>
       <div class="note" id="manmore" style="margin-top:8px"></div>
-      <div class="note">Простий список усіх подій вибраної біржі й вкладки (Events / BigCoin / TradFi) після «Очистки», без фільтрів «Моєї таблиці». Значок фільтра біля назви колонки — сортування, «Фільтрувати за умовою» (більше/менше, між, текст містить, дата…) і «Фільтрувати за значеннями» (галочки, «лише» — одне значення). Клік по назві — сортування, по рядку — статистика монети, подвійний клік — лише ця монета (ще раз — зняти). «Режими фільтра» — збережені фільтри під назвою (зміни зберігаються в режим самі), ★ — режим, що відкривається сам. Усе зберігається в цьому браузері.</div>
+      <div class="note">Простий список усіх подій вибраної біржі й вкладки (Events / BigCoin / TradFi) після «Очистки», без фільтрів «Моєї таблиці». Значок фільтра біля назви колонки — сортування, «Фільтрувати за умовою» (більше/менше, між, текст містить, дата…) і «Фільтрувати за значеннями» (галочки, «лише» — одне значення). Клік по назві — сортування, по монеті — статистика монети, подвійний клік по монеті — лише вона (ще раз — зняти). «Режими фільтра» — збережені фільтри під назвою (зміни зберігаються в режим самі), ★ — режим, що відкривається сам. Усе зберігається в цьому браузері.</div>
     </section>
     </div>
 
@@ -509,6 +512,6 @@ document.querySelectorAll('#pages button').forEach(b=>b.onclick=()=>{ if(locatio
 addEventListener('hashchange',show); show();})();
 </script>
 <script src="app.js?v=20261209a"></script>
-<script src="manual.js?v=20261209l"></script>
+<script src="manual.js?v=20261209m"></script>
 </body>
 </html>
