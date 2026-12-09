@@ -300,7 +300,7 @@ body.rowresizing{cursor:row-resize;user-select:none}
 .mqdt.set{border-color:var(--acc);color:var(--text)}
 #mcal{position:fixed;z-index:31;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 36px var(--shadow);padding:12px;width:300px;max-height:calc(100vh - 16px);overflow:auto;font-size:13px;box-sizing:border-box}
 #mcal .mch{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
-#mcal .mch span{font-weight:650;letter-spacing:.3px}
+#mcal .mch span{font-weight:650;letter-spacing:.3px;flex:1;text-align:center}
 #mcal .mch button{border:none;background:none;color:var(--muted);font-size:15px;padding:4px 8px}
 #mcal .mch button:hover{color:var(--text);background:var(--panel2)}
 #mcal .mcw,#mcal .mcd{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
@@ -495,6 +495,6 @@ document.querySelectorAll('#pages button').forEach(b=>b.onclick=()=>{ if(locatio
 addEventListener('hashchange',show); show();})();
 </script>
 <script src="app.js?v=20261209a"></script>
-<script src="manual.js?v=20261209e"></script>
+<script src="manual.js?v=20261209f"></script>
 </body>
 </html>

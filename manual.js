@@ -319,12 +319,14 @@ function manCal(_w,anchor){
     c.querySelector('.mch span').textContent=MAN_MON[vm]+' '+vy;
     c.querySelector('.mcd').innerHTML=cells; paint(); };
   c.innerHTML=`<div class="mctop">${lbl()}</div>`+
-    `<div class="mch"><button class="mprev" title="Попередній місяць">←</button><span></span><button class="mnext" title="Наступний місяць">→</button></div>`+
+    `<div class="mch"><button class="mpy" title="На рік назад">«</button><button class="mprev" title="Попередній місяць">‹</button><span></span><button class="mnext" title="Наступний місяць">›</button><button class="mny" title="На рік уперед">»</button></div>`+
     `<div class="mcw">${['Пн','Вт','Ср','Чт','Пт','Сб','Нд'].map(x=>`<span>${x}</span>`).join('')}</div><div class="mcd"></div>`+
     `<div class="mct2"><div><span class="muted">з</span>${wheel(24,t.fh,'fh')}<b>:</b>${wheel(60,t.fm,'fm')}</div><div><span class="muted">по</span>${wheel(24,t.th,'th')}<b>:</b>${wheel(60,t.tm,'tm')}</div></div>`+
     `<div class="mcb"><button class="mclr">Очистити</button><button class="mtoday" title="Лише сьогоднішній день">Сьогодні</button><button class="mok on">Готово</button></div>`;
   c.querySelector('.mprev').onclick=()=>{ vm--; if(vm<0){ vm=11; vy--; } drawDays(); };
   c.querySelector('.mnext').onclick=()=>{ vm++; if(vm>11){ vm=0; vy++; } drawDays(); };
+  c.querySelector('.mpy').onclick=()=>{ vy--; drawDays(); };
+  c.querySelector('.mny').onclick=()=>{ vy++; drawDays(); };
   const grid=c.querySelector('.mcd');
   grid.addEventListener('click',e=>{ const x=e.target.closest('button[data-d]'); if(x) pick(x.dataset.d); });
   grid.addEventListener('mouseover',e=>{ const x=e.target.closest('button[data-d]'); if(x&&stage===1&&hover!==x.dataset.d){ hover=x.dataset.d; paint(); } });
