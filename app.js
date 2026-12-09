@@ -450,6 +450,7 @@ function render(){
   // TopList рахується лише коли його сторінка відкрита (інакше — при переході на неї)
   TLARGS=[c.ev,last]; if(document.getElementById('pg-toplist').style.display!=='none') renderTL(c.ev,last);
   if(document.getElementById('pg-test').style.display!=='none') renderQT(c.ev,last);
+  { const pm=document.getElementById('pg-manual'); if(pm&&pm.style.display!=='none'&&window.renderMan) renderMan(); }
   if(!ok) toast('Суми не зійшлися — перевір файл');
 }
 

@@ -129,8 +129,8 @@ summary{cursor:pointer;font-weight:600}
 .toast{position:fixed;bottom:18px;right:18px;background:var(--acc);color:#fff;padding:8px 14px;border-radius:8px;display:none;z-index:9}
 .xchk{display:inline-flex;gap:5px;align-items:center;color:var(--muted);font-size:13px;white-space:nowrap}
 th.xm,td.xm{color:var(--xm)}
-:is(#coins,#qt) td:nth-child(2),:is(#coins,#qt) tr:not(.cgrp)>th:nth-child(2){position:sticky;left:0;background:var(--panel);z-index:1}
-:is(#coins,#qt) tr:not(.cgrp)>th:nth-child(2){background:var(--panel2);z-index:2}
+:is(#coins,#qt,#mantbl) td:nth-child(2),:is(#coins,#qt,#mantbl) tr:not(.cgrp)>th:nth-child(2){position:sticky;left:0;background:var(--panel);z-index:1}
+:is(#coins,#qt,#mantbl) tr:not(.cgrp)>th:nth-child(2){background:var(--panel2);z-index:2}
 #gear{position:fixed;right:22px;bottom:22px;width:48px;height:48px;border-radius:50%;font-size:22px;line-height:1;padding:0;background:var(--panel2);border:1px solid var(--line);box-shadow:0 4px 14px var(--shadow);z-index:8}
 #gear:hover{border-color:var(--acc)}
 #colpanel{position:fixed;top:0;right:0;bottom:0;width:320px;max-width:90vw;background:var(--panel);border-left:1px solid var(--line);padding:16px 16px 80px;overflow:auto;z-index:9;transform:translateX(105%);transition:transform .2s}
@@ -141,37 +141,37 @@ th.xm,td.xm{color:var(--xm)}
 .cp-list .xchk{font-size:13.5px;color:var(--text)}
 
 /* компактна, чітка таблиця монет */
-:is(#coins,#qt){width:100%;min-width:0;font-size:13.5px}
+:is(#coins,#qt,#mantbl){width:100%;min-width:0;font-size:13.5px}
 /* значення й заголовки по центру колонок; назва монети — зліва (так легше читати список) */
-:is(#coins,#qt) th,:is(#coins,#qt) td{padding:5px 10px;text-align:center}
-:is(#coins,#qt) th.l,:is(#coins,#qt) td.l{text-align:left}
-:is(#coins,#qt) tbody tr:nth-child(even) td{background-color:var(--stripe)}
-:is(#coins,#qt) tbody tr:hover td{background-color:var(--hov2)}
-:is(#coins,#qt) td{color:var(--cell);-webkit-font-smoothing:antialiased}
+:is(#coins,#qt,#mantbl) th,:is(#coins,#qt,#mantbl) td{padding:5px 10px;text-align:center}
+:is(#coins,#qt,#mantbl) th.l,:is(#coins,#qt,#mantbl) td.l{text-align:left}
+:is(#coins,#qt,#mantbl) tbody tr:nth-child(even) td{background-color:var(--stripe)}
+:is(#coins,#qt,#mantbl) tbody tr:hover td{background-color:var(--hov2)}
+:is(#coins,#qt,#mantbl) td{color:var(--cell);-webkit-font-smoothing:antialiased}
 /* колонка «Монета» закріплена, тому фон непрозорий, але з тим самим чергуванням рядків і підсвіткою, що й решта */
-:is(#coins,#qt) tbody td:nth-child(2){background-color:var(--panel)!important}
-:is(#coins,#qt) tbody tr:nth-child(even) td:nth-child(2){background-image:linear-gradient(var(--stripe),var(--stripe))}
-:is(#coins,#qt) tr:not(.cgrp)>th:nth-child(2){background:var(--panel2)!important}
-:is(#coins,#qt) th{font-size:12.5px;letter-spacing:.2px}
-:is(#coins,#qt) td.neg{color:var(--bad)}:is(#coins,#qt) td.pos{color:var(--good)}
-.tw:has(> :is(#coins,#qt)){display:block;max-width:100%}
+:is(#coins,#qt,#mantbl) tbody td:nth-child(2){background-color:var(--panel)!important}
+:is(#coins,#qt,#mantbl) tbody tr:nth-child(even) td:nth-child(2){background-image:linear-gradient(var(--stripe),var(--stripe))}
+:is(#coins,#qt,#mantbl) tr:not(.cgrp)>th:nth-child(2){background:var(--panel2)!important}
+:is(#coins,#qt,#mantbl) th{font-size:12.5px;letter-spacing:.2px}
+:is(#coins,#qt,#mantbl) td.neg{color:var(--bad)}:is(#coins,#qt,#mantbl) td.pos{color:var(--good)}
+.tw:has(> :is(#coins,#qt,#mantbl)){display:block;max-width:100%}
 
 /* групи колонок: вертикальна лінія лише між групами, підпис групи над заголовками */
-:is(#coins,#qt) td:nth-child(2),:is(#coins,#qt) tr:not(.cgrp)>th:nth-child(2){box-shadow:inset -1px 0 0 var(--sep2)}
-:is(#coins,#qt) [data-g],.grid2 [data-g],#mbox [data-g]{border-left:1px solid var(--sep2)}
-:is(#coins,#qt) thead tr.cgrp th{font-size:calc(10.5px*var(--tz,1));text-transform:uppercase;letter-spacing:.8px;color:var(--dim2);font-weight:600;text-align:center;cursor:default;border-bottom:none;padding-top:calc(7px*var(--tz,1));padding-bottom:calc(1px*var(--tz,1))}
-:is(#coins,#qt) thead tr.cgrp th.g-pct{color:color-mix(in srgb,var(--good) 70%,var(--dim2))}
-:is(#coins,#qt) thead tr:not(.cgrp) th{border-bottom:1px solid var(--sep2)}
-:is(#coins,#qt) tbody td{border-bottom-color:var(--sep)}
-:is(#coins,#qt) tbody tr:hover td:nth-child(2){background-color:var(--hov2)!important;background-image:none}
-:is(#coins,#qt) tbody tr:hover td:first-child{box-shadow:inset 3px 0 0 var(--exc)}
-:is(#coins,#qt) td.rk{color:var(--dim);font-size:.88em}
-:is(#coins,#qt) td.lv{color:var(--muted)}
+:is(#coins,#qt,#mantbl) td:nth-child(2),:is(#coins,#qt,#mantbl) tr:not(.cgrp)>th:nth-child(2){box-shadow:inset -1px 0 0 var(--sep2)}
+:is(#coins,#qt,#mantbl) [data-g],.grid2 [data-g],#mbox [data-g]{border-left:1px solid var(--sep2)}
+:is(#coins,#qt,#mantbl) thead tr.cgrp th{font-size:calc(10.5px*var(--tz,1));text-transform:uppercase;letter-spacing:.8px;color:var(--dim2);font-weight:600;text-align:center;cursor:default;border-bottom:none;padding-top:calc(7px*var(--tz,1));padding-bottom:calc(1px*var(--tz,1))}
+:is(#coins,#qt,#mantbl) thead tr.cgrp th.g-pct{color:color-mix(in srgb,var(--good) 70%,var(--dim2))}
+:is(#coins,#qt,#mantbl) thead tr:not(.cgrp) th{border-bottom:1px solid var(--sep2)}
+:is(#coins,#qt,#mantbl) tbody td{border-bottom-color:var(--sep)}
+:is(#coins,#qt,#mantbl) tbody tr:hover td:nth-child(2){background-color:var(--hov2)!important;background-image:none}
+:is(#coins,#qt,#mantbl) tbody tr:hover td:first-child{box-shadow:inset 3px 0 0 var(--exc)}
+:is(#coins,#qt,#mantbl) td.rk{color:var(--dim);font-size:.88em}
+:is(#coins,#qt,#mantbl) td.lv{color:var(--muted)}
 /* частки: кількість приглушена, фон — сила відкату */
 .ct{color:var(--dim);font-size:.86em}
 td.ht{background-image:linear-gradient(color-mix(in srgb,var(--good) var(--a),transparent),color-mix(in srgb,var(--good) var(--a),transparent))}
 td.hb{background-image:linear-gradient(color-mix(in srgb,var(--bad) var(--a),transparent),color-mix(in srgb,var(--bad) var(--a),transparent))}
-:is(#coins,#qt) td.neg .ct,.grid2 td.neg .ct{color:color-mix(in srgb,var(--bad) 55%,var(--dim))}
+:is(#coins,#qt,#mantbl) td.neg .ct,.grid2 td.neg .ct{color:color-mix(in srgb,var(--bad) 55%,var(--dim))}
 /* стан оновлення (верхня панель прихована) */
 .livest2{margin-left:auto;align-self:center;font-size:12px;color:var(--dim2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60%;padding-left:12px}
 .livest2.busy::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--exc);margin-right:7px;vertical-align:1px;animation:mspulse 1s ease-in-out infinite}
@@ -218,10 +218,10 @@ input.pcust.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}
 @media (max-width:1000px){.topwrap{flex-wrap:wrap}.setbox{flex:1 1 100%;margin-left:0;position:static;min-height:0}.setin{position:static}}
 
 /* масштаб таблиці монет і ручна ширина колонок */
-:is(#coins,#qt){font-size:calc(13.5px*var(--tz,1))}
-:is(#coins,#qt) th,:is(#coins,#qt) td{padding:calc(5px*var(--tz,1)) calc(10px*var(--tz,1))}
-:is(#coins,#qt) th{font-size:calc(12.5px*var(--tz,1))}
-:is(#coins,#qt) th{position:sticky}
+:is(#coins,#qt,#mantbl){font-size:calc(13.5px*var(--tz,1))}
+:is(#coins,#qt,#mantbl) th,:is(#coins,#qt,#mantbl) td{padding:calc(5px*var(--tz,1)) calc(10px*var(--tz,1))}
+:is(#coins,#qt,#mantbl) th{font-size:calc(12.5px*var(--tz,1))}
+:is(#coins,#qt,#mantbl) th{position:sticky}
 #coins .crz{position:absolute;top:0;right:0;width:7px;height:100%;cursor:col-resize;z-index:3;touch-action:none}
 #coins .crz::after{content:"";position:absolute;top:20%;bottom:20%;right:2px;width:2px;border-radius:2px;background:transparent;transition:background .12s}
 #coins th:hover .crz::after{background:var(--sep2)}
@@ -242,6 +242,34 @@ body.colresizing{cursor:col-resize;user-select:none}
 #coins tr:hover .rrz::after{background:var(--sep2)}
 #coins .rrz:hover::after,body.rowresizing #coins .rrz::after{background:var(--exc)}
 body.rowresizing{cursor:row-resize;user-select:none}
+/* «Ручний»: фільтри як в Excel */
+.mono{font-family:var(--mono)}
+.manbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 8px;font-size:13px}
+.manbar label{color:var(--muted)}
+.manbar select,.manbar input[type=text]{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:7px;padding:6px 8px;font:inherit}
+.manbar button:disabled{opacity:.45;cursor:default}
+.mansep{width:10px}
+.mansort{margin-left:auto}
+.fchip{display:inline-flex;gap:4px;align-items:center;background:color-mix(in srgb,var(--acc) 16%,var(--panel2));border:1px solid color-mix(in srgb,var(--acc) 45%,var(--line));border-radius:999px;padding:3px 4px 3px 11px}
+.fchip button{border:none;background:none;padding:0 6px;color:var(--muted);line-height:1}
+.fchip button:hover{color:var(--bad)}
+#mantbl th .fbtn{display:inline-block;margin-left:5px;padding:0 4px;border-radius:4px;color:var(--dim);cursor:pointer;line-height:1.35;border:1px solid var(--line)}
+#mantbl th .fbtn:hover{color:var(--text);border-color:var(--acc)}
+#mantbl th .fbtn.on{color:#fff;background:var(--acc);border-color:var(--acc)}
+#mantbl th{cursor:pointer;white-space:nowrap}
+#fmenu{position:fixed;z-index:30;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px var(--shadow);padding:8px;width:260px;display:flex;flex-direction:column;gap:5px;font-size:13px;text-align:left}
+#fmenu .ft{font-weight:650;padding:2px 6px 4px}
+#fmenu>button{text-align:left;border:none;background:none;padding:6px 8px;border-radius:6px}
+#fmenu>button:hover{background:var(--panel2)}
+#fmenu hr{border:none;border-top:1px solid var(--line);margin:3px 0;width:100%}
+#fmenu input[type=text],#fmenu input[type=date]{width:100%;box-sizing:border-box;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:7px;padding:6px 8px;font:inherit;color-scheme:dark}
+:root[data-theme=light] #fmenu input{color-scheme:light}
+#fmenu .flist{max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:7px;padding:4px 8px}
+#fmenu label{display:flex;gap:7px;align-items:center;padding:2px 0;cursor:pointer;white-space:nowrap}
+#fmenu .ct{margin-left:auto;padding-left:10px;color:var(--dim);font-size:.9em}
+#fmenu .fnum{display:flex;gap:8px}#fmenu .fnum label{flex:1;flex-direction:column;align-items:stretch;gap:3px;color:var(--muted)}
+#fmenu .fhint{font-size:12px}
+#fmenu .fbtns{display:flex;gap:6px;justify-content:flex-end;margin-top:3px}
 </style>
 </head>
 <body>
@@ -271,7 +299,7 @@ body.rowresizing{cursor:row-resize;user-select:none}
   Google сам оновлює опубліковану версію при змінах (із затримкою до ~5 хв). Увага: опубліковане посилання може відкрити будь-хто, у кого воно є.
   У розширенні можна спершу спробувати звичайне посилання на таблицю (з адресного рядка): якщо ти увійшов у Google в цьому Chrome і маєш доступ, воно може завантажитись без публікації.</div>
 </div>
-<nav id="pages"><button data-p="table">Моя таблиця</button><button data-p="toplist">TopList</button><button data-p="test">Тестовий</button><span id="livest2" class="livest2"></span></nav>
+<nav id="pages"><button data-p="table">Моя таблиця</button><button data-p="toplist">TopList</button><button data-p="test">Тестовий</button><button data-p="manual">Ручний</button><span id="livest2" class="livest2"></span></nav>
 <nav id="tabs"></nav>
 <main>
   <div id="empty">Завантажую таблицю... Якщо дані не з'явились, натисни «Оновити зараз» або відкрий xlsx вручну.</div>
@@ -356,6 +384,21 @@ body.rowresizing{cursor:row-resize;user-select:none}
     </section>
     </div>
 
+    <div id="pg-manual" class="pg">
+    <section style="margin-top:0">
+      <div style="display:flex;justify-content:space-between;align-items:end;gap:10px;flex-wrap:wrap">
+        <h2>Ручний</h2>
+        <div class="grp"><button id="mancopy" title="Монети, що підходять під фільтри, через кому">Копіювати монети</button></div>
+      </div>
+      <div class="manbar" id="manpre"></div>
+      <div class="manbar" id="manchips"></div>
+      <div class="sum" id="mansum"></div>
+      <div class="tblcol"><div class="tw"><table id="mantbl"></table></div></div>
+      <div class="note" id="manmore" style="margin-top:8px"></div>
+      <div class="note">Простий список усіх подій вибраної біржі й вкладки (Events / BigCoin / TradFi) після «Очистки», без фільтрів «Моєї таблиці». ▾ біля назви колонки — фільтр і сортування, як в Excel; клік по назві — сортування; клік по рядку — статистика монети. Фільтри й набори зберігаються в цьому браузері; набір із ★ відкривається сам.</div>
+    </section>
+    </div>
+
   </div>
 <p class="muted" style="font-size:11px;text-align:center;margin:18px 0 6px">Відвідування записуються: ім’я з посилання або номер гостя, час, пристрій і часовий пояс.</p>
 </main>
@@ -378,7 +421,7 @@ body.rowresizing{cursor:row-resize;user-select:none}
 sel.value=root.dataset.theme||'dark';
 sel.onchange=()=>{const t=sel.value; if(t==='dark') delete root.dataset.theme; else root.dataset.theme=t; try{localStorage.setItem('moonstats_theme',t);}catch(e){} if(window.paintEx) paintEx();};})();
 // окремі сторінки: #table — моя таблиця, #toplist — TopList, #test — Тестовий (у кожної своє посилання)
-(function(){const P=['table','toplist','test'];
+(function(){const P=['table','toplist','test','manual'];
 function show(){let p=location.hash.slice(1); if(!P.includes(p)){ try{p=localStorage.getItem('moonstats_page');}catch(e){} if(!P.includes(p)) p='table'; }
   P.forEach(x=>{document.getElementById('pg-'+x).style.display=x===p?'':'none';});
   document.querySelectorAll('#pages button').forEach(b=>b.classList.toggle('on',b.dataset.p===p));
@@ -386,10 +429,12 @@ function show(){let p=location.hash.slice(1); if(!P.includes(p)){ try{p=localSto
   if(p!=='table') document.getElementById('colpanel').classList.remove('open');
   if(p==='toplist'){ try{ if(TLARGS) renderTL(...TLARGS); }catch(e){} }
   if(p==='test'){ try{ if(TLARGS) renderQT(...TLARGS); }catch(e){} }
+  if(p==='manual'){ try{ if(TLARGS) renderMan(); }catch(e){} }
   try{localStorage.setItem('moonstats_page',p);}catch(e){}}
 document.querySelectorAll('#pages button').forEach(b=>b.onclick=()=>{ if(location.hash!=='#'+b.dataset.p) location.hash=b.dataset.p; else show(); window.scrollTo(0,0); });
 addEventListener('hashchange',show); show();})();
 </script>
-<script src="app.js?v=20261208h"></script>
+<script src="app.js?v=20261209a"></script>
+<script src="manual.js?v=20261209a"></script>
 </body>
 </html>
