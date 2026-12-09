@@ -300,22 +300,24 @@ function manCal(_w,anchor){
   const lbl=()=>`<div class="mcsel"><span class="${stage===0&&!a?'on':''}">з <b>${a?manDayUA(a)+' '+pad2(t.fh)+':'+pad2(t.fm):'—'}</b></span><span class="${stage===1?'on':''}">по <b>${b?manDayUA(b)+' '+pad2(t.th)+':'+pad2(t.tm):'—'}</b></span></div>`+
     `<div class="muted mchint">${stage===1?'Тепер вибери кінцевий день':'Клікни початковий день, потім кінцевий'}</div>`;
   const wheel=(n,v,key)=>`<div class="mwh" data-key="${key}">${Array.from({length:n},(_,i)=>`<div data-v="${i}" class="${i===v?'on':''}">${pad2(i)}</div>`).join('')}</div>`;
+  // дні малюються лише при зміні місяця; вибір і підсвітка під мишкою — тільки класи (щоб клік не губився)
+  const paint=()=>{
+    const end=b||(stage===1&&hover?hover:''), lo=a&&end?(a<end?a:end):a, hi=a&&end?(a<end?end:a):a;
+    c.querySelectorAll('.mcd button').forEach(x=>{ const d=x.dataset.d;
+      x.classList.toggle('inr',!!lo&&d>=lo&&d<=hi); x.classList.toggle('rs',!!lo&&d===lo); x.classList.toggle('re',!!hi&&d===hi); });
+    c.querySelector('.mctop').innerHTML=lbl(); };
+  const pick=d=>{
+    if(stage===0){ a=d; b=''; stage=1; }
+    else { if(d<a){ b=a; a=d; } else b=d; stage=0; hover=''; }
+    const dt=new Date(manK(d+'T00:00'));
+    if(dt.getUTCMonth()!==vm||dt.getUTCFullYear()!==vy){ vy=dt.getUTCFullYear(); vm=dt.getUTCMonth(); drawDays(); } else paint();
+    apply(); };
   const drawDays=()=>{
     const first=Date.UTC(vy,vm,1), dow=(new Date(first).getUTCDay()+6)%7, start=first-dow*86400000;
-    const end=b||(stage===1&&hover?hover:''), lo=a&&end?(a<end?a:end):a, hi=a&&end?(a<end?end:a):a;
     let cells=''; for(let i=0;i<42;i++){ const tt=start+i*86400000, d=manKS(tt).slice(0,10), m=new Date(tt).getUTCMonth()!==vm;
-      const cls=[m?'oth':'',d===td?'tod':'',lo&&d>=lo&&d<=hi?'inr':'',d===lo?'rs':'',d===hi?'re':''].filter(Boolean).join(' ');
-      cells+=`<button data-d="${d}" class="${cls}">${new Date(tt).getUTCDate()}</button>`; }
+      cells+=`<button type="button" data-d="${d}" class="${m?'oth':''}${d===td?' tod':''}">${new Date(tt).getUTCDate()}</button>`; }
     c.querySelector('.mch span').textContent=MAN_MON[vm]+' '+vy;
-    const g=c.querySelector('.mcd'); g.innerHTML=cells;
-    g.querySelectorAll('button').forEach(x=>{
-      x.onclick=()=>{ const d=x.dataset.d;
-        if(stage===0){ a=d; b=''; stage=1; }
-        else { if(d<a){ b=a; a=d; } else b=d; stage=0; hover=''; }
-        if(new Date(manK(d+'T00:00')).getUTCMonth()!==vm){ vy=new Date(manK(d+'T00:00')).getUTCFullYear(); vm=new Date(manK(d+'T00:00')).getUTCMonth(); }
-        c.querySelector('.mctop').innerHTML=lbl(); drawDays(); apply(); };
-      x.onmouseenter=()=>{ if(stage===1){ hover=x.dataset.d; drawDays(); } }; });
-  };
+    c.querySelector('.mcd').innerHTML=cells; paint(); };
   c.innerHTML=`<div class="mctop">${lbl()}</div>`+
     `<div class="mch"><button class="mprev" title="Попередній місяць">←</button><span></span><button class="mnext" title="Наступний місяць">→</button></div>`+
     `<div class="mcw">${['Пн','Вт','Ср','Чт','Пт','Сб','Нд'].map(x=>`<span>${x}</span>`).join('')}</div><div class="mcd"></div>`+
@@ -323,14 +325,17 @@ function manCal(_w,anchor){
     `<div class="mcb"><button class="mclr">Очистити</button><button class="mtoday" title="Лише сьогоднішній день">Сьогодні</button><button class="mok on">Готово</button></div>`;
   c.querySelector('.mprev').onclick=()=>{ vm--; if(vm<0){ vm=11; vy--; } drawDays(); };
   c.querySelector('.mnext').onclick=()=>{ vm++; if(vm>11){ vm=0; vy++; } drawDays(); };
-  c.querySelector('.mcd').onmouseleave=()=>{ if(hover){ hover=''; drawDays(); } };
-  c.querySelector('.mtoday').onclick=()=>{ a=b=td; stage=0; const d=new Date(today); vy=d.getUTCFullYear(); vm=d.getUTCMonth(); c.querySelector('.mctop').innerHTML=lbl(); drawDays(); apply(); };
+  const grid=c.querySelector('.mcd');
+  grid.addEventListener('click',e=>{ const x=e.target.closest('button[data-d]'); if(x) pick(x.dataset.d); });
+  grid.addEventListener('mouseover',e=>{ const x=e.target.closest('button[data-d]'); if(x&&stage===1&&hover!==x.dataset.d){ hover=x.dataset.d; paint(); } });
+  grid.onmouseleave=()=>{ if(hover){ hover=''; paint(); } };
+  c.querySelector('.mtoday').onclick=()=>{ a=b=td; stage=0; hover=''; const d=new Date(today); vy=d.getUTCFullYear(); vm=d.getUTCMonth(); drawDays(); apply(); };
   c.querySelector('.mclr').onclick=()=>{ a=b=''; stage=0; manCalClose(); apply(); };
   c.querySelector('.mok').onclick=()=>{ manCalClose(); manQBar(); };
   c.querySelectorAll('.mwh').forEach(w=>{ const IH=22, key=w.dataset.key; w.scrollTop=t[key]*IH; let tm=null;
     w.onscroll=()=>{ clearTimeout(tm); tm=setTimeout(()=>{ const v=Math.max(0,Math.min(w.children.length-1,Math.round(w.scrollTop/IH)));
       if(t[key]===v) return; t[key]=v; w.querySelectorAll('div').forEach(x=>x.classList.toggle('on',+x.dataset.v===v));
-      c.querySelector('.mctop').innerHTML=lbl(); if(a) apply(); },140); };
+      paint(); if(a) apply(); },140); };
     w.querySelectorAll('div').forEach(x=>x.onclick=()=>w.scrollTo({top:+x.dataset.v*IH,behavior:'smooth'})); });
   drawDays();
   const r=anchor.getBoundingClientRect(), w=c.offsetWidth;
