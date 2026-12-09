@@ -1,158 +1,230 @@
-// ================= «Ручний»: простий список подій з фільтрами й сортуванням як в Excel =================
+// ================= «Ручний»: список подій з фільтрами як у Google Таблицях / Excel =================
+// Кожна колонка: сортування, «Фільтрувати за умовою» і «Фільтрувати за значеннями».
+// «Режими фільтра» — названі збережені фільтри з сортуванням (як «Створити режим фільтра» у Google Таблицях):
+// зміни в відкритому режимі зберігаються в нього самі, один режим можна зробити типовим (★, відкривається сам).
 // Дані — усі події вибраної біржі й вкладки (після «Очистки»), незалежно від фільтрів «Моєї таблиці».
-// Стан (фільтри, сортування, збережені набори, типовий набір) зберігається в цьому браузері.
 'use strict';
-const MAN_KEY='moonstats_manual', MAN_STEP=300;
-const MAN_COLS=[ // [ключ, назва, тип: list | num | date, клас]
-  ['t','Дата','date','l'],['coin','Монета','list','l'],['lev','Плече','list',''],['side','Сторона','list',''],
+const MAN_KEY='moonstats_manual', MAN_STEP=300, MAN_LISTMAX=3000;
+const MAN_COLS=[ // [ключ, назва, тип: date | text | num, клас]
+  ['t','Дата','date','l'],['coin','Монета','text','l'],['lev','Плече','num',''],['side','Сторона','text',''],
   ['sp','Спайк, %','num',''],['rb','Відкат, %','num','']];
+const MAN_CONDS={
+  text:[['tcont','Текст містить'],['tncont','Текст не містить'],['tstart','Текст починається з'],['tend','Текст закінчується на'],['teq','Текст точно']],
+  num:[['gt','Більше ніж'],['gte','Більше або дорівнює'],['lt','Менше ніж'],['lte','Менше або дорівнює'],['eq','Дорівнює'],['neq','Не дорівнює'],['btw','Між'],['nbtw','Не між']],
+  date:[['deq','Дата: є'],['dbef','Дата: до'],['daft','Дата: після'],['dbtw','Дата: між']]};
+const MAN_DREL=[['exact','точна дата'],['today','сьогодні'],['yesterday','вчора'],['week','за останній тиждень'],['month','за останній місяць']];
 let MAN=(()=>{ try{ return JSON.parse(localStorage.getItem(MAN_KEY)||'null')||{}; }catch(e){ return {}; } })();
-MAN.f=MAN.f||{}; MAN.s=MAN.s||{k:'t',d:-1}; MAN.pre=MAN.pre||{};
-if(MAN.def&&MAN.pre[MAN.def]){ const p=MAN.pre[MAN.def]; MAN.f=structuredClone(p.f||{}); MAN.s=structuredClone(p.s||{k:'t',d:-1}); MAN.cur=MAN.def; }
-let MAN_LIMIT=MAN_STEP, MAN_SEL='';
-const manSave=()=>{ try{ localStorage.setItem(MAN_KEY,JSON.stringify(MAN)); }catch(e){} };
+MAN.f=MAN.f||{}; MAN.s=MAN.s||{k:'t',d:-1}; MAN.views=MAN.views||{};
+// перехід зі старої версії сторінки: набори → режими фільтра, «від/до» → умова
+(()=>{ const conv=f=>{ for(const k in f){ const c=f[k]; if(c&&('lo' in c||'hi' in c)){ const ty=manType(k), lo=c.lo??null, hi=c.hi??null;
+      f[k]={cond:ty==='date'?(lo&&hi?{t:'dbtw',a:'exact',x:lo,y:hi}:lo?{t:'daft',a:'exact',x:lo,inc:1}:{t:'dbef',a:'exact',x:hi,inc:1}):(lo!=null&&hi!=null?{t:'btw',x:lo,y:hi}:lo!=null?{t:'gte',x:lo}:{t:'lte',x:hi})}; } } return f; };
+  conv(MAN.f);
+  if(MAN.pre){ for(const n in MAN.pre){ const id='v'+Math.random().toString(36).slice(2,8); MAN.views[id]={name:n,f:conv(MAN.pre[n].f||{}),s:MAN.pre[n].s||{k:'t',d:-1}}; if(MAN.def===n) MAN.def=id; } delete MAN.pre; delete MAN.cur; }
+  if(MAN.def&&!MAN.views[MAN.def]) MAN.def='';
+  MAN.view=MAN.def||''; })();
+let MAN_LIMIT=MAN_STEP;
+function manType(k){ return (MAN_COLS.find(c=>c[0]===k)||[])[2]; }
 const manTitle=k=>(MAN_COLS.find(c=>c[0]===k)||[])[1]||k;
-const manType=k=>(MAN_COLS.find(c=>c[0]===k)||[])[2];
+const manSave=()=>{ try{ localStorage.setItem(MAN_KEY,JSON.stringify(MAN)); }catch(e){} };
+const manCur=()=>MAN.view&&MAN.views[MAN.view]?MAN.views[MAN.view]:MAN; // відкритий режим або тимчасовий фільтр
 const pad2=x=>String(x).padStart(2,'0');
 const manDay=t=>{ const d=new Date(t); return d.getUTCFullYear()+'-'+pad2(d.getUTCMonth()+1)+'-'+pad2(d.getUTCDate()); };
+const manDayUA=s=>s?s.slice(8,10)+'.'+s.slice(5,7)+'.'+s.slice(0,4):'';
 const manDT=t=>{ const d=new Date(t); return `${pad2(d.getUTCDate())}.${pad2(d.getUTCMonth()+1)}.${d.getUTCFullYear()} ${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}:${pad2(d.getUTCSeconds())}`; };
-const manNum=s=>{ const v=parseFloat(String(s).replace(',','.').replace('−','-')); return Number.isFinite(v)?v:null; };
-const manFmt=v=>v==null?'—':String(Math.round(v*100)/100).replace('.',',');
-function manVal(k,e){ // значення для фільтра/сортування
-  if(k==='coin') return short(e.coin);
-  if(k==='lev') return e.lev?String(e.lev):'—';
-  if(k==='side') return e.side||'—';
-  return e[k];
+const manNum=s=>{ const v=parseFloat(String(s??'').replace(/\s/g,'').replace(',','.').replace('−','-')); return Number.isFinite(v)?v:null; };
+const manFmt=v=>v==null?'':String(Math.round(v*100)/100).replace('.',',');
+function manToday(){ try{ const p=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Kyiv',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()); if(/^\d{4}-\d\d-\d\d$/.test(p)) return p; }catch(e){} return manDay(Date.now()+2*3600000); }
+const manShift=(day,n)=>manDay(Date.parse(day+'T00:00:00Z')+n*86400000);
+function manRef(a,x){ const t=manToday(); return a==='today'?t:a==='yesterday'?manShift(t,-1):a==='week'?manShift(t,-7):a==='month'?manShift(t,-30):x; }
+
+// значення клітинки: num — число, text — рядок, disp — як у списку «за значеннями»
+function manRaw(k,e){ if(k==='lev') return e.lev?manNum(e.lev):null; if(k==='coin') return short(e.coin); if(k==='side') return e.side||''; if(k==='t') return e.t; return e[k]; }
+function manDisp(k,e){
+  if(k==='t') return manDayUA(manDay(e.t));
+  if(k==='lev') return e.lev?e.lev+'x':'(порожньо)';
+  if(k==='sp'||k==='rb') return e[k]==null?'(порожньо)':p1(e[k]);
+  return manRaw(k,e)||'(порожньо)';
 }
-function manPass(e,skip){
-  for(const k in MAN.f){ if(k===skip) continue; const c=MAN.f[k], ty=manType(k);
-    if(ty==='list'){ if(!c.v.includes(manVal(k,e))) return false; }
-    else if(ty==='date'){ const d=manDay(e.t); if(c.lo&&d<c.lo) return false; if(c.hi&&d>c.hi) return false; }
-    else { const v=e[k]; if(v==null) return false; if(c.lo!=null&&v<c.lo) return false; if(c.hi!=null&&v>c.hi) return false; } }
+function manCond(c,k,e){
+  const ty=manType(k), t=c.t;
+  if(ty==='text'){ const v=String(manRaw(k,e)).toUpperCase(), a=String(c.x??'').trim().toUpperCase();
+    return t==='tcont'?v.includes(a):t==='tncont'?!v.includes(a):t==='tstart'?v.startsWith(a):t==='tend'?v.endsWith(a):t==='teq'?v===a:true; }
+  if(ty==='date'){ const d=manDay(e.t), a=manRef(c.a,c.x), today=manToday();
+    if(!a) return true;
+    if(t==='deq') return c.a==='week'||c.a==='month'?d>=a&&d<=today:d===a;
+    if(t==='dbef') return d<a; if(t==='daft') return d>a;
+    if(t==='dbtw'){ const b=c.y||a; return d>=(a<b?a:b)&&d<=(a<b?b:a); } return true; }
+  const v=manRaw(k,e), a=manNum(c.x), b=manNum(c.y); if(v==null) return false; if(a==null&&t!=='btw'&&t!=='nbtw') return true;
+  const eq=(p,q)=>Math.abs(p-q)<1e-9;
+  if(t==='gt') return v>a; if(t==='gte') return v>=a||eq(v,a); if(t==='lt') return v<a; if(t==='lte') return v<=a||eq(v,a);
+  if(t==='eq') return eq(v,a); if(t==='neq') return !eq(v,a);
+  if(t==='btw'||t==='nbtw'){ if(a==null||b==null) return true; const lo=Math.min(a,b), hi=Math.max(a,b), in_=v>=lo-1e-9&&v<=hi+1e-9; return t==='btw'?in_:!in_; }
   return true;
 }
-function manAll(){ return TLARGS?TLARGS[0]:[]; }
+function manPass(e,skip){
+  const F=manCur().f;
+  for(const k in F){ if(k===skip) continue; const c=F[k];
+    if(c.cond&&!manCond(c.cond,k,e)) return false;
+    if(c.v&&!c.v.includes(manDisp(k,e))) return false; }
+  return true;
+}
+function manAll(){ return typeof TLARGS!=='undefined'&&TLARGS?TLARGS[0]:[]; }
+function manFDesc(k,c){
+  const ty=manType(k), out=[];
+  if(c.cond){ const nm=((MAN_CONDS[ty]||[]).find(x=>x[0]===c.cond.t)||[])[1]||''; let v;
+    if(ty==='date'){ const one=(a,x)=>a&&a!=='exact'?(MAN_DREL.find(r=>r[0]===a)||[])[1]:manDayUA(x); v=c.cond.t==='dbtw'?manDayUA(c.cond.x)+' – '+manDayUA(c.cond.y):one(c.cond.a,c.cond.x); }
+    else v=c.cond.t==='btw'||c.cond.t==='nbtw'?manFmt(manNum(c.cond.x))+' і '+manFmt(manNum(c.cond.y)):ty==='num'?manFmt(manNum(c.cond.x)):'«'+c.cond.x+'»';
+    out.push(nm.replace(/^Дата: /,'').toLowerCase()+' '+v); }
+  if(c.v) out.push(c.v.length<=3?c.v.join(', '):c.v.length+' знач.');
+  return out.join('; ');
+}
 
 function renderMan(){
   const box=document.getElementById('mantbl'); if(!box) return;
-  const all=manAll();
-  manControls();
-  if(!all.length){ box.innerHTML=''; document.getElementById('mansum').textContent='Немає подій для цієї біржі й вкладки.'; return; }
+  manBar();
+  const all=manAll(), C=manCur();
+  if(!all.length){ box.innerHTML=''; document.getElementById('mansum').textContent='Немає подій для цієї біржі й вкладки.'; document.getElementById('manmore').textContent=''; return; }
   const rows=all.filter(e=>manPass(e));
-  const {k,d}=MAN.s, num=manType(k)!=='list';
-  rows.sort((a,b)=>{ const x=num?a[k]:manVal(k,a), y=num?b[k]:manVal(k,b);
-    if(x==null||y==null) return x==null?(y==null?0:1):-1;
-    const r=num?x-y:(k==='lev'?(+x||1e9)-(+y||1e9)||String(x).localeCompare(y):String(x).localeCompare(y));
-    return r*d||b.t-a.t; });
-  // підсумок по відфільтрованих подіях
+  const {k,d}=C.s, ty=manType(k);
+  rows.sort((a,b)=>{ const x=manRaw(k,a), y=manRaw(k,b);
+    if(x==null||y==null||x===''||y==='') return (x==null||x==='')?((y==null||y==='')?0:1):-1;
+    const r=ty==='text'?String(x).localeCompare(String(y)):x-y; return r*d||b.t-a.t; });
   const rb=rows.map(e=>e.rb).filter(v=>v!=null).sort((a,b)=>a-b);
   const med=rb.length?(rb.length%2?rb[(rb.length-1)/2]:(rb[rb.length/2-1]+rb[rb.length/2])/2):null;
   const share=f=>rb.length?Math.round(100*rb.filter(f).length/rb.length)+'%':'—';
-  const coins=new Set(rows.map(e=>e.coin)).size;
-  document.getElementById('mansum').innerHTML=`Подій: <b>${rows.length}</b> з ${all.length} · монет: <b>${coins}</b> · медіана відкату: <b>${med==null?'—':p1(med)}</b> · ≥21%: <b>${share(v=>v>=21)}</b> · ≥35%: <b>${share(v=>v>=35)}</b> · &lt;0%: <b class="neg">${share(v=>v<0)}</b>`;
-  // таблиця
+  document.getElementById('mansum').innerHTML=`Подій: <b>${rows.length}</b> з ${all.length} · монет: <b>${new Set(rows.map(e=>e.coin)).size}</b> · медіана відкату: <b>${med==null?'—':p1(med)}</b> · ≥21%: <b>${share(v=>v>=21)}</b> · ≥35%: <b>${share(v=>v>=35)}</b> · &lt;0%: <b class="neg">${share(v=>v<0)}</b>`;
   const shown=rows.slice(0,MAN_LIMIT);
   const cell={t:e=>`<td class="l mono">${manDT(e.t)}</td>`,coin:e=>`<td class="l"><b>${esc(short(e.coin))}</b></td>`,lev:e=>`<td class="lv">${e.lev?esc(e.lev)+'x':'—'}</td>`,
     side:e=>`<td>${sideTag(e.side)}</td>`,sp:e=>`<td>${e.sp==null?'—':p1(e.sp)}</td>`,rb:e=>`<td class="${e.rb<0?'neg':e.rb>=35?'pos':''}">${e.rb==null?'—':p1(e.rb)}</td>`};
-  box.innerHTML=`<thead><tr><th class="rk">#</th>${MAN_COLS.map(([ck,t,,cl])=>`<th class="${cl} ${k===ck?'sorted':''}" data-k="${ck}">${t}${k===ck?(d<0?' ↓':' ↑'):''}<span class="fbtn${MAN.f[ck]?' on':''}" data-f="${ck}" title="Фільтр і сортування">▾</span></th>`).join('')}</tr></thead><tbody>`+
+  const ico=on=>on?'<svg viewBox="0 0 16 16" width="12" height="12"><path d="M2 3h12l-4.6 5.6V13l-2.8 1.4V8.6z" fill="currentColor"/></svg>'
+    :'<svg viewBox="0 0 16 16" width="12" height="12"><path d="M2 4h12M4.5 8h7M7 12h2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+  box.innerHTML=`<thead><tr><th class="rk">#</th>${MAN_COLS.map(([ck,t,,cl])=>`<th class="${cl} ${k===ck?'sorted':''}" data-k="${ck}">${t}${k===ck?(d<0?' ↓':' ↑'):''}<span class="fbtn${C.f[ck]?' on':''}" data-f="${ck}" title="${C.f[ck]?'Фільтр: '+esc(manFDesc(ck,C.f[ck])):'Фільтр і сортування'}">${ico(!!C.f[ck])}</span></th>`).join('')}</tr></thead><tbody>`+
     shown.map((e,i)=>`<tr class="click" data-c="${esc(e.coin)}"><td class="rk">${i+1}</td>${MAN_COLS.map(([ck])=>cell[ck](e)).join('')}</tr>`).join('')+'</tbody>';
-  box.querySelectorAll('th[data-k]').forEach(th=>th.onclick=()=>{ const ck=th.dataset.k; if(MAN.s.k===ck) MAN.s.d=-MAN.s.d; else MAN.s={k:ck,d:ck==='t'||manType(ck)==='num'?-1:1}; manChanged(); });
+  box.querySelectorAll('th[data-k]').forEach(th=>th.onclick=()=>{ const ck=th.dataset.k, s=manCur().s; manCur().s=s.k===ck?{k:ck,d:-s.d}:{k:ck,d:manType(ck)==='text'?1:-1}; manChanged(); });
   box.querySelectorAll('.fbtn').forEach(b=>b.onclick=ev=>{ ev.stopPropagation(); manMenu(b.dataset.f,b); });
   box.querySelectorAll('tr.click').forEach(tr=>tr.onclick=()=>coinModal(tr.dataset.c));
   const more=document.getElementById('manmore');
   more.innerHTML=rows.length>MAN_LIMIT?`Показано ${shown.length} з ${rows.length}. <button id="manmore1">Показати ще ${Math.min(MAN_STEP,rows.length-MAN_LIMIT)}</button> <button id="manmoreall">Показати всі</button>`:(rows.length?`Показано всі ${rows.length}.`:'Під ці фільтри не підходить жодна подія.');
   const m1=document.getElementById('manmore1'); if(m1) m1.onclick=()=>{ MAN_LIMIT+=MAN_STEP; renderMan(); };
-  const ma=document.getElementById('manmoreall'); if(ma) ma.onclick=()=>{ if(rows.length>20000&&!confirmMany(rows.length)) return; MAN_LIMIT=rows.length; renderMan(); };
+  const ma=document.getElementById('manmoreall'); if(ma) ma.onclick=()=>{ if(rows.length>20000) toast('Показую '+rows.length+' рядків, це може зайняти кілька секунд'); MAN_LIMIT=rows.length; renderMan(); };
   document.getElementById('mancopy').onclick=()=>copy([...new Set(rows.map(e=>e.coin))].join(','));
 }
-function confirmMany(n){ toast('Показую '+n+' рядків — це може зайняти кілька секунд'); return true; }
-function manChanged(){ MAN.cur=''; MAN_LIMIT=MAN_STEP; manSave(); renderMan(); }
+function manChanged(){ MAN_LIMIT=MAN_STEP; manSave(); renderMan(); }
 
-// панель над таблицею: набори фільтрів і активні фільтри
-function manControls(){
-  const names=Object.keys(MAN.pre).sort((a,b)=>a.localeCompare(b));
-  if(MAN_SEL&&!MAN.pre[MAN_SEL]) MAN_SEL='';
-  const sel=MAN_SEL||MAN.cur||'';
-  document.getElementById('manpre').innerHTML=
-    `<label>Набір</label><select id="mansel"><option value="">— без набору —</option>${names.map(n=>`<option value="${esc(n)}" ${n===sel?'selected':''}>${n===MAN.def?'★ ':''}${esc(n)}</option>`).join('')}</select>`+
-    `<button id="manapply" ${sel?'':'disabled'}>Застосувати</button><button id="manstar" ${sel?'':'disabled'} title="Цей набір відкривається сам при кожному вході">${sel&&sel===MAN.def?'★ Типовий (зняти)':'☆ Зробити типовим'}</button><button id="mandel" ${sel?'':'disabled'}>Видалити</button>`+
-    `<span class="mansep"></span><input id="manname" type="text" placeholder="назва набору" maxlength="40"><button id="mansave" class="on">Зберегти поточні</button>`;
-  const fk=Object.keys(MAN.f);
-  document.getElementById('manchips').innerHTML=(fk.length?fk.map(k=>{ const c=MAN.f[k], ty=manType(k);
-      const v=ty==='list'?(c.v.length<=3?c.v.join(', '):c.v.length+' знач.'):[c.lo!=null&&c.lo!==''?'від '+(ty==='date'?c.lo:manFmt(c.lo)):'',c.hi!=null&&c.hi!==''?'до '+(ty==='date'?c.hi:manFmt(c.hi)):''].filter(Boolean).join(' ');
-      return `<span class="fchip">${esc(manTitle(k))}: ${esc(v)}<button data-x="${k}" title="Прибрати фільтр">×</button></span>`; }).join('')+'<button id="manclr">Скинути всі фільтри</button>'
-    :'<span class="muted">Фільтрів немає. Натисни ▾ біля назви колонки, щоб відфільтрувати або відсортувати.</span>')+
-    `<span class="muted mansort">Сортування: ${esc(manTitle(MAN.s.k))} ${MAN.s.d<0?'↓':'↑'}</span>`;
-  const g=id=>document.getElementById(id), cur=()=>g('mansel').value;
-  g('mansel').onchange=()=>{ MAN_SEL=cur(); manControls(); };
-  g('manapply').onclick=()=>{ const n=cur(), p=MAN.pre[n]; if(!p) return; MAN.f=structuredClone(p.f||{}); MAN.s=structuredClone(p.s||{k:'t',d:-1}); MAN_LIMIT=MAN_STEP; manSave(); MAN.cur=n; MAN_SEL=''; manSave(); renderMan(); toast('Набір «'+n+'» застосовано'); };
-  g('manstar').onclick=()=>{ const n=cur(); if(!n) return; MAN.def=MAN.def===n?'':n; manSave(); MAN_SEL=n; manControls(); toast(MAN.def?'«'+n+'» тепер типовий':'Типовий набір знято'); };
-  g('mandel').onclick=()=>{ const n=cur(); if(!n) return; delete MAN.pre[n]; if(MAN.def===n) MAN.def=''; if(MAN.cur===n) MAN.cur=''; MAN_SEL=''; manSave(); manControls(); toast('Набір «'+n+'» видалено'); };
-  const save=()=>{ const n=g('manname').value.trim()||sel; if(!n){ g('manname').focus(); toast('Впиши назву набору'); return; }
-    MAN.pre[n]={f:structuredClone(MAN.f),s:structuredClone(MAN.s)}; MAN.cur=n; MAN_SEL=''; manSave(); manControls(); toast('Збережено як «'+n+'»'); };
-  g('mansave').onclick=save; g('manname').onkeydown=e=>{ if(e.key==='Enter') save(); };
-  document.querySelectorAll('#manchips [data-x]').forEach(b=>b.onclick=()=>{ delete MAN.f[b.dataset.x]; manChanged(); });
-  const clr=g('manclr'); if(clr) clr.onclick=()=>{ MAN.f={}; manChanged(); };
+// ---------- Режими фільтра (як у Google Таблицях) ----------
+function manNewName(base){ const names=new Set(Object.values(MAN.views).map(v=>v.name)); let i=1; while(names.has(base+' '+i)) i++; return base+' '+i; }
+function manOpenView(id){ MAN.view=id; manChanged(); }
+function manCreate(copyFrom){ const id='v'+Date.now().toString(36);
+  MAN.views[id]={name:manNewName('Режим фільтра'),f:copyFrom?structuredClone(copyFrom.f):{},s:copyFrom?structuredClone(copyFrom.s):{k:'t',d:-1}};
+  manOpenView(id); setTimeout(()=>{ const i=document.getElementById('manvname'); if(i){ i.focus(); i.select(); } },0); }
+function manBar(){
+  const bar=document.getElementById('manpre'), V=MAN.view&&MAN.views[MAN.view];
+  const ids=Object.keys(MAN.views).sort((a,b)=>MAN.views[a].name.localeCompare(MAN.views[b].name));
+  bar.innerHTML=`<div class="fvwrap"><button id="fvbtn" class="${V?'on':''}" title="Режими фільтра"><svg viewBox="0 0 16 16" width="13" height="13"><path d="M2 3h12l-4.6 5.6V13l-2.8 1.4V8.6z" fill="currentColor"/></svg> Режими фільтра ▾</button></div>`+
+    (V?`<div class="fvbar"><span class="fvlbl">Назва:</span><input id="manvname" type="text" maxlength="40" value="${esc(V.name)}">`+
+      `<button id="manvstar" class="${MAN.def===MAN.view?'on':''}" title="Типовий режим відкривається сам при кожному вході">${MAN.def===MAN.view?'★ Типовий':'☆ Зробити типовим'}</button>`+
+      `<button id="manvdup" title="Створити копію цього режиму">Дублювати</button><button id="manvdel" title="Видалити цей режим фільтра">Видалити</button>`+
+      `<button id="manvclose" class="fvx" title="Закрити режим фільтра">✕</button></div>`
+     :`<span class="muted">${ids.length?'Режим не відкрито: фільтри тимчасові.':'Фільтри тимчасові. Щоб зберегти їх під назвою, створи режим фільтра.'}</span>`);
+  const C=manCur(), fk=Object.keys(C.f);
+  document.getElementById('manchips').innerHTML=(fk.length?fk.map(k=>`<span class="fchip">${esc(manTitle(k))}: ${esc(manFDesc(k,C.f[k]))}<button data-x="${k}" title="Прибрати фільтр">×</button></span>`).join('')+'<button id="manclr">Скинути всі фільтри</button>'
+    :'<span class="muted">Фільтрів немає. Натисни значок фільтра біля назви колонки.</span>')+
+    `<span class="muted mansort">Сортування: ${esc(manTitle(C.s.k))} ${C.s.d<0?'↓':'↑'}</span>`;
+  const g=id=>document.getElementById(id);
+  g('fvbtn').onclick=e=>{ e.stopPropagation(); manViewMenu(g('fvbtn')); };
+  if(V){
+    const nm=g('manvname'); nm.onchange=()=>{ V.name=nm.value.trim()||V.name; manSave(); manBar(); }; nm.onkeydown=e=>{ if(e.key==='Enter') nm.blur(); };
+    g('manvstar').onclick=()=>{ MAN.def=MAN.def===MAN.view?'':MAN.view; manSave(); manBar(); toast(MAN.def?'«'+V.name+'» відкриватиметься сам':'Типовий режим знято'); };
+    g('manvdup').onclick=()=>{ manCreate(V); toast('Створено копію'); };
+    g('manvdel').onclick=()=>{ const n=V.name; delete MAN.views[MAN.view]; if(MAN.def===MAN.view) MAN.def=''; MAN.view=''; manChanged(); toast('Режим «'+n+'» видалено'); };
+    g('manvclose').onclick=()=>{ MAN.view=''; manChanged(); };
+  }
+  document.querySelectorAll('#manchips [data-x]').forEach(b=>b.onclick=()=>{ delete manCur().f[b.dataset.x]; manChanged(); });
+  const clr=g('manclr'); if(clr) clr.onclick=()=>{ manCur().f={}; manChanged(); };
+}
+function manViewMenu(anchor){
+  const was=document.getElementById('fmenu'); manClose(); if(was&&was.dataset.k==='#views') return;
+  const ids=Object.keys(MAN.views).sort((a,b)=>MAN.views[a].name.localeCompare(MAN.views[b].name));
+  const m=manPop('#views',
+    `<button data-a="new">+ Створити новий режим фільтра</button>`+
+    (!MAN.view&&Object.keys(MAN.f).length?`<button data-a="save">Зберегти поточні фільтри як режим</button>`:'')+
+    (ids.length?'<hr><div class="ft muted">Збережені режими</div>'+ids.map(id=>`<button data-v="${id}" class="${id===MAN.view?'cur':''}">${id===MAN.def?'★ ':''}${esc(MAN.views[id].name)}</button>`).join(''):'')+
+    (MAN.view?'<hr><button data-a="none">Закрити режим (без фільтра)</button>':''),anchor,true);
+  m.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{ const a=b.dataset.a; manClose();
+    if(a==='new') manCreate(null); else if(a==='save'){ manCreate(MAN); MAN.f={}; manSave(); } else { MAN.view=''; manChanged(); } });
+  m.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{ manClose(); manOpenView(b.dataset.v); });
 }
 
-// випадне меню колонки, як фільтр в Excel
+// ---------- Меню колонки ----------
 function manClose(){ const m=document.getElementById('fmenu'); if(m) m.remove(); removeEventListener('pointerdown',manOut,true); removeEventListener('keydown',manEsc,true); }
-function manOut(e){ const m=document.getElementById('fmenu'); if(m&&!m.contains(e.target)&&!e.target.closest('.fbtn')) manClose(); }
+function manOut(e){ const m=document.getElementById('fmenu'); if(m&&!m.contains(e.target)&&!e.target.closest('.fbtn,#fvbtn')) manClose(); }
 function manEsc(e){ if(e.key==='Escape'){ e.stopPropagation(); manClose(); } }
-function manMenu(k,anchor){
-  const open=document.getElementById('fmenu'); manClose(); if(open&&open.dataset.k===k) return;
-  const ty=manType(k), cur=MAN.f[k], all=manAll();
-  const m=document.createElement('div'); m.id='fmenu'; m.dataset.k=k;
-  const az=ty==='list'&&k!=='lev';
-  let h=`<div class="ft">${esc(manTitle(k))}</div><button data-s="1">${az?'Сортувати А → Я':ty==='date'?'Спершу старі':'Сортувати за зростанням'}</button><button data-s="-1">${az?'Сортувати Я → А':ty==='date'?'Спершу нові':'Сортувати за спаданням'}</button><hr>`;
-  if(ty==='list'){
-    const cnt=new Map(); for(const e of all) if(manPass(e,k)){ const v=manVal(k,e); cnt.set(v,(cnt.get(v)||0)+1); }
-    if(cur) cur.v.forEach(v=>{ if(!cnt.has(v)) cnt.set(v,0); });
-    const vals=[...cnt.keys()].sort(k==='lev'?(a,b)=>(+a||1e9)-(+b||1e9):(a,b)=>a.localeCompare(b));
-    h+=`<input type="text" class="fq" placeholder="Пошук">`+
-      `<label class="fall"><input type="checkbox"> <b>(Виділити все)</b></label>`+
-      `<div class="flist">${vals.map(v=>`<label data-v="${esc(v.toUpperCase())}"><input type="checkbox" value="${esc(v)}" ${!cur||cur.v.includes(v)?'checked':''}> ${esc(k==='lev'&&v!=='—'?v+'x':v)}<span class="ct">${cnt.get(v)}</span></label>`).join('')}</div>`;
-  } else {
-    const vs=all.filter(e=>manPass(e,k)).map(e=>ty==='date'?manDay(e.t):e[k]).filter(v=>v!=null);
-    const lo=vs.length?vs.reduce((a,b)=>a<b?a:b):null, hi=vs.length?vs.reduce((a,b)=>a>b?a:b):null;
-    const it=ty==='date'?'type="date"':'type="text" inputmode="decimal"';
-    const val=v=>v==null?'':(ty==='date'?v:manFmt(v));
-    h+=`<div class="fnum"><label>від<input ${it} class="flo" value="${val(cur&&cur.lo)}" placeholder="${val(lo)}"></label><label>до<input ${it} class="fhi" value="${val(cur&&cur.hi)}" placeholder="${val(hi)}"></label></div>`+
-      `<div class="muted fhint">Зараз у списку: ${val(lo)||'—'} … ${val(hi)||'—'}. Порожнє поле = без обмеження.</div>`;
-  }
-  h+=`<div class="fbtns"><button class="fclr">Очистити</button><button class="fno">Скасувати</button><button class="fok on">OK</button></div>`;
-  m.innerHTML=h; document.body.appendChild(m);
+function manPop(k,html,anchor,left){
+  const m=document.createElement('div'); m.id='fmenu'; m.dataset.k=k; m.innerHTML=html; document.body.appendChild(m);
   const r=anchor.getBoundingClientRect(), w=m.offsetWidth;
-  m.style.left=Math.max(8,Math.min(r.left-w+r.width+8,innerWidth-w-8))+'px';
-  m.style.top=Math.min(r.bottom+4,Math.max(8,innerHeight-m.offsetHeight-8))+'px';
+  m.style.left=Math.max(8,Math.min(left?r.left:r.right-w,innerWidth-w-8))+'px';
+  m.style.top=Math.max(8,Math.min(r.bottom+4,innerHeight-m.offsetHeight-8))+'px';
   addEventListener('pointerdown',manOut,true); addEventListener('keydown',manEsc,true);
-  m.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{ MAN.s={k,d:+b.dataset.s}; manClose(); manChanged(); });
+  return m;
+}
+function manMenu(k,anchor){
+  const was=document.getElementById('fmenu'); manClose(); if(was&&was.dataset.k===k) return;
+  const C=manCur(), ty=manType(k), cur=C.f[k]||{}, all=manAll(), cc=cur.cond||{};
+  // значення для «за значеннями»: з урахуванням фільтрів інших колонок
+  const cnt=new Map(), ord=new Map();
+  for(const e of all) if(manPass(e,k)){ const v=manDisp(k,e); cnt.set(v,(cnt.get(v)||0)+1); if(!ord.has(v)) ord.set(v,manRaw(k,e)); }
+  if(cur.v) cur.v.forEach(v=>{ if(!cnt.has(v)){ cnt.set(v,0); ord.set(v,null); } });
+  const vals=[...cnt.keys()].sort((a,b)=>{ const x=ord.get(a), y=ord.get(b); if(x==null||y==null) return x==null?1:-1; return ty==='text'?String(x).localeCompare(String(y)):x-y; });
+  const az=ty==='text';
+  const opts=(MAN_CONDS[ty]||[]).map(([v,t])=>`<option value="${v}" ${cc.t===v?'selected':''}>${t}</option>`).join('');
+  const inp=(cls,val,ph)=>ty==='date'?`<input type="date" class="${cls}" value="${esc(val||'')}">`:`<input type="text" ${ty==='num'?'inputmode="decimal"':''} class="${cls}" value="${esc(val==null?'':ty==='num'?manFmt(manNum(val)):val)}" placeholder="${ph}">`;
+  const rel=`<select class="frel">${MAN_DREL.map(([v,t])=>`<option value="${v}" ${(cc.a||'exact')===v?'selected':''}>${t}</option>`).join('')}</select>`;
+  const html=`<div class="ft">${esc(manTitle(k))}</div>`+
+    `<button data-s="1">${az?'Сортувати А → Я':ty==='date'?'Сортувати: спершу старі':'Сортувати за зростанням'}</button><button data-s="-1">${az?'Сортувати Я → А':ty==='date'?'Сортувати: спершу нові':'Сортувати за спаданням'}</button><hr>`+
+    `<details class="fsec" ${cur.cond?'open':''}><summary>Фільтрувати за умовою</summary>`+
+      `<select class="fcond"><option value="">Немає</option>${opts}</select>`+
+      `<div class="fargs">${ty==='date'?rel+inp('fx',cc.x):inp('fx',cc.x,'Значення')}<span class="fand">і</span>${inp('fy',cc.y,'Значення')}</div></details>`+
+    `<details class="fsec" ${cur.cond&&!cur.v?'':'open'}><summary>Фільтрувати за значеннями</summary>`+
+      `<div class="flinks"><a href="#" class="fsel">Вибрати все (${vals.length})</a> · <a href="#" class="fnone">Очистити</a></div>`+
+      `<input type="text" class="fq" placeholder="Пошук">`+
+      `<div class="flist">${vals.slice(0,MAN_LISTMAX).map(v=>`<label data-v="${esc(String(v).toUpperCase())}"><input type="checkbox" value="${esc(v)}" ${!cur.v||cur.v.includes(v)?'checked':''}> ${esc(v)}<span class="ct">${cnt.get(v)}</span><span class="fonly" title="Вибрати лише це значення">лише</span></label>`).join('')}</div>`+
+      (vals.length>MAN_LISTMAX?`<div class="muted fhint">Показано перші ${MAN_LISTMAX} з ${vals.length} значень, скористайся пошуком або умовою.</div>`:'')+
+    `</details><div class="fbtns"><button class="fclr" title="Прибрати фільтр цієї колонки">Очистити</button><button class="fno">Скасувати</button><button class="fok on">OK</button></div>`;
+  const m=manPop(k,html,anchor,false);
+  m.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{ manCur().s={k,d:+b.dataset.s}; manClose(); manChanged(); });
   m.querySelector('.fno').onclick=manClose;
-  m.querySelector('.fclr').onclick=()=>{ delete MAN.f[k]; manClose(); manChanged(); };
+  m.querySelector('.fclr').onclick=()=>{ delete manCur().f[k]; manClose(); manChanged(); };
+  // умова: показ полів залежно від типу
+  const sel=m.querySelector('.fcond'), fx=m.querySelector('.fx'), fy=m.querySelector('.fy'), fand=m.querySelector('.fand'), frel=m.querySelector('.frel');
+  const syncCond=()=>{ const t=sel.value, two=t==='btw'||t==='nbtw'||t==='dbtw';
+    m.querySelector('.fargs').style.display=t?'':'none';
+    if(frel){ frel.style.display=t==='dbtw'?'none':''; fx.style.display=t==='dbtw'||frel.value==='exact'?'':'none'; }
+    fy.style.display=fand.style.display=two?'':'none'; };
+  sel.onchange=()=>{ syncCond(); (frel&&sel.value!=='dbtw'?frel:fx).focus(); }; if(frel) frel.onchange=syncCond; syncCond();
+  // значення: пошук і «вибрати все / очистити» — для видимих у списку
+  const q=m.querySelector('.fq'), labels=[...m.querySelectorAll('.flist label')];
+  const vis=()=>labels.filter(l=>l.style.display!=='none');
+  q.oninput=()=>{ const s=q.value.trim().toUpperCase(); labels.forEach(l=>l.style.display=!s||l.dataset.v.includes(s)?'':'none'); };
+  labels.forEach(l=>l.querySelector('.fonly').onclick=e=>{ e.preventDefault(); e.stopPropagation(); labels.forEach(x=>x.querySelector('input').checked=x===l); });
+  m.querySelector('.fsel').onclick=e=>{ e.preventDefault(); vis().forEach(l=>l.querySelector('input').checked=true); };
+  m.querySelector('.fnone').onclick=e=>{ e.preventDefault(); vis().forEach(l=>l.querySelector('input').checked=false); };
   const ok=()=>{
-    if(ty==='list'){
-      const q=m.querySelector('.fq').value.trim();
-      const boxes=[...m.querySelectorAll('.flist label')].filter(l=>l.style.display!=='none').map(l=>l.querySelector('input'));
-      const picked=boxes.filter(b=>b.checked).map(b=>b.value), total=m.querySelectorAll('.flist input').length;
-      if(!picked.length){ toast('Вибери хоча б одне значення'); return; }
-      if(!q&&picked.length===total&&!(cur&&cur.v.some(v=>!picked.includes(v)))) delete MAN.f[k]; else MAN.f[k]={v:picked};
-    } else {
-      const rd=c=>{ const s=m.querySelector(c).value.trim(); return s===''?null:(ty==='date'?s:manNum(s)); };
-      const lo=rd('.flo'), hi=rd('.fhi');
-      if(lo==null&&hi==null) delete MAN.f[k]; else MAN.f[k]={lo,hi};
-    }
+    const F=manCur().f, nf={};
+    const t=sel.value;
+    if(t){ const c={t}; if(ty==='date'){ if(t==='dbtw'){ c.a='exact'; c.x=fx.value; c.y=fy.value; } else { c.a=frel.value; if(c.a==='exact') c.x=fx.value; } }
+      else { c.x=fx.value.trim(); if(t==='btw'||t==='nbtw') c.y=fy.value.trim(); }
+      const bad=ty==='date'?(c.a==='exact'&&!c.x)||(t==='dbtw'&&(!c.x||!c.y)):ty==='num'?manNum(c.x)==null||((t==='btw'||t==='nbtw')&&manNum(c.y)==null):c.x==='';
+      if(bad){ toast('Заповни значення умови'); return; }
+      nf.cond=c; }
+    const boxes=labels.map(l=>l.querySelector('input')), picked=boxes.filter(b=>b.checked).map(b=>b.value);
+    if(!picked.length){ toast('Вибери хоча б одне значення'); return; }
+    const hidden=vals.length>MAN_LISTMAX;
+    if(picked.length<vals.length&&!(hidden&&picked.length===boxes.length)) nf.v=picked;
+    if(nf.cond||nf.v) F[k]=nf; else delete F[k];
     manClose(); manChanged();
   };
   m.querySelector('.fok').onclick=ok;
   m.querySelectorAll('input[type=text],input[type=date]').forEach(i=>i.addEventListener('keydown',e=>{ if(e.key==='Enter'&&!i.classList.contains('fq')) ok(); }));
-  if(ty==='list'){
-    const q=m.querySelector('.fq'), allB=m.querySelector('.fall input'), labels=[...m.querySelectorAll('.flist label')];
-    const vis=()=>labels.filter(l=>l.style.display!=='none');
-    const sync=()=>{ const v=vis(), c=v.filter(l=>l.querySelector('input').checked).length; allB.checked=v.length>0&&c===v.length; allB.indeterminate=c>0&&c<v.length; };
-    q.oninput=()=>{ const s=q.value.trim().toUpperCase(); labels.forEach(l=>l.style.display=!s||l.dataset.v.includes(s)?'':'none');
-      if(s) vis().forEach(l=>l.querySelector('input').checked=true); sync(); };
-    q.onkeydown=e=>{ if(e.key==='Enter') ok(); };
-    allB.onchange=()=>{ vis().forEach(l=>l.querySelector('input').checked=allB.checked); sync(); };
-    labels.forEach(l=>l.querySelector('input').onchange=sync); sync(); q.focus();
-  } else { const f=m.querySelector('.flo'); if(f) f.focus(); }
+  q.onkeydown=e=>{ if(e.key==='Enter') ok(); };
+  (cur.cond?sel:q).focus();
 }
