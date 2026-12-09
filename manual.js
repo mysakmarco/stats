@@ -30,7 +30,8 @@ const manCur=()=>MAN.view&&MAN.views[MAN.view]?MAN.views[MAN.view]:MAN; // ві�
 const pad2=x=>String(x).padStart(2,'0');
 const manDay=t=>{ const d=new Date(t); return d.getUTCFullYear()+'-'+pad2(d.getUTCMonth()+1)+'-'+pad2(d.getUTCDate()); };
 const manDayUA=s=>s?s.slice(8,10)+'.'+s.slice(5,7)+'.'+s.slice(0,4):'';
-const manDT=t=>{ const d=new Date(t); return `${pad2(d.getUTCDate())}.${pad2(d.getUTCMonth()+1)}.${d.getUTCFullYear()} ${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}:${pad2(d.getUTCSeconds())}`; };
+const MAN_WD=['Нд','Пн','Вт','Ср','Чт','Пт','Сб'];
+const manDT=t=>{ const d=new Date(t); return `(${MAN_WD[d.getUTCDay()]}) ${pad2(d.getUTCDate())}.${pad2(d.getUTCMonth()+1)}.${d.getUTCFullYear()} ${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}:${pad2(d.getUTCSeconds())}`; };
 const manNum=s=>{ const v=parseFloat(String(s??'').replace(/\s/g,'').replace(',','.').replace('−','-')); return Number.isFinite(v)?v:null; };
 const manFmt=v=>v==null?'':String(Math.round(v*100)/100).replace('.',',');
 function manToday(){ try{ const p=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Kyiv',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()); if(/^\d{4}-\d\d-\d\d$/.test(p)) return p; }catch(e){} return manDay(Date.now()+2*3600000); }
