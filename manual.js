@@ -292,22 +292,25 @@ function manQBar(){
 }
 
 // календар періоду: один календар, перший клік — початок, другий — кінець; час «з» і «по» там же
+// ctx = {q:()=>стан {per,from,to}, changed:()=>перерахунок, bar:()=>перемалювати кнопку}; без ctx — «Ручний»
+let MCAL_CTX=null;
+const manCalCtx=()=>MCAL_CTX||{q:manQ,changed:manChanged,bar:manQBar};
 function manCalClose(){ const c=document.getElementById('mcal'); if(c) c.remove(); removeEventListener('pointerdown',manCalOut,true); removeEventListener('keydown',manCalEsc,true); }
-function manCalOut(e){ const c=document.getElementById('mcal'); if(c&&!c.contains(e.target)&&!e.target.closest('.mqdt')){ manCalClose(); manQBar(); } }
+function manCalOut(e){ const c=document.getElementById('mcal'); if(c&&!c.contains(e.target)&&!e.target.closest('.mqdt')){ const X=manCalCtx(); manCalClose(); X.bar(); } }
 function manCalEsc(e){ if(e.key==='Escape'){ e.stopPropagation(); manCalClose(); } }
-function manCal(_w,anchor){
+function manCal(ctx,anchor){
   const was=document.getElementById('mcal'); manCalClose(); if(was) return;
-  const Q0=manQ(), today=manNowK(), td=manKS(today).slice(0,10), custom=Q0.per==='custom';
+  MCAL_CTX=ctx||null; const X=manCalCtx(), Q0=X.q(), today=manNowK(), td=manKS(today).slice(0,10), custom=Q0.per==='custom';
   let a=custom&&Q0.from?Q0.from.slice(0,10):'', b=custom&&Q0.to?Q0.to.slice(0,10):'';
   let t={fh:custom&&Q0.from?+Q0.from.slice(11,13):0, fm:custom&&Q0.from?+Q0.from.slice(14,16):0,
          th:custom&&Q0.to?+Q0.to.slice(11,13):23, tm:custom&&Q0.to?+Q0.to.slice(14,16):59};
   let hover='', stage=a&&!b?1:0; // 0 — наступний клік починає новий період, 1 — ставить кінець
   const base=manK((a||td)+'T00:00'); let vy=new Date(base).getUTCFullYear(), vm=new Date(base).getUTCMonth();
   const c=document.createElement('div'); c.id='mcal'; document.body.appendChild(c);
-  const apply=()=>{ const Q=manQ();
+  const apply=()=>{ const Q=X.q();
     if(!a){ Q.from=''; Q.to=''; if(Q.per==='custom') Q.per='all'; }
     else { Q.per='custom'; Q.from=a+'T'+pad2(t.fh)+':'+pad2(t.fm); Q.to=b?b+'T'+pad2(t.th)+':'+pad2(t.tm):''; }
-    manChanged(); };
+    X.changed(); };
   const lbl=()=>`<div class="mcsel"><span class="${stage===0&&!a?'on':''}">з <b>${a?manDayUA(a)+' '+pad2(t.fh)+':'+pad2(t.fm):'—'}</b></span><span class="${stage===1?'on':''}">по <b>${b?manDayUA(b)+' '+pad2(t.th)+':'+pad2(t.tm):'—'}</b></span></div>`+
     `<div class="muted mchint">${stage===1?'Тепер вибери кінцевий день':'Клікни початковий день, потім кінцевий'}</div>`;
   const wheel=(n,v,key)=>`<div class="mwh" data-key="${key}">${Array.from({length:n},(_,i)=>`<div data-v="${i}" class="${i===v?'on':''}">${pad2(i)}</div>`).join('')}</div>`;
@@ -344,7 +347,7 @@ function manCal(_w,anchor){
   grid.onmouseleave=()=>{ if(hover){ hover=''; paint(); } };
   c.querySelector('.mtoday').onclick=()=>{ a=b=td; stage=0; hover=''; const d=new Date(today); vy=d.getUTCFullYear(); vm=d.getUTCMonth(); drawDays(); apply(); };
   c.querySelector('.mclr').onclick=()=>{ a=b=''; stage=0; manCalClose(); apply(); };
-  c.querySelector('.mok').onclick=()=>{ manCalClose(); manQBar(); };
+  c.querySelector('.mok').onclick=()=>{ manCalClose(); X.bar(); };
   c.querySelectorAll('.mwh').forEach(w=>{ const IH=22, key=w.dataset.key; w.scrollTop=t[key]*IH; let tm=null;
     w.onscroll=()=>{ clearTimeout(tm); tm=setTimeout(()=>{ const v=Math.max(0,Math.min(w.children.length-1,Math.round(w.scrollTop/IH)));
       if(t[key]===v) return; t[key]=v; w.querySelectorAll('div').forEach(x=>x.classList.toggle('on',+x.dataset.v===v));

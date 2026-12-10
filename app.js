@@ -458,19 +458,22 @@ function render(){
 }
 
 // ================= Тестовий (якість монети) =================
-// Окрема сторінка зі своїми фільтрами (S.qt). Період завжди QT_DAYS днів.
+// Окрема сторінка зі своїми фільтрами (S.qt). Період — S.qt.per (кнопки як на «Ручному» або свій період з календарем; за замовчуванням 30 днів).
 // Q = (ΣU + QT_K·U0)/(n+QT_K), U = (V + (R−21)/19)/2; R — відкат у межах −50…60; U0 — середнє U вибірки.
 // V: мінус → −3; 0–21% → −1 (погано); 21–40% → від 0 до +1 (21% — лише мінімум); від 40% → +1. Бал 0–100 — місце монети за Q.
 const QT_DAYS=30, QT_K=5, QT_MIN=3, QT_LO=21, QT_OK=35, QT_HI=40, QT_TOP=50;
 const qtU=r=>{ const x=(Math.max(-50,Math.min(60,r))-QT_LO)/(QT_HI-QT_LO); return ((r<0?-3:r<QT_LO?-1:Math.min(1,x))+x)/2; };
-const QTDEF={smin:{},smax:{},side:'all',lev:{},minN:QT_MIN,top:20,q:''};
+const QTDEF={smin:{},smax:{},side:'all',lev:{},minN:QT_MIN,top:20,q:'',per:'30d',from:'',to:''};
+const qtRange=T=>typeof manRange==='function'?manRange(T):[Date.now()-QT_DAYS*DAY,Infinity];
+function qtPerTxt(T){ if(T.per==='custom'&&T.from) return manKUA(T.from)+' — '+(T.to?manKUA(T.to):'…'); const p=(typeof MAN_PER!=='undefined'?MAN_PER:[]).find(x=>x[0]===T.per); return p?p[1]:'30 днів'; }
+const QT_CAL={q:()=>qtS(),changed:()=>{ saveSettings(); if(TLARGS) renderQT(...TLARGS); },bar:()=>{ if(TLARGS) renderQT(...TLARGS); }};
 function qtS(){ if(!S.qt||typeof S.qt!=='object') S.qt={}; for(const k in QTDEF) if(!(k in S.qt)) S.qt[k]=structuredClone(QTDEF[k]); return S.qt; }
 let QTSORT={k:'q',d:-1}, qtDeb;
 function qtCalc(all,last){
-  const T=qtS(), smin=+(T.smin[TAB]??spikeDef(TAB)), smax=+(T.smax[TAB]||0), from=last-QT_DAYS*DAY;
+  const T=qtS(), smin=+(T.smin[TAB]??spikeDef(TAB)), smax=+(T.smax[TAB]||0), rg=qtRange(T), from=rg?rg[0]:-Infinity, to=rg?rg[1]:Infinity;
   const levSet=new Set((T.lev[TAB]||[]).map(String)), by=new Map(); let s0=0,n0=0;
   for(const e of all){
-    if(e.t<from||!(e.sp>=smin)||(smax>0&&e.sp>=smax)||(T.side!=='all'&&e.side!==T.side)||(levSet.size&&!levSet.has(String(e.lev)))||!Number.isFinite(e.rb)) continue;
+    if(!(e.t>=from&&e.t<to)||!(e.sp>=smin)||(smax>0&&e.sp>=smax)||(T.side!=='all'&&e.side!==T.side)||(levSet.size&&!levSet.has(String(e.lev)))||!Number.isFinite(e.rb)) continue;
     const u=qtU(e.rb);
     let o=by.get(e.coin); if(!o) by.set(e.coin,o={s:0,es:[]}); o.s+=u; o.es.push(e); s0+=u; n0++;
   }
@@ -482,7 +485,7 @@ function qtCalc(all,last){
   }
   rows.sort((a,b)=>a.q-b.q); let p=0;
   rows.forEach((r,i)=>{ if(i&&r.q!==rows[i-1].q) p=i; r.v=rows.length>1?100*p/(rows.length-1):50; });
-  return {rows,few,n0,from,smin,smax};
+  return {rows,few,n0,from,to,smin,smax};
 }
 function qtControls(all){
   const T=qtS(), box=document.getElementById('qtctl');
@@ -492,7 +495,8 @@ function qtControls(all){
   box.innerHTML=
    `<div class="ctl-row"><div class="ctl-sec">Дані</div>`+
     `<div class="grp"><label>Спайк</label><span class="muted">від</span><input type="number" data-n="smin" value="${T.smin[TAB]??spikeDef(TAB)}" step="0.5" min="0" style="width:64px"><span class="muted">до</span><input type="number" data-n="smax" value="${+T.smax[TAB]>0?T.smax[TAB]:''}" step="0.5" min="0" placeholder="∞" style="width:64px"><span class="muted">%</span></div>`+
-    `<div class="grp"><label>Період</label><span>завжди останні ${QT_DAYS} днів</span></div></div>`+
+    `<div class="grp qtper"><label>Період</label>${MAN_PER.map(([v,t])=>btn(T.per===v,t,'p:'+v)).join('')}`+
+    `<button class="mqdt ${T.per==='custom'&&T.from?'set':''}" title="Вибрати період у календарі">${T.per==='custom'&&T.from?manKUA(T.from)+' — '+(T.to?manKUA(T.to):'…'):'<span class="ph">свій період</span>'}<svg viewBox="0 0 16 16" width="14" height="14"><rect x="2" y="3" width="12" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" stroke="currentColor" stroke-width="1.4"/></svg></button></div></div>`+
    `<div class="ctl-row"><div class="ctl-sec">Фільтри</div>`+
     `<div class="grp"><label>Сторона</label>${SIDES.map(([v,t])=>btn(T.side===v,t,'s:'+v)).join('')}</div>`+
     `<div class="grp"><label>Плече</label>${btn(!sel.size,'Всі','l:')}${levs.map(k=>btn(sel.has(k),esc(k)+'x','l:'+esc(k))).join('')}</div></div>`+
@@ -502,10 +506,11 @@ function qtControls(all){
     `<div class="grp"><label>Монета</label><input type="text" data-n="q" value="${esc(T.q||'')}" placeholder="пошук" style="width:130px"></div></div>`;
   box.querySelectorAll('button[data-a]').forEach(b=>b.onclick=()=>{
     const T=qtS(), [a,v]=b.dataset.a.split(/:(.*)/s);
-    if(a==='s') T.side=v; else if(a==='t') T.top=+v;
+    if(a==='s') T.side=v; else if(a==='t') T.top=+v; else if(a==='p'){ T.per=v; T.from=''; T.to=''; }
     else if(!v) T.lev[TAB]=[]; else { sel.has(v)?sel.delete(v):sel.add(v); T.lev[TAB]=[...sel]; }
     saveSettings(); if(TLARGS) renderQT(...TLARGS);
   });
+  box.querySelectorAll('.mqdt').forEach(b=>b.onclick=ev=>{ ev.stopPropagation(); manCal(QT_CAL,b); });
   box.querySelectorAll('input[data-n]').forEach(inp=>inp.oninput=()=>{
     const T=qtS(), k=inp.dataset.n, f=parseFloat(String(inp.value).replace(',','.'));
     if(k==='q') T.q=inp.value; else if(k==='smax') T.smax[TAB]=Number.isFinite(f)?f:0;
@@ -534,14 +539,14 @@ function renderQT(all,last,keepCtl){
   const gc=(c,html)=>c[4]?html.replace(/^<t([dh])/,'<t$1 data-g="1"'):html;
   const sorted=R.rows.filter(r=>r.m.n>=(+T.minN||0)&&(!q||r.coin.toUpperCase().includes(q))).sort((a,b)=>{const x=kf(a),y=kf(b); return (x<y?-1:x>y?1:0)*QTSORT.d||b.q-a.q||(a.coin<b.coin?-1:1);});
   const view=+T.top>0?sorted.slice(0,+T.top):sorted;
-  document.getElementById('qttitle').textContent=`Тестовий — якість монет за ${QT_DAYS} днів (${view.length} з ${R.rows.length} монет)`;
+  document.getElementById('qttitle').textContent=`Тестовий — якість монет · ${qtPerTxt(T)} (${view.length} з ${R.rows.length} монет)`;
   document.getElementById('qt').innerHTML=`<thead><tr class="cgrp">${spans.map((g,i)=>`<th colspan="${g.n}"${i?' data-g="1"':''} class="g-${g.g}">${esc(colGroupLabel(g.g))}</th>`).join('')}</tr>`+
     `<tr>${cols.map(c=>gc(c,`<th class="${c[2]} ${QTSORT.k===c[0]?'sorted':''}" data-k="${c[0]}">${c[1]}${QTSORT.k===c[0]?(QTSORT.d<0?' ↓':' ↑'):''}</th>`)).join('')}</tr></thead><tbody>`+
     (view.length?view.map((r,i)=>`<tr>${cols.map(c=>gc(c,cell[c[0]](r,i))).join('')}</tr>`).join(''):`<tr><td class="l" colspan="${cols.length}">Немає монет за цими умовами</td></tr>`)+'</tbody>';
   document.querySelectorAll('#qt th[data-k]').forEach(th=>th.onclick=()=>{const k=th.dataset.k; if(k==='rank'||k==='lev') return; if(QTSORT.k===k) QTSORT.d=-QTSORT.d; else QTSORT={k,d:(k==='coin'||k==='cv'||k==='z0'||k==='z1')?1:-1}; renderQT(all,last,true);});
   document.getElementById('qtlists').innerHTML=`<div class="list"><div class="head"><span>Монети в таблиці — ${view.length}</span><span><button data-u="1">Копіювати з USDT</button> <button data-u="0">без USDT</button></span></div><pre>${esc(view.map(r=>r.coin).join(',')||'—')}</pre></div>`;
   document.querySelectorAll('#qtlists button').forEach(b=>b.onclick=()=>copy(view.map(r=>b.dataset.u==='1'?r.coin:short(r.coin)).join(',')));
-  document.getElementById('qtnote').innerHTML=`Період: завжди останні ${QT_DAYS} днів (${fDT(R.from)} — ${fDT(last)}). Фільтри цієї сторінки окремі від «Моєї таблиці». Подій: ${R.n0}; монет з менш ніж ${QT_MIN} подіями (без балу): ${R.few}.<br>`+
+  document.getElementById('qtnote').innerHTML=`Період: ${qtPerTxt(T)} (${Number.isFinite(R.from)?fDT(R.from):'від початку даних'} — ${Number.isFinite(R.to)?fDT(R.to-60000):'зараз'}). Фільтри цієї сторінки окремі від «Моєї таблиці». Подій: ${R.n0}; монет з менш ніж ${QT_MIN} подіями (без балу): ${R.few}.<br>`+
     `Бал 0–100 — місце монети за Q серед монет вкладки (100 — найкраща). Q = (Σ U + ${QT_K}·U₀) / (n + ${QT_K}); U = (V + (R − ${QT_LO})/${QT_HI-QT_LO}) / 2. V: мінус → −3; 0–${QT_LO}% → −1 (погано); ${QT_LO}–${QT_HI}% → плавно від 0 до +1 (${QT_LO}% — лише мінімум); від ${QT_HI}% → +1. R — відкат у межах −50…60%. «&lt;${QT_LO}%» включає і мінуси; «${QT_OK}–${QT_TOP-1}%» — від ${QT_OK}% до ${QT_TOP}% (не включно). U₀ — середнє U всіх подій: монети з малою кількістю подій підтягуються до нього.`;
 }
 
