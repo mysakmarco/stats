@@ -318,9 +318,11 @@ body.rowresizing{cursor:row-resize;user-select:none}
 .mqfl{display:inline-flex}.mqfl button:first-child{border-radius:7px 0 0 7px}.mqfl button:last-child{border-radius:0 7px 7px 0;margin-left:-1px;font-family:var(--mono);font-size:12px}
 #mqflush.on{background:var(--bad);border-color:var(--bad);color:#fff}
 #fmenu .flw{max-height:320px;padding:2px 8px;overflow-x:hidden}
-#fmenu[data-k="#flush"]{width:500px;max-width:calc(100vw - 16px)}
-#fmenu .flr{display:grid;grid-template-columns:172px 58px 70px 78px 1fr;gap:10px;padding:4px 0;border-bottom:1px solid var(--line);font-size:12.5px;white-space:nowrap}
+#fmenu[data-k="#flush"]{width:640px;max-width:calc(100vw - 16px)}
+#fmenu .flr{display:grid;grid-template-columns:150px 54px 64px 100px 1fr;gap:10px;padding:4px 0;border-bottom:1px solid var(--line);font-size:12.5px;white-space:nowrap}
 #fmenu .flr:last-child{border-bottom:none}
+#fmenu .flr.no{color:var(--dim)}
+#fmenu .flwhy{white-space:normal;font-size:11.5px;color:var(--muted)}
 .mqwrap{position:relative;display:inline-block;max-width:100%}
 #mqsug{display:none;position:absolute;top:100%;left:0;margin-top:4px;min-width:100%;max-height:300px;overflow:auto;z-index:25;background:var(--panel);border:1px solid var(--line);border-radius:9px;box-shadow:0 12px 28px var(--shadow);padding:4px;box-sizing:border-box}
 #mqsug .sg{display:flex;justify-content:space-between;gap:16px;padding:7px 10px;border-radius:6px;cursor:pointer;white-space:nowrap;color:var(--muted)}
@@ -533,6 +535,6 @@ document.querySelectorAll('#pages button').forEach(b=>b.onclick=()=>{ if(locatio
 addEventListener('hashchange',show); show();})();
 </script>
 <script src="app.js?v=20261209a"></script>
-<script src="manual.js?v=20261210b"></script>
+<script src="manual.js?v=20261210c"></script>
 </body>
 </html>

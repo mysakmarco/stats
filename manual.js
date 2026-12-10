@@ -274,7 +274,7 @@ function manQBar(){
   const cal='<svg viewBox="0 0 16 16" width="14" height="14"><rect x="2" y="3" width="12" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" stroke="currentColor" stroke-width="1.4"/></svg>';
   box.innerHTML=`<div class="mqrow"><label>Монета</label><span class="mqwrap"><input id="mqcoin" type="text" autocomplete="off" spellcheck="false" placeholder="пошук, можна кілька через кому" value="${esc(q.coin||'')}"><div id="mqsug" role="listbox"></div></span>`+
     `<label>Спайк від</label><input id="mqsmin" type="text" inputmode="decimal" placeholder="—" value="${esc(q.smin??'')}"><label>до</label><input id="mqsmax" type="text" inputmode="decimal" placeholder="∞" value="${esc(q.smax??'')}"><span class="muted">%</span>`+
-    `<span class="mqfl"><button id="mqflush" class="${q.noflush?'on':''}" title="Прибрати зі статистики всі події під час проливів (за 2 хв спайкнуло ${MAN_FLK}+ монет)">${q.noflush?'✓ Проливи прибрано':'Прибрати проливи'}</button><button id="mqflist" title="Список знайдених проливів">${manFlushes().length} ▾</button></span>`+(manQOn()?'<button id="mqreset" title="Скинути монету, спайк і період">Скинути</button>':'')+`</div>`+
+    `<span class="mqfl"><button id="mqflush" class="${q.noflush?'on':''}" title="Прибрати зі статистики всі події під час проливів (за 2 хв спайкнуло від ${MAN_FLSP}% щонайменше ${MAN_FLSHARE}% монет біржі, не менше ${MAN_FLMIN})">${q.noflush?'✓ Проливи прибрано':'Прибрати проливи'}</button><button id="mqflist" title="Список знайдених проливів">${manFlushes().length} ▾</button></span>`+(manQOn()?'<button id="mqreset" title="Скинути монету, спайк і період">Скинути</button>':'')+`</div>`+
     `<div class="mqper">${MAN_PER.map(([v,t])=>`<button data-per="${v}" class="${per===v?'on':''}">${t}</button>`).join('')}`+
     `<span class="mqsep"></span><span class="muted">Свій період</span><button class="mqdt ${per==='custom'&&q.from?'set':''}" title="Вибрати період у календарі">${per==='custom'&&q.from?manKUA(q.from)+' — '+(q.to?manKUA(q.to):'…'):'<span class="ph">з дати — по дату</span>'}${cal}</button></div>`;
   const later=()=>{ clearTimeout(manQDeb); manQDeb=setTimeout(manChanged,250); };
@@ -473,31 +473,69 @@ function manCoinModal(coin){
   md.onclick=e=>{ if(e.target===md) md.style.display='none'; };
 }
 
-// ---------- Проливи: моменти, коли за 2 хв спайкнуло 10+ різних монет (рух усього ринку) ----------
-// Кнопка «Прибрати проливи» (manQ().noflush) викидає всі події цих вікон (±1 хв) зі статистики «Ручного».
-const MAN_FLW=120000, MAN_FLK=10, MAN_FLPAD=60000, MAN_FLGAP=5*60000;
-let MAN_FL={ref:null,w:[]};
-function manFlushes(){
-  const all=manAll(); if(MAN_FL.ref===all) return MAN_FL.w;
-  const ev=all.slice().sort((a,b)=>a.t-b.t), win=new Map(), w=[]; let j=0;
+// ---------- Проливи: рух усього ринку ----------
+// Пролив = за 2 хв спайкнуло (спайк від 4%) щонайменше 10% усіх монет біржі і не менше 20 монет.
+// Шукаємо по всіх вкладках відкритої біржі і по Binance (найповніші дані; підтягується у фоні), бо пролив — подія всього ринку.
+// Вікно проливу: від першого до останнього спайку сплеску (сплески ближче 30 хв — одне вікно) і ще ±1 хв.
+// Кнопка «Прибрати проливи» (manQ().noflush) викидає всі події цих вікон зі статистики «Ручного».
+const MAN_FLW=120000, MAN_FLSP=4, MAN_FLSHARE=10, MAN_FLMIN=20, MAN_FLPAD=60000, MAN_FLGAP=30*60000;
+let MAN_FL={key:'',w:[],near:[]}, MAN_GFL={st:'idle',ev:[],t:0};
+function manFlDetect(ev){ // ev — події зі спайком ≥4%, відсортовані за часом
+  if(!ev.length) return [];
+  const total=new Set(ev.map(e=>e.coin)).size, win=new Map(), out=[]; let j=0;
   for(let i=0;i<ev.length;i++){
     win.set(ev[i].coin,(win.get(ev[i].coin)||0)+1);
     while(ev[j].t<ev[i].t-MAN_FLW){ const c=ev[j].coin, k=win.get(c)-1; if(k) win.set(c,k); else win.delete(c); j++; }
-    if(win.size>=MAN_FLK){ const a=ev[j].t, b=ev[i].t, l=w[w.length-1];
-      if(l&&a<=l.b+MAN_FLGAP) l.b=Math.max(l.b,b); else w.push({a,b}); }
+    if(win.size>=5){ const a=ev[j].t, b=ev[i].t, l=out[out.length-1];
+      if(l&&a<=l.b+MAN_FLGAP){ l.b=Math.max(l.b,b); l.max=Math.max(l.max,win.size); } else out.push({a,b,max:win.size}); }
   }
-  for(const x of w){ x.a-=MAN_FLPAD; x.b+=MAN_FLPAD;
-    const inn=ev.filter(e=>e.t>=x.a&&e.t<=x.b); x.n=inn.length; x.coins=new Set(inn.map(e=>e.coin)).size;
-    const L=inn.filter(e=>e.side==='Long').length; x.side=L>=inn.length*0.6?'Long':L<=inn.length*0.4?'Short':'обидві'; }
-  MAN_FL={ref:all,w}; return w;
+  for(const x of out){ x.share=100*x.max/total; x.total=total; x.ok=x.share>=MAN_FLSHARE&&x.max>=MAN_FLMIN;
+    const inn=ev.filter(e=>e.t>=x.a-MAN_FLPAD&&e.t<=x.b+MAN_FLPAD), L=inn.filter(e=>e.side==='Long').length; x.long=inn.length?Math.round(100*L/inn.length):0; }
+  return out;
+}
+function manExEvents(){ // усі вкладки відкритої біржі, спайк ≥4%
+  const out=[]; for(const n of (typeof TABS!=='undefined'?TABS:[])){ let c=CACHE[n];
+    if(!c&&BOOK&&BOOK.cols&&BOOK.cols[n]&&typeof colsToTab==='function'){ try{ c=CACHE[n]=colsToTab(BOOK.cols[n]); }catch(e){} }
+    if(c) for(const e of c.ev) if(e.sp>=MAN_FLSP) out.push(e); }
+  return out.sort((a,b)=>a.t-b.t);
+}
+function manLoadGlobal(){ // спайки ≥4% Binance з таблиці MoonSpikeStats (раз на 10 хв)
+  if(MAN_GFL.st==='loading'||(MAN_GFL.st!=='idle'&&Date.now()-MAN_GFL.t<600000)) return;
+  MAN_GFL.st='loading'; MAN_GFL.t=Date.now();
+  const q=encodeURIComponent('select A,C,E where F >= 0.04');
+  fetch(`https://docs.google.com/spreadsheets/d/1aEtmeordwiM-h3FcFROvfYQ6mD8wkRDxL9WYj4HbH94/gviz/tq?tqx=out:csv&gid=0&headers=1&tq=${q}&_=${Date.now()}`,{cache:'no-store'})
+    .then(r=>r.ok?r.text():Promise.reject(new Error('HTTP '+r.status))).then(txt=>{
+      const ev=[]; for(const l of txt.split('\n').slice(1)){ const m=/^"(\d\d)\.(\d\d)\.(\d{4}) (\d\d?):(\d\d):(\d\d)","([^"]*)","([^"]*)"/.exec(l);
+        if(m) ev.push({t:Date.UTC(+m[3],m[2]-1,+m[1],+m[4],+m[5],+m[6]),coin:m[7],side:m[8]}); }
+      MAN_GFL={st:'ok',ev:ev.sort((a,b)=>a.t-b.t),t:Date.now()}; MAN_FL.key=''; if(document.getElementById('pg-manual').style.display!=='none') renderMan(); })
+    .catch(e=>{ MAN_GFL.st='err'; console.warn('Moon Stats: Binance для проливів',e); });
+}
+function manFlushes(){
+  manLoadGlobal();
+  const all=manAll(), isBin=typeof EXCH!=='undefined'&&EXCH==='binance';
+  const key=[all.length,all.length?all[0].t:0,typeof EXCH!=='undefined'?EXCH:'',MAN_GFL.st,MAN_GFL.ev.length].join('|');
+  if(MAN_FL.key===key&&MAN_FL.ref===all) return MAN_FL.w;
+  const exName=typeof EXN!=='undefined'&&EXN[EXCH]?EXN[EXCH]:'ця біржа';
+  const own=manFlDetect(manExEvents()).map(x=>({...x,src:exName}));
+  const glob=!isBin&&MAN_GFL.st==='ok'?manFlDetect(MAN_GFL.ev).map(x=>({...x,src:'Binance'})):[];
+  // підтверджені вікна з обох джерел зливаємо в одне, якщо перетинаються
+  const ok=[...own,...glob].filter(x=>x.ok).map(x=>({...x,a:x.a-MAN_FLPAD,b:x.b+MAN_FLPAD,srcs:[x.src+' '+x.max+' мон. ('+x.share.toFixed(0)+'%)']})).sort((p,q)=>p.a-q.a), w=[];
+  for(const x of ok){ const l=w[w.length-1]; if(l&&x.a<=l.b){ l.b=Math.max(l.b,x.b); l.a=Math.min(l.a,x.a); l.srcs.push(...x.srcs); if(x.share>l.share){ l.share=x.share; l.max=x.max; l.long=x.long; } } else w.push(x); }
+  for(const x of w){ let n=0; for(const e of all) if(e.t>=x.a&&e.t<=x.b) n++; x.n=n; }
+  // схожі сплески, які не дотягують до проливу
+  const near=[...own,...glob].filter(x=>!x.ok&&x.max>=10&&!w.some(f=>x.a<=f.b&&x.b>=f.a)).sort((p,q)=>q.share-p.share).slice(0,6);
+  MAN_FL={key,ref:all,w,near}; return w;
 }
 function manInFlush(t){ const w=MAN_FL.w; let lo=0, hi=w.length-1;
   while(lo<=hi){ const m=(lo+hi)>>1; if(t<w[m].a) hi=m-1; else if(t>w[m].b) lo=m+1; else return true; } return false; }
 function manFlushMenu(anchor){
   const was=document.getElementById('fmenu'); manClose(); if(was&&was.dataset.k==='#flush') return;
-  const w=manFlushes().slice().reverse();
-  const m=manPop('#flush',`<div class="ft">Знайдені проливи · ${w.length}</div>`+
-    `<div class="muted fhint" style="padding:0 6px 4px">Момент, коли за 2 хв спайкнуло ${MAN_FLK}+ різних монет; прибирається вікно ±1 хв. Long — пролив вниз, Short — памп.</div>`+
-    (w.length?`<div class="flist flw">${w.map(x=>`<div class="flr"><span class="mono">(${MAN_WD[new Date(x.a).getUTCDay()]}) ${manDT(x.a+MAN_FLPAD).slice(5,21)}</span><span>${manDur(x.b-x.a)}</span><span>${x.coins} мон.</span><span>${x.n} под.</span><span class="${x.side==='Long'?'pos':x.side==='Short'?'neg':''}">${x.side}</span></div>`).join('')}</div>`
-      :'<div class="muted" style="padding:6px">На цій вкладці проливів не знайдено.</div>'),anchor,true);
+  const w=manFlushes().slice().reverse(), near=MAN_FL.near;
+  const dir=l=>l>=60?'<span class="pos">вниз (Long)</span>':l<=40?'<span class="neg">памп (Short)</span>':'в обидва боки';
+  const row=(x,ok)=>`<div class="flr${ok?'':' no'}"><span class="mono">(${MAN_WD[new Date(x.a+(ok?MAN_FLPAD:0)).getUTCDay()]}) ${manDT(x.a+(ok?MAN_FLPAD:0)).slice(5,21)}</span><span>${manDur(x.b-x.a)}</span><span>${ok?x.n+' под.':''}</span><span>${dir(x.long)}</span><span class="flwhy">${ok?esc(x.srcs.join(' · ')):esc(x.src)+': '+x.max+' мон. ('+x.share.toFixed(1).replace('.',',')+'%) — '+(x.max<MAN_FLMIN?'менше '+MAN_FLMIN+' монет':'менше '+MAN_FLSHARE+'% ринку')}</span></div>`;
+  const st=MAN_GFL.st==='loading'?'<div class="muted fhint" style="padding:0 6px">Ще підтягую Binance…</div>':MAN_GFL.st==='err'?'<div class="muted fhint" style="padding:0 6px">Binance не завантажився — рахую лише по цій біржі.</div>':'';
+  manPop('#flush',`<div class="ft">Проливи · ${w.length}</div>`+
+    `<div class="muted fhint" style="padding:0 6px 4px">Пролив — коли за 2 хв спайкнуло (від ${MAN_FLSP}%) щонайменше ${MAN_FLSHARE}% усіх монет біржі і не менше ${MAN_FLMIN} монет. Шукаю по відкритій біржі${typeof EXCH!=='undefined'&&EXCH!=='binance'?' і по Binance':''}; прибирається весь сплеск ±1 хв.</div>`+st+
+    (w.length?`<div class="flist flw">${w.map(x=>row(x,true)).join('')}</div>`:'<div class="muted" style="padding:6px">Проливів не знайдено.</div>')+
+    (near.length?`<div class="ft muted" style="margin-top:6px">Схожі сплески — не пролив</div><div class="flist flw">${near.map(x=>row(x,false)).join('')}</div>`:''),anchor,true);
 }
