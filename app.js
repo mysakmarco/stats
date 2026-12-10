@@ -879,12 +879,11 @@ function syncControls(){
 function paintFlushBtn(){ const n=typeof manFlushes==='function'?manFlushes().length:'';
   for(const id of ['mtflush','gflush','mqflush']){ const b=document.getElementById(id); if(!b) continue; b.classList.toggle('on',!!S.noflush);
     b.textContent=id==='gflush'?(S.noflush?'✓ Без проливів':'Проливи: враховано'):(S.noflush?'✓ Проливи прибрано':'Прибрати проливи'); }
-  for(const id of ['mtflist','mqflist']){ const l=document.getElementById(id); if(l) l.textContent=n+' ▾'; } }
+  for(const id of ['gflist']){ const l=document.getElementById(id); if(l) l.textContent=n+' ▾'; } }
 // один перемикач проливів для всіх сторінок
 function toggleFlush(){ S.noflush=!S.noflush; saveSettings(); paintFlushBtn(); render(); toast(S.noflush?'Проливи прибрано на всіх сторінках':'Проливи знову враховано'); }
-document.getElementById('mtflush').onclick=toggleFlush;
 document.getElementById('gflush').onclick=toggleFlush;
-document.getElementById('mtflist').onclick=e=>{ e.stopPropagation(); if(typeof manFlushMenu==='function') manFlushMenu(e.currentTarget); };
+document.getElementById('gflist').onclick=e=>{ e.stopPropagation(); if(typeof manFlushMenu==='function') manFlushMenu(e.currentTarget); };
 function buildSettings(){
   const box=document.getElementById('settings');
   const GR=[['Дані',['dateFrom','cutFrom','cutTo','exclude']],['Пороги колонок',['negT','g0T','good','g35T','g50T']],['E (умовне)',['k','m']]];

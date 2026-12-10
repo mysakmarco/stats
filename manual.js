@@ -165,7 +165,7 @@ function manViewMenu(anchor){
 
 // ---------- Меню колонки ----------
 function manClose(){ const m=document.getElementById('fmenu'); if(m) m.remove(); removeEventListener('pointerdown',manOut,true); removeEventListener('keydown',manEsc,true); }
-function manOut(e){ const m=document.getElementById('fmenu'); if(m&&!m.contains(e.target)&&!e.target.closest('.fbtn,#fvbtn,#mqflist,#mtflist')) manClose(); }
+function manOut(e){ const m=document.getElementById('fmenu'); if(m&&!m.contains(e.target)&&!e.target.closest('.fbtn,#fvbtn,#gflist')) manClose(); }
 function manEsc(e){ if(e.key==='Escape'){ e.stopPropagation(); manClose(); } }
 function manPop(k,html,anchor,left){
   const m=document.createElement('div'); m.id='fmenu'; m.dataset.k=k; m.innerHTML=html; document.body.appendChild(m);
@@ -273,7 +273,7 @@ function manQBar(){
   const cal='<svg viewBox="0 0 16 16" width="14" height="14"><rect x="2" y="3" width="12" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" stroke="currentColor" stroke-width="1.4"/></svg>';
   box.innerHTML=`<div class="mqrow"><label>Монета</label><span class="mqwrap"><input id="mqcoin" type="text" autocomplete="off" spellcheck="false" placeholder="пошук, можна кілька через кому" value="${esc(q.coin||'')}"><div id="mqsug" role="listbox"></div></span>`+
     `<label>Спайк від</label><input id="mqsmin" type="text" inputmode="decimal" placeholder="—" value="${esc(q.smin??'')}"><label>до</label><input id="mqsmax" type="text" inputmode="decimal" placeholder="∞" value="${esc(q.smax??'')}"><span class="muted">%</span>`+
-    `<span class="mqfl"><button id="mqflush" class="${S.noflush?'on':''}" title="Прибрати зі статистики всі події під час проливів (за 2 хв спайкнуло від ${MAN_FLSP}% щонайменше ${MAN_FLSHARE}% монет біржі, не менше ${MAN_FLMIN})">${S.noflush?'✓ Проливи прибрано':'Прибрати проливи'}</button><button id="mqflist" title="Список знайдених проливів">${manFlushes().length} ▾</button></span>`+(manQOn()?'<button id="mqreset" title="Скинути монету, спайк і період">Скинути</button>':'')+`</div>`+
+    (manQOn()?'<button id="mqreset" title="Скинути монету, спайк і період">Скинути</button>':'')+`</div>`+
     `<div class="mqper">${MAN_PER.map(([v,t])=>`<button data-per="${v}" class="${per===v?'on':''}">${t}</button>`).join('')}`+
     `<span class="mqsep"></span><span class="muted">Свій період</span><button class="mqdt ${per==='custom'&&q.from?'set':''}" title="Вибрати період у календарі">${per==='custom'&&q.from?manKUA(q.from)+' — '+(q.to?manKUA(q.to):'…'):'<span class="ph">з дати — по дату</span>'}${cal}</button></div>`;
   const later=()=>{ clearTimeout(manQDeb); manQDeb=setTimeout(manChanged,250); };
@@ -284,8 +284,6 @@ function manQBar(){
   g('mqsmin').oninput=e=>{ manQ().smin=e.target.value.trim(); later(); };
   g('mqsmax').oninput=e=>{ manQ().smax=e.target.value.trim(); later(); };
   box.querySelectorAll('input').forEach(i=>i.onblur=()=>setTimeout(()=>{ if(!box.contains(document.activeElement)) manQBar(); },0));
-  g('mqflush').onclick=()=>toggleFlush();
-  g('mqflist').onclick=e=>{ e.stopPropagation(); manFlushMenu(g('mqflist')); };
   const r=g('mqreset'); if(r) r.onclick=()=>{ manCur().q={}; manChanged(); };
   box.querySelectorAll('[data-per]').forEach(b=>b.onclick=()=>{ const q=manQ(); q.per=b.dataset.per; q.from=''; q.to=''; manChanged(); });
   box.querySelectorAll('.mqdt').forEach(b=>b.onclick=ev=>{ ev.stopPropagation(); manCal(null,b); });
