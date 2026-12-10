@@ -323,8 +323,11 @@ function compute(){
   const smin=+(S.spike[TAB]??spikeDef(TAB)), smax=+(S['smax_'+TAB]||0);
   const q=(document.getElementById('coinq').value||'').trim().toUpperCase();
   const levSel=((S.lev||{})[TAB]||[]).map(String); const levSet=new Set(levSel);
-  const ev=all.filter(e=>e.t>=from && e.sp>=smin && (!(smax>0)||e.sp<smax) && (S.side==='all'||e.side===S.side) && (!levSet.size||levSet.has(String(e.lev))));
-  return {c,last,from,days,smin,smax,ev,q};
+  const ev0=all.filter(e=>e.t>=from && e.sp>=smin && (!(smax>0)||e.sp<smax) && (S.side==='all'||e.side===S.side) && (!levSet.size||levSet.has(String(e.lev))));
+  // «Прибрати проливи» — ті самі проливи, що й на сторінці «Ручний» (manual.js)
+  const fl=S.noflush&&typeof manFlushes==='function'; if(fl) manFlushes();
+  const ev=fl?ev0.filter(e=>!manInFlush(e.t)):ev0;
+  return {c,last,from,days,smin,smax,ev,q,flOut:ev0.length-ev.length};
 }
 
 function render(){
@@ -353,7 +356,7 @@ function render(){
   const spikeTxt=(smax>0?`${smin}–${smax}%`:`від ${smin}%`).replace(/\./g,',');
   document.getElementById('sum').innerHTML=
     `<b>${esc(TAB)}</b> · спайки <b>${spikeTxt}</b> · ${days>0?`<b>${days} дн.</b>: ${fDT(from)} — ${fDT(last)}`:`<b>весь період</b>: ${n?fDT(first):'—'} — ${fDT(last)}`}`+
-    ` · відлік від останньої події у файлі${S.side!=='all'?` · сторона <b>${S.side}</b>`:''}${((S.lev||{})[TAB]||[]).length?` · плече <b>${(S.lev[TAB]).map(x=>x+'x').join(', ')}</b>`:''}<br>`+
+    ` · відлік від останньої події у файлі${S.noflush?` · <b>без проливів</b> (прибрано ${R.flOut} под.)`:''}${S.side!=='all'?` · сторона <b>${S.side}</b>`:''}${((S.lev||{})[TAB]||[]).length?` · плече <b>${(S.lev[TAB]).map(x=>x+'x').join(', ')}</b>`:''}<br>`+
     `<span class="note">Очистка: дані з ${esc(S.dateFrom)}; вирізано ${c.rmCut} подій (${esc(S.cutFrom)} — ${esc(S.cutTo)}); виключено ${c.rmEx} рядків монет (${esc(S.exclude)}); старіших за дату — ${c.rmOld}; нерозпізнаних — ${c.bad}.</span>`;
   // таблиця монет
   const q=R.q; let view=rows.filter(r=>!q||r.coin.toUpperCase().includes(q));
@@ -689,7 +692,7 @@ function coinModal(coin){
   // останні 15 подій монети — з тими ж фільтрами (спайк від/до, сторона, плече), але без обмеження періоду
   const cf=parseDt(S.cutFrom), ct=parseDt(S.cutTo);
   const levSet=new Set(((S.lev||{})[TAB]||[]).map(String));
-  const recent=CACHE[TAB].ev.filter(e=>e.coin===coin&&!(cf!=null&&ct!=null&&e.t>=cf&&e.t<=ct)&&e.sp>=smin&&(!(smax>0)||e.sp<smax)&&(S.side==='all'||e.side===S.side)&&(!levSet.size||levSet.has(String(e.lev)))).sort((a,b)=>b.t-a.t).slice(0,15);
+  const recent=CACHE[TAB].ev.filter(e=>e.coin===coin&&!(cf!=null&&ct!=null&&e.t>=cf&&e.t<=ct)&&e.sp>=smin&&(!(smax>0)||e.sp<smax)&&(S.side==='all'||e.side===S.side)&&(!levSet.size||levSet.has(String(e.lev)))&&!(S.noflush&&typeof manInFlush==='function'&&manInFlush(e.t))).sort((a,b)=>b.t-a.t).slice(0,15);
   const XS=xSel(), XALL=(CACHE[TAB].xcols||[]);
   const xh=XS.map(c=>`<th>${esc(c.label)}</th>`).join('');
   const evRows=a=>a.map(e=>`<tr><td class="l">${fDT(e.t)}</td><td class="l">${sideTag(e.side)}</td><td>${e.lev?e.lev+'x':'—'}</td><td>${p1(e.sp)}</td><td class="${e.rb<(+S.negT||0)?'neg':e.rb>=S.good?'pos':''}">${p1(e.rb)}</td>${XS.map(c=>{const v=e.x?e.x[XALL.indexOf(c)]:null; return `<td>${fx(v,c.pct)}</td>`;}).join('')}</tr>`).join('');
@@ -864,7 +867,13 @@ function syncControls(){
   syncSlider();
   buttons('sides',SIDES,S.side,v=>{S.side=v;saveSettings();syncControls();render();});
   buttons('tops',TOPS,S.top,v=>{S.top=v;saveSettings();syncControls();render();});
+  paintFlushBtn();
 }
+function paintFlushBtn(){ const b=document.getElementById('mtflush'), l=document.getElementById('mtflist'); if(!b) return;
+  b.classList.toggle('on',!!S.noflush); b.textContent=S.noflush?'✓ Проливи прибрано':'Прибрати проливи';
+  if(l&&typeof manFlushes==='function') l.textContent=manFlushes().length+' ▾'; }
+document.getElementById('mtflush').onclick=()=>{ S.noflush=!S.noflush; saveSettings(); paintFlushBtn(); render(); };
+document.getElementById('mtflist').onclick=e=>{ e.stopPropagation(); if(typeof manFlushMenu==='function') manFlushMenu(e.currentTarget); };
 function buildSettings(){
   const box=document.getElementById('settings');
   const GR=[['Дані',['dateFrom','cutFrom','cutTo','exclude']],['Пороги колонок',['negT','g0T','good','g35T','g50T']],['E (умовне)',['k','m']]];

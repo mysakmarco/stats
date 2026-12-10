@@ -316,7 +316,7 @@ body.rowresizing{cursor:row-resize;user-select:none}
 .mqrow input{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:7px;padding:6px 8px;font:inherit}
 #mqcoin{width:230px;max-width:100%}
 .mqfl{display:inline-flex}.mqfl button:first-child{border-radius:7px 0 0 7px}.mqfl button:last-child{border-radius:0 7px 7px 0;margin-left:-1px;font-family:var(--mono);font-size:12px}
-#mqflush.on{background:var(--bad);border-color:var(--bad);color:#fff}
+#mtflush.on,#mqflush.on{background:var(--bad);border-color:var(--bad);color:#fff}
 #fmenu .flw{max-height:320px;padding:2px 8px;overflow-x:hidden}
 #fmenu[data-k="#flush"]{width:640px;max-width:calc(100vw - 16px)}
 #fmenu .flr{display:grid;grid-template-columns:150px 54px 64px 100px 1fr;gap:10px;padding:4px 0;border-bottom:1px solid var(--line);font-size:12.5px;white-space:nowrap}
@@ -408,6 +408,7 @@ body.rowresizing{cursor:row-resize;user-select:none}
       <div class="ctl-row">
         <div class="ctl-sec">Дані</div>
         <div class="grp"><label>Спайк</label><span class="muted">від</span><input id="smin" type="number" step="0.5" min="0"><span class="muted">до</span><input id="smax" type="number" step="0.5" min="0" placeholder="∞"><span class="muted">%</span></div>
+        <div class="grp"><span class="mqfl"><button id="mtflush" title="Прибрати зі статистики всі події під час проливів (за 2 хв спайкнуло від 4% щонайменше 10% монет біржі, не менше 20)">Прибрати проливи</button><button id="mtflist" title="Список знайдених проливів">▾</button></span></div>
         <div class="grp" id="periods"><label>Період</label>
           <span id="pbox" class="pbox"></span></div>
       </div>
@@ -534,7 +535,7 @@ function show(){let p=location.hash.slice(1); if(!P.includes(p)){ try{p=localSto
 document.querySelectorAll('#pages button').forEach(b=>b.onclick=()=>{ if(location.hash!=='#'+b.dataset.p) location.hash=b.dataset.p; else show(); window.scrollTo(0,0); });
 addEventListener('hashchange',show); show();})();
 </script>
-<script src="app.js?v=20261209a"></script>
-<script src="manual.js?v=20261210c"></script>
+<script src="app.js?v=20261210a"></script>
+<script src="manual.js?v=20261210d"></script>
 </body>
 </html>
