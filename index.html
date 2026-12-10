@@ -7,7 +7,7 @@
 <link rel="icon" href="icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap">
-<script>try{var t=localStorage.getItem('moonstats_theme');if(t&&t!=='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
+<script>try{var t=localStorage.getItem('moonstats_theme')||'mt';if(t&&t!=='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
 <style>
 :root{
   --bg:#0f1115;--panel:#171a21;--panel2:#1e222b;--line:#2a2f3a;--text:#e6e8ec;--muted:#8a91a0;
@@ -30,6 +30,15 @@
   --hov:#e8eef7;--hov2:#e2e9f4;--stripe:rgba(0,0,0,.025);--cell:#1b1f27;--sep:#e2e6ec;--sep2:#cdd3dd;
   --btnhov:#b4bcc8;--dim:#7a8292;--dim2:#7a8292;--xm:#3e5a88;--pre:#2a2f3a;--shadow:rgba(0,0,0,.12);--overlay:rgba(0,0,0,.35);
   color-scheme:light;
+}
+/* тема MT: у стилі MoonTerminal — майже чорний фон, тонкі рамки, моноширинні дані, помаранчевий акцент */
+:root[data-theme=mt]{
+  --bg:#0b0b0c;--panel:#101012;--panel2:#16161a;--line:#24242a;--text:#dcdce0;--muted:#80808a;
+  --acc:#f0a52a;--good:#2ecc71;--warn:#f0a52a;--bad:#f05252;
+  --hov:#141418;--hov2:#1a1a1f;--stripe:rgba(255,255,255,.018);--cell:#d6d6da;--sep:#1c1c21;--sep2:#2a2a31;
+  --btnhov:#3a3a42;--dim:#62626b;--dim2:#74747e;--xm:#c9a86a;--pre:#cfcfd4;--shadow:rgba(0,0,0,.7);--overlay:rgba(0,0,0,.72);
+  --mtacc:#f0a52a;--coin:#f0a52a;
+  --sans:"Inter","Onest",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
 }
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 var(--sans);font-feature-settings:"tnum" 1}
@@ -371,6 +380,56 @@ body.rowresizing{cursor:row-resize;user-select:none}
 #mcal .mwh div{height:22px;line-height:22px;text-align:center;scroll-snap-align:center;color:var(--dim);cursor:pointer;border-radius:6px}
 #mcal .mwh div.on{background:var(--acc);color:#fff;font-weight:700}
 #mcal .mcb{display:flex;gap:6px;justify-content:flex-end;margin-top:10px}
+/* ===== тема MT: форма елементів ===== */
+:root[data-theme=mt] body{font-size:13px}
+:root[data-theme=mt] :is(button,.btn,select,input[type=number],input[type=text],input[type=datetime-local],input[type=date]){border-radius:3px;font-size:12.5px}
+:root[data-theme=mt] button,:root[data-theme=mt] .btn{background:var(--panel2);border-color:var(--line);color:var(--text);padding:5px 10px}
+:root[data-theme=mt] button:hover{border-color:#4a4a52;background:#1c1c21}
+:root[data-theme=mt] button.on{background:color-mix(in srgb,var(--mtacc) 13%,transparent);border-color:var(--mtacc);color:var(--mtacc)}
+:root[data-theme=mt] button.on[data-v=Long],:root[data-theme=mt] button.on[data-a="s:Long"]{background:color-mix(in srgb,var(--long) 14%,transparent);border-color:var(--long);color:var(--long)}
+:root[data-theme=mt] button.on[data-v=Short],:root[data-theme=mt] button.on[data-a="s:Short"]{background:color-mix(in srgb,var(--short) 14%,transparent);border-color:var(--short);color:var(--short)}
+:root[data-theme=mt] input:focus,:root[data-theme=mt] select:focus{outline:none;border-color:var(--mtacc)}
+:root[data-theme=mt] #exbar{padding:8px 14px;gap:6px;background:var(--bg)}
+:root[data-theme=mt] #exbar .muted{font-family:var(--mono);font-size:10.5px;letter-spacing:1px}
+:root[data-theme=mt] #exbar button{border-radius:3px;padding:6px 12px;font-size:13px;min-width:110px;box-shadow:none}
+:root[data-theme=mt] #exbar button img{width:18px;height:18px;border-radius:4px}
+:root[data-theme=mt] #exbar button:hover{box-shadow:none}
+:root[data-theme=mt] #exbar button.on{box-shadow:0 0 0 1px var(--ex) inset}
+:root[data-theme=mt] #pages{padding:6px 14px;gap:2px;background:var(--panel);align-items:center}
+:root[data-theme=mt] #pages::before{content:"MOON STATS";font:700 12px/1 var(--mono);letter-spacing:1.5px;color:var(--mtacc);margin-right:14px;padding:4px 10px 4px 0;border-right:1px solid var(--line)}
+:root[data-theme=mt] #pages button{border-radius:3px;padding:5px 12px;font-size:12px;text-transform:uppercase;letter-spacing:.6px;font-family:var(--mono);font-weight:600}
+:root[data-theme=mt] #pages button.on{background:color-mix(in srgb,var(--mtacc) 12%,transparent);border-color:color-mix(in srgb,var(--mtacc) 55%,transparent);color:var(--mtacc)}
+:root[data-theme=mt] #pages #gflush{text-transform:none;letter-spacing:0;font-family:var(--sans);font-size:12px}
+:root[data-theme=mt] #pages #gflush.on{background:color-mix(in srgb,var(--bad) 16%,transparent);border-color:var(--bad);color:var(--bad)}
+:root[data-theme=mt] #tabs{gap:18px;padding:0 14px;background:var(--bg)}
+:root[data-theme=mt] #tabs button{font-size:12.5px;padding:9px 2px 7px}
+:root[data-theme=mt] #tabs button.on{border-bottom-color:var(--mtacc);color:var(--mtacc)}
+:root[data-theme=mt] main{padding:10px 14px 40px}
+:root[data-theme=mt] :is(.controls,.card,.list,details,.tw){border-radius:4px}
+:root[data-theme=mt] .controls{padding:9px 12px;gap:10px 18px}
+:root[data-theme=mt] .grp>label{font-size:12px}
+:root[data-theme=mt] .card{padding:8px 14px;background:var(--panel)}
+:root[data-theme=mt] .card .v{font-family:var(--mono);font-size:18px;font-weight:700;letter-spacing:-.3px}
+:root[data-theme=mt] .card .l{font-size:11px}
+:root[data-theme=mt] h2{font-size:12px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);font-family:var(--mono)}
+:root[data-theme=mt] .sum{font-size:12.5px}
+:root[data-theme=mt] .sum b{font-family:var(--mono)}
+:root[data-theme=mt] :is(#coins,#qt,#mantbl){font-family:var(--mono);font-size:calc(12.5px*var(--tz,1))}
+:root[data-theme=mt] :is(#coins,#qt,#mantbl) th{font-family:var(--sans);font-size:calc(11.5px*var(--tz,1));color:var(--dim2);font-weight:500}
+:root[data-theme=mt] :is(#coins,#qt,#mantbl) th.sorted{color:var(--mtacc)}
+:root[data-theme=mt] :is(#coins,#qt) tbody td:nth-child(2),:root[data-theme=mt] #mantbl tbody td.cc{color:var(--coin);font-weight:700}
+:root[data-theme=mt] #mantbl tbody td:nth-child(2){color:var(--cell)}
+:root[data-theme=mt] :is(#coins,#qt,#mantbl) tbody tr:hover td:first-child{box-shadow:inset 2px 0 0 var(--mtacc)}
+:root[data-theme=mt] table:not(:is(#coins,#qt,#mantbl,.settbl)){font-family:var(--mono);font-size:12.5px}
+:root[data-theme=mt] table:not(:is(#coins,#qt,#mantbl)) th{font-family:var(--sans);font-size:11.5px;color:var(--dim2);font-weight:500}
+:root[data-theme=mt] .sd{background:none!important;padding:0;border-radius:0;text-transform:uppercase;font-family:var(--mono);font-weight:700;font-size:.92em;letter-spacing:.3px}
+:root[data-theme=mt] .st{border-radius:3px}
+:root[data-theme=mt] #modal .box{border-radius:5px;background:var(--bg);border-color:#2c2c33}
+:root[data-theme=mt] .toast{border-radius:3px;background:var(--panel2);color:var(--mtacc);border:1px solid var(--mtacc);font-family:var(--mono);font-size:12.5px}
+:root[data-theme=mt] #theme{margin-left:8px;font-size:11.5px;padding:4px 6px}
+:root[data-theme=mt] ::-webkit-scrollbar{width:9px;height:9px}
+:root[data-theme=mt] ::-webkit-scrollbar-thumb{background:#2a2a30;border-radius:4px}
+:root[data-theme=mt] ::-webkit-scrollbar-track{background:var(--bg)}
 </style>
 </head>
 <body>
@@ -384,7 +443,7 @@ body.rowresizing{cursor:row-resize;user-select:none}
   <button id="gsbtn" style="display:none"></button>
   <div id="drop">або перетягни файл сюди</div>
   <span id="fname" class="muted"></span>
-  <span style="margin-left:auto;display:flex;gap:6px"><select id="theme" title="Тема оформлення"><option value="dark">Тема: темна</option><option value="black">Тема: чорна</option><option value="light">Тема: світла</option></select></span>
+  
   <span id="live" class="muted" style="display:none"><select id="every" title="Як часто оновлювати"><option value="1" selected>кожну 1 хв</option><option value="5">кожні 5 хв</option><option value="15">кожні 15 хв</option><option value="30">кожні 30 хв</option></select>
     <button id="refresh">Оновити зараз</button> <button id="unlink">Відв'язати</button> <span id="livest"></span></span>
 </header>
@@ -400,7 +459,7 @@ body.rowresizing{cursor:row-resize;user-select:none}
   Google сам оновлює опубліковану версію при змінах (із затримкою до ~5 хв). Увага: опубліковане посилання може відкрити будь-хто, у кого воно є.
   У розширенні можна спершу спробувати звичайне посилання на таблицю (з адресного рядка): якщо ти увійшов у Google в цьому Chrome і маєш доступ, воно може завантажитись без публікації.</div>
 </div>
-<nav id="pages"><button data-p="table">Моя таблиця</button><button data-p="toplist">TopList</button><button data-p="test">Тестовий</button><button data-p="manual">Ручний</button><button id="gflush" title="Прибрати проливи на всіх сторінках (за 2 хв спайкнуло від 4% щонайменше 10% монет біржі, не менше 20)">Проливи: враховано</button><span id="livest2" class="livest2"></span></nav>
+<nav id="pages"><button data-p="table">Моя таблиця</button><button data-p="toplist">TopList</button><button data-p="test">Тестовий</button><button data-p="manual">Ручний</button><button id="gflush" title="Прибрати проливи на всіх сторінках (за 2 хв спайкнуло від 4% щонайменше 10% монет біржі, не менше 20)">Проливи: враховано</button><span id="livest2" class="livest2"></span><select id="theme" title="Вигляд сайту"><option value="mt">Вигляд: MT</option><option value="dark">Вигляд: темний</option><option value="black">Вигляд: чорний</option><option value="light">Вигляд: світлий</option></select></nav>
 <nav id="tabs"></nav>
 <main>
   <div id="empty">Завантажую таблицю... Якщо дані не з'явились, натисни «Оновити зараз» або відкрий xlsx вручну.</div>
@@ -537,7 +596,7 @@ function show(){let p=location.hash.slice(1); if(!P.includes(p)){ try{p=localSto
 document.querySelectorAll('#pages button').forEach(b=>b.onclick=()=>{ if(location.hash!=='#'+b.dataset.p) location.hash=b.dataset.p; else show(); window.scrollTo(0,0); });
 addEventListener('hashchange',show); show();})();
 </script>
-<script src="app.js?v=20261210d"></script>
-<script src="manual.js?v=20261210g"></script>
+<script src="app.js?v=20261210e"></script>
+<script src="manual.js?v=20261210h"></script>
 </body>
 </html>
