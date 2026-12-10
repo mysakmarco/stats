@@ -84,7 +84,7 @@ function manFDesc(k,c){
 
 function renderMan(){
   const box=document.getElementById('mantbl'); if(!box) return;
-  manBar(); MAN_RG=manRange(manQ()); manQBar();
+  manBar(); MAN_RG=manRange(manQ()); manFlushes(); manQBar();
   const all=manAll(), C=manCur();
   if(!all.length){ box.innerHTML=''; document.getElementById('mansum').textContent='Немає подій для цієї біржі й вкладки.'; document.getElementById('manmore').textContent=''; return; }
   const rows=all.filter(e=>manPass(e));
@@ -95,7 +95,8 @@ function renderMan(){
   const rb=rows.map(e=>e.rb).filter(v=>v!=null).sort((a,b)=>a-b);
   const med=rb.length?(rb.length%2?rb[(rb.length-1)/2]:(rb[rb.length/2-1]+rb[rb.length/2])/2):null;
   const share=f=>rb.length?Math.round(100*rb.filter(f).length/rb.length)+'%':'—';
-  document.getElementById('mansum').innerHTML=`Подій: <b>${rows.length}</b> з ${all.length} · монет: <b>${new Set(rows.map(e=>e.coin)).size}</b> · медіана відкату: <b>${med==null?'—':p1(med)}</b> · ≥21%: <b>${share(v=>v>=21)}</b> · ≥35%: <b>${share(v=>v>=35)}</b> · &lt;0%: <b class="neg">${share(v=>v<0)}</b>`;
+  const flOut=manQ().noflush?all.filter(e=>manInFlush(e.t)).length:0;
+  document.getElementById('mansum').innerHTML=`Подій: <b>${rows.length}</b> з ${all.length}${flOut?` <span class="muted">(проливи прибрали ${flOut})</span>`:''} · монет: <b>${new Set(rows.map(e=>e.coin)).size}</b> · медіана відкату: <b>${med==null?'—':p1(med)}</b> · ≥21%: <b>${share(v=>v>=21)}</b> · ≥35%: <b>${share(v=>v>=35)}</b> · &lt;0%: <b class="neg">${share(v=>v<0)}</b>`;
   const shown=rows.slice(0,MAN_LIMIT);
   const cell={t:e=>`<td class="l mono">${manDT(e.t)}</td>`,coin:e=>`<td class="l cc" title="Клік — статистика монети, подвійний клік — лише ця монета"><b>${esc(short(e.coin))}</b></td>`,lev:e=>`<td class="lv">${e.lev?esc(e.lev)+'x':'—'}</td>`,
     side:e=>`<td>${sideTag(e.side)}</td>`,sp:e=>`<td class="${e.sp>=15?'sp3':e.sp>=10?'sp2':e.sp>=7?'sp1':''}">${e.sp==null?'—':e.sp.toFixed(2).replace('.',',')+'%'}</td>`,rb:e=>`<td class="${e.rb<0?'neg':e.rb>=35?'pos':''}">${e.rb==null?'—':p1(e.rb)}</td>`};
@@ -164,7 +165,7 @@ function manViewMenu(anchor){
 
 // ---------- Меню колонки ----------
 function manClose(){ const m=document.getElementById('fmenu'); if(m) m.remove(); removeEventListener('pointerdown',manOut,true); removeEventListener('keydown',manEsc,true); }
-function manOut(e){ const m=document.getElementById('fmenu'); if(m&&!m.contains(e.target)&&!e.target.closest('.fbtn,#fvbtn')) manClose(); }
+function manOut(e){ const m=document.getElementById('fmenu'); if(m&&!m.contains(e.target)&&!e.target.closest('.fbtn,#fvbtn,#mqflist')) manClose(); }
 function manEsc(e){ if(e.key==='Escape'){ e.stopPropagation(); manClose(); } }
 function manPop(k,html,anchor,left){
   const m=document.createElement('div'); m.id='fmenu'; m.dataset.k=k; m.innerHTML=html; document.body.appendChild(m);
@@ -176,7 +177,7 @@ function manPop(k,html,anchor,left){
 }
 function manMenu(k,anchor){
   const was=document.getElementById('fmenu'); manClose(); if(was&&was.dataset.k===k) return;
-  MAN_RG=manRange(manQ());
+  MAN_RG=manRange(manQ()); manFlushes();
   const C=manCur(), ty=manType(k), cur=C.f[k]||{}, all=manAll(), cc=cur.cond||{};
   // значення для «за значеннями»: з урахуванням фільтрів інших колонок
   const cnt=new Map(), ord=new Map();
@@ -242,7 +243,7 @@ function manMenu(k,anchor){
 const MAN_PER=[['today','Сьогодні'],['yesterday','Вчора'],['7d','7 днів'],['month','Пот. місяць'],['30d','30 днів'],['all','Усі']];
 const MAN_MON=['Січень','Лютий','Березень','Квітень','Травень','Червень','Липень','Серпень','Вересень','Жовтень','Листопад','Грудень'];
 function manQ(){ const C=manCur(); C.q=C.q||{}; return C.q; }
-function manQOn(){ const q=manCur().q||{}; return !!((q.coin||'').trim()||manNum(q.smin)!=null||manNum(q.smax)!=null||(q.per&&q.per!=='all')); }
+function manQOn(){ const q=manCur().q||{}; return !!((q.coin||'').trim()||manNum(q.smin)!=null||manNum(q.smax)!=null||(q.per&&q.per!=='all')||q.noflush); }
 // «зараз» у тій самій шкалі, що й час подій (київський час, записаний як UTC)
 function manNowK(){ try{ const p=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Kyiv',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).map(x=>[x.type,x.value]));
   return Date.UTC(+p.year,+p.month-1,+p.day,+p.hour,+p.minute,+p.second); }catch(e){ return Date.now()+2*3600000; } }
@@ -258,6 +259,7 @@ function manRange(q){ // [від, до) у мс або null
     '30d':[now-30*DAYMS,Infinity],year:[Date.UTC(Y,0,1),Infinity],'365d':[now-365*DAYMS,Infinity]}[per]||null;
 }
 function manQPass(e,q,rg){
+  if(q.noflush&&manInFlush(e.t)) return false;
   const c=(q.coin||'').trim().toUpperCase();
   if(c){ const cu=e.coin.toUpperCase(); if(!c.split(/[\s,;]+/).filter(Boolean).some(x=>cu.includes(x))) return false; }
   const a=manNum(q.smin), b=manNum(q.smax);
@@ -272,7 +274,7 @@ function manQBar(){
   const cal='<svg viewBox="0 0 16 16" width="14" height="14"><rect x="2" y="3" width="12" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" stroke="currentColor" stroke-width="1.4"/></svg>';
   box.innerHTML=`<div class="mqrow"><label>Монета</label><span class="mqwrap"><input id="mqcoin" type="text" autocomplete="off" spellcheck="false" placeholder="пошук, можна кілька через кому" value="${esc(q.coin||'')}"><div id="mqsug" role="listbox"></div></span>`+
     `<label>Спайк від</label><input id="mqsmin" type="text" inputmode="decimal" placeholder="—" value="${esc(q.smin??'')}"><label>до</label><input id="mqsmax" type="text" inputmode="decimal" placeholder="∞" value="${esc(q.smax??'')}"><span class="muted">%</span>`+
-    (manQOn()?'<button id="mqreset" title="Скинути монету, спайк і період">Скинути</button>':'')+`</div>`+
+    `<span class="mqfl"><button id="mqflush" class="${q.noflush?'on':''}" title="Прибрати зі статистики всі події під час проливів (за 2 хв спайкнуло ${MAN_FLK}+ монет)">${q.noflush?'✓ Проливи прибрано':'Прибрати проливи'}</button><button id="mqflist" title="Список знайдених проливів">${manFlushes().length} ▾</button></span>`+(manQOn()?'<button id="mqreset" title="Скинути монету, спайк і період">Скинути</button>':'')+`</div>`+
     `<div class="mqper">${MAN_PER.map(([v,t])=>`<button data-per="${v}" class="${per===v?'on':''}">${t}</button>`).join('')}`+
     `<span class="mqsep"></span><span class="muted">Свій період</span><button class="mqdt ${per==='custom'&&q.from?'set':''}" title="Вибрати період у календарі">${per==='custom'&&q.from?manKUA(q.from)+' — '+(q.to?manKUA(q.to):'…'):'<span class="ph">з дати — по дату</span>'}${cal}</button></div>`;
   const later=()=>{ clearTimeout(manQDeb); manQDeb=setTimeout(manChanged,250); };
@@ -283,6 +285,8 @@ function manQBar(){
   g('mqsmin').oninput=e=>{ manQ().smin=e.target.value.trim(); later(); };
   g('mqsmax').oninput=e=>{ manQ().smax=e.target.value.trim(); later(); };
   box.querySelectorAll('input').forEach(i=>i.onblur=()=>setTimeout(()=>{ if(!box.contains(document.activeElement)) manQBar(); },0));
+  g('mqflush').onclick=()=>{ const q=manQ(); q.noflush=!q.noflush; manChanged(); };
+  g('mqflist').onclick=e=>{ e.stopPropagation(); manFlushMenu(g('mqflist')); };
   const r=g('mqreset'); if(r) r.onclick=()=>{ manCur().q={}; manChanged(); };
   box.querySelectorAll('[data-per]').forEach(b=>b.onclick=()=>{ const q=manQ(); q.per=b.dataset.per; q.from=''; q.to=''; manChanged(); });
   box.querySelectorAll('.mqdt').forEach(b=>b.onclick=ev=>{ ev.stopPropagation(); manCal(null,b); });
@@ -414,7 +418,7 @@ function manGrpRows(groups){ // [назва, події] → рядки: N, ме
 const manGrpTbl=(title,first,groups,note)=>`<div><h2>${title}${note?` <span class="muted" style="font-weight:400;font-size:12px">${note}</span>`:''}</h2><div class="tw"><table><thead><tr><th class="l">${first}</th><th>N</th><th>Медіана відкату</th><th>≥35%</th><th>&lt;0%</th></tr></thead><tbody>${manGrpRows(groups)||'<tr><td colspan="5" class="muted">немає даних</td></tr>'}</tbody></table></div></div>`;
 
 function manCoinModal(coin){
-  MAN_RG=manRange(manQ());
+  MAN_RG=manRange(manQ()); manFlushes();
   const base=manAll().filter(manPassNoCoin), es=base.filter(e=>e.coin===coin).sort((a,b)=>a.t-b.t);
   if(!es.length){ toast('Під поточні фільтри подій цієї монети немає'); return; }
   const name=short(coin), n=es.length, now=manNowK(), DAYMS=86400000;
@@ -422,6 +426,7 @@ function manCoinModal(coin){
   const q=manQ(), per=(MAN_PER.find(p=>p[0]===(q.per||'all'))||[])[1];
   const fl=[q.per==='custom'?'період '+manKUA(q.from)+' — '+(q.to?manKUA(q.to):'…'):'період: '+(per||'Усі'),
     (manNum(q.smin)!=null||manNum(q.smax)!=null)?'спайк '+(manNum(q.smin)!=null?'від '+manFmt(manNum(q.smin)):'')+(manNum(q.smax)!=null?' до '+manFmt(manNum(q.smax)):'')+'%':'',
+    q.noflush?'без проливів':'',
     ...Object.keys(manCur().f).filter(k=>k!=='coin').map(k=>manTitle(k)+': '+manFDesc(k,manCur().f[k]))].filter(Boolean).join(' · ');
   // ритм
   const gaps=[]; let maxGap=0, maxGapAt=null; for(let i=1;i<n;i++){ const g=es[i].t-es[i-1].t; gaps.push(g); if(g>maxGap){ maxGap=g; maxGapAt=[es[i-1].t,es[i].t]; } }
@@ -466,4 +471,33 @@ function manCoinModal(coin){
   const md=document.getElementById('modal'); md.style.display='flex'; md.scrollTop=0;
   document.getElementById('mclose').onclick=()=>{ md.style.display='none'; };
   md.onclick=e=>{ if(e.target===md) md.style.display='none'; };
+}
+
+// ---------- Проливи: моменти, коли за 2 хв спайкнуло 10+ різних монет (рух усього ринку) ----------
+// Кнопка «Прибрати проливи» (manQ().noflush) викидає всі події цих вікон (±1 хв) зі статистики «Ручного».
+const MAN_FLW=120000, MAN_FLK=10, MAN_FLPAD=60000, MAN_FLGAP=5*60000;
+let MAN_FL={ref:null,w:[]};
+function manFlushes(){
+  const all=manAll(); if(MAN_FL.ref===all) return MAN_FL.w;
+  const ev=all.slice().sort((a,b)=>a.t-b.t), win=new Map(), w=[]; let j=0;
+  for(let i=0;i<ev.length;i++){
+    win.set(ev[i].coin,(win.get(ev[i].coin)||0)+1);
+    while(ev[j].t<ev[i].t-MAN_FLW){ const c=ev[j].coin, k=win.get(c)-1; if(k) win.set(c,k); else win.delete(c); j++; }
+    if(win.size>=MAN_FLK){ const a=ev[j].t, b=ev[i].t, l=w[w.length-1];
+      if(l&&a<=l.b+MAN_FLGAP) l.b=Math.max(l.b,b); else w.push({a,b}); }
+  }
+  for(const x of w){ x.a-=MAN_FLPAD; x.b+=MAN_FLPAD;
+    const inn=ev.filter(e=>e.t>=x.a&&e.t<=x.b); x.n=inn.length; x.coins=new Set(inn.map(e=>e.coin)).size;
+    const L=inn.filter(e=>e.side==='Long').length; x.side=L>=inn.length*0.6?'Long':L<=inn.length*0.4?'Short':'обидві'; }
+  MAN_FL={ref:all,w}; return w;
+}
+function manInFlush(t){ const w=MAN_FL.w; let lo=0, hi=w.length-1;
+  while(lo<=hi){ const m=(lo+hi)>>1; if(t<w[m].a) hi=m-1; else if(t>w[m].b) lo=m+1; else return true; } return false; }
+function manFlushMenu(anchor){
+  const was=document.getElementById('fmenu'); manClose(); if(was&&was.dataset.k==='#flush') return;
+  const w=manFlushes().slice().reverse();
+  const m=manPop('#flush',`<div class="ft">Знайдені проливи · ${w.length}</div>`+
+    `<div class="muted fhint" style="padding:0 6px 4px">Момент, коли за 2 хв спайкнуло ${MAN_FLK}+ різних монет; прибирається вікно ±1 хв. Long — пролив вниз, Short — памп.</div>`+
+    (w.length?`<div class="flist flw">${w.map(x=>`<div class="flr"><span class="mono">(${MAN_WD[new Date(x.a).getUTCDay()]}) ${manDT(x.a+MAN_FLPAD).slice(5,21)}</span><span>${manDur(x.b-x.a)}</span><span>${x.coins} мон.</span><span>${x.n} под.</span><span class="${x.side==='Long'?'pos':x.side==='Short'?'neg':''}">${x.side}</span></div>`).join('')}</div>`
+      :'<div class="muted" style="padding:6px">На цій вкладці проливів не знайдено.</div>'),anchor,true);
 }
