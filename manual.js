@@ -543,3 +543,6 @@ function manFlushMenu(anchor){
     (w.length?`<div class="flist flw">${w.map(x=>row(x,true)).join('')}</div>`:'<div class="muted" style="padding:6px">Проливів не знайдено.</div>')+
     (near.length?`<div class="ft muted" style="margin-top:6px">Схожі сплески — не пролив</div><div class="flist flw">${near.map(x=>row(x,false)).join('')}</div>`:''),anchor,true);
 }
+
+// app.js міг намалювати «Тестовий» до завантаження цього файлу — перемалювати з повними кнопками періоду й календарем
+try{ const pt=document.getElementById('pg-test'); if(pt&&pt.style.display!=='none'&&typeof TLARGS!=='undefined'&&TLARGS&&typeof renderQT==='function') renderQT(...TLARGS); }catch(e){}

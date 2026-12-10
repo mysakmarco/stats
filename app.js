@@ -464,8 +464,10 @@ function render(){
 const QT_DAYS=30, QT_K=5, QT_MIN=3, QT_LO=21, QT_OK=35, QT_HI=40, QT_TOP=50;
 const qtU=r=>{ const x=(Math.max(-50,Math.min(60,r))-QT_LO)/(QT_HI-QT_LO); return ((r<0?-3:r<QT_LO?-1:Math.min(1,x))+x)/2; };
 const QTDEF={smin:{},smax:{},side:'all',lev:{},minN:QT_MIN,top:20,q:'',per:'30d',from:'',to:''};
+// manual.js може завантажитись пізніше за app.js — тоді працюємо без нього, а manual.js сам перемалює сторінку
+const qtPers=()=>typeof MAN_PER!=='undefined'?MAN_PER:[['30d','30 днів'],['all','Усі']], qtKUA=s=>typeof manKUA==='function'?manKUA(s):s.replace('T',' ');
 const qtRange=T=>typeof manRange==='function'?manRange(T):[Date.now()-QT_DAYS*DAY,Infinity];
-function qtPerTxt(T){ if(T.per==='custom'&&T.from) return manKUA(T.from)+' — '+(T.to?manKUA(T.to):'…'); const p=(typeof MAN_PER!=='undefined'?MAN_PER:[]).find(x=>x[0]===T.per); return p?p[1]:'30 днів'; }
+function qtPerTxt(T){ if(T.per==='custom'&&T.from) return qtKUA(T.from)+' — '+(T.to?qtKUA(T.to):'…'); const p=qtPers().find(x=>x[0]===T.per); return p?p[1]:'30 днів'; }
 const QT_CAL={q:()=>qtS(),changed:()=>{ saveSettings(); if(TLARGS) renderQT(...TLARGS); },bar:()=>{ if(TLARGS) renderQT(...TLARGS); }};
 function qtS(){ if(!S.qt||typeof S.qt!=='object') S.qt={}; for(const k in QTDEF) if(!(k in S.qt)) S.qt[k]=structuredClone(QTDEF[k]); return S.qt; }
 let QTSORT={k:'q',d:-1}, qtDeb;
@@ -495,8 +497,8 @@ function qtControls(all){
   box.innerHTML=
    `<div class="ctl-row"><div class="ctl-sec">Дані</div>`+
     `<div class="grp"><label>Спайк</label><span class="muted">від</span><input type="number" data-n="smin" value="${T.smin[TAB]??spikeDef(TAB)}" step="0.5" min="0" style="width:64px"><span class="muted">до</span><input type="number" data-n="smax" value="${+T.smax[TAB]>0?T.smax[TAB]:''}" step="0.5" min="0" placeholder="∞" style="width:64px"><span class="muted">%</span></div>`+
-    `<div class="grp qtper"><label>Період</label>${MAN_PER.map(([v,t])=>btn(T.per===v,t,'p:'+v)).join('')}`+
-    `<button class="mqdt ${T.per==='custom'&&T.from?'set':''}" title="Вибрати період у календарі">${T.per==='custom'&&T.from?manKUA(T.from)+' — '+(T.to?manKUA(T.to):'…'):'<span class="ph">свій період</span>'}<svg viewBox="0 0 16 16" width="14" height="14"><rect x="2" y="3" width="12" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" stroke="currentColor" stroke-width="1.4"/></svg></button></div></div>`+
+    `<div class="grp qtper"><label>Період</label>${qtPers().map(([v,t])=>btn(T.per===v,t,'p:'+v)).join('')}`+
+    `<button class="mqdt ${T.per==='custom'&&T.from?'set':''}" title="Вибрати період у календарі">${T.per==='custom'&&T.from?qtKUA(T.from)+' — '+(T.to?qtKUA(T.to):'…'):'<span class="ph">свій період</span>'}<svg viewBox="0 0 16 16" width="14" height="14"><rect x="2" y="3" width="12" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" stroke="currentColor" stroke-width="1.4"/></svg></button></div></div>`+
    `<div class="ctl-row"><div class="ctl-sec">Фільтри</div>`+
     `<div class="grp"><label>Сторона</label>${SIDES.map(([v,t])=>btn(T.side===v,t,'s:'+v)).join('')}</div>`+
     `<div class="grp"><label>Плече</label>${btn(!sel.size,'Всі','l:')}${levs.map(k=>btn(sel.has(k),esc(k)+'x','l:'+esc(k))).join('')}</div></div>`+
@@ -510,7 +512,7 @@ function qtControls(all){
     else if(!v) T.lev[TAB]=[]; else { sel.has(v)?sel.delete(v):sel.add(v); T.lev[TAB]=[...sel]; }
     saveSettings(); if(TLARGS) renderQT(...TLARGS);
   });
-  box.querySelectorAll('.mqdt').forEach(b=>b.onclick=ev=>{ ev.stopPropagation(); manCal(QT_CAL,b); });
+  box.querySelectorAll('.mqdt').forEach(b=>b.onclick=ev=>{ ev.stopPropagation(); if(typeof manCal==='function') manCal(QT_CAL,b); });
   box.querySelectorAll('input[data-n]').forEach(inp=>inp.oninput=()=>{
     const T=qtS(), k=inp.dataset.n, f=parseFloat(String(inp.value).replace(',','.'));
     if(k==='q') T.q=inp.value; else if(k==='smax') T.smax[TAB]=Number.isFinite(f)?f:0;
