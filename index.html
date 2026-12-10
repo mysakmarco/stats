@@ -72,6 +72,8 @@ nav button.on{background:var(--bg);color:var(--text);border-color:var(--line);fo
 #pages{gap:4px;padding:10px 18px;border-bottom:1px solid var(--line)}
 #pages button{border-radius:9px;border:1px solid transparent;background:transparent;color:var(--muted);padding:7px 16px;font-weight:600}
 #pages button:hover{color:var(--text);background:var(--panel2)}
+#pages #gflush{margin-left:auto;font-weight:600;font-size:12.5px;padding:6px 12px;border-color:var(--line);color:var(--muted)}
+#pages #gflush.on{background:var(--bad);border-color:var(--bad);color:#fff}
 #pages button.on{background:var(--panel2);border-color:var(--line);color:var(--text);top:0}
 /* вкладки типів: підкреслення кольором обраної біржі */
 #tabs{gap:22px;padding:0 18px}
@@ -173,7 +175,7 @@ td.ht{background-image:linear-gradient(color-mix(in srgb,var(--good) var(--a),tr
 td.hb{background-image:linear-gradient(color-mix(in srgb,var(--bad) var(--a),transparent),color-mix(in srgb,var(--bad) var(--a),transparent))}
 :is(#coins,#qt,#mantbl) td.neg .ct,.grid2 td.neg .ct{color:color-mix(in srgb,var(--bad) 55%,var(--dim))}
 /* стан оновлення (верхня панель прихована) */
-.livest2{margin-left:auto;align-self:center;font-size:12px;color:var(--dim2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60%;padding-left:12px}
+.livest2{margin-left:12px;align-self:center;font-size:12px;color:var(--dim2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60%;padding-left:12px}
 .livest2.busy::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--exc);margin-right:7px;vertical-align:1px;animation:mspulse 1s ease-in-out infinite}
 @keyframes mspulse{50%{opacity:.2}}
 
@@ -398,7 +400,7 @@ body.rowresizing{cursor:row-resize;user-select:none}
   Google сам оновлює опубліковану версію при змінах (із затримкою до ~5 хв). Увага: опубліковане посилання може відкрити будь-хто, у кого воно є.
   У розширенні можна спершу спробувати звичайне посилання на таблицю (з адресного рядка): якщо ти увійшов у Google в цьому Chrome і маєш доступ, воно може завантажитись без публікації.</div>
 </div>
-<nav id="pages"><button data-p="table">Моя таблиця</button><button data-p="toplist">TopList</button><button data-p="test">Тестовий</button><button data-p="manual">Ручний</button><span id="livest2" class="livest2"></span></nav>
+<nav id="pages"><button data-p="table">Моя таблиця</button><button data-p="toplist">TopList</button><button data-p="test">Тестовий</button><button data-p="manual">Ручний</button><button id="gflush" title="Прибрати проливи на всіх сторінках (за 2 хв спайкнуло від 4% щонайменше 10% монет біржі, не менше 20)">Проливи: враховано</button><span id="livest2" class="livest2"></span></nav>
 <nav id="tabs"></nav>
 <main>
   <div id="empty">Завантажую таблицю... Якщо дані не з'явились, натисни «Оновити зараз» або відкрий xlsx вручну.</div>
@@ -535,7 +537,7 @@ function show(){let p=location.hash.slice(1); if(!P.includes(p)){ try{p=localSto
 document.querySelectorAll('#pages button').forEach(b=>b.onclick=()=>{ if(location.hash!=='#'+b.dataset.p) location.hash=b.dataset.p; else show(); window.scrollTo(0,0); });
 addEventListener('hashchange',show); show();})();
 </script>
-<script src="app.js?v=20261210a"></script>
-<script src="manual.js?v=20261210d"></script>
+<script src="app.js?v=20261210b"></script>
+<script src="manual.js?v=20261210e"></script>
 </body>
 </html>
