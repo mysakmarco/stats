@@ -40,6 +40,16 @@
   --mtacc:#f0a52a;--coin:#f0a52a;
   --sans:"Inter","Onest",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
 }
+/* тема «MT темний»: темно-синій терміналу MoonTerminal, усе моноширинне, синій акцент */
+:root[data-theme=mtd]{
+  color-scheme:dark;
+  --bg:#0e1524;--panel:#0b111d;--panel2:#131c2e;--line:#1f2a3e;--text:#e4e9f1;--muted:#8592a6;
+  --acc:#3d8bfd;--good:#22c55e;--warn:#f59e0b;--bad:#ef4444;
+  --hov:#142038;--hov2:#172440;--stripe:rgba(120,160,255,.025);--cell:#dfe5ee;--sep:#18223a;--sep2:#26334b;
+  --btnhov:#34445f;--dim:#5f6d84;--dim2:#7584a0;--xm:#8fb4ff;--pre:#cdd6e4;--shadow:rgba(0,0,0,.6);--overlay:rgba(3,8,18,.72);
+  --mtacc:#4c8dff;--coin:#5b9cff;
+  --sans:"JetBrains Mono",ui-monospace,SFMono-Regular,Consolas,monospace;
+}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 var(--sans);font-feature-settings:"tnum" 1}
 header{display:none!important;display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line);background:var(--panel)}
@@ -383,55 +393,59 @@ body.rowresizing{cursor:row-resize;user-select:none}
 #mcal .mwh div.on{background:var(--acc);color:#fff;font-weight:700}
 #mcal .mcb{display:flex;gap:6px;justify-content:flex-end;margin-top:10px}
 /* ===== тема MT: форма елементів ===== */
-:root[data-theme=mt] body{font-size:13px}
-:root[data-theme=mt] :is(button,.btn,select,input[type=number],input[type=text],input[type=datetime-local],input[type=date]){border-radius:3px;font-size:12.5px}
-:root[data-theme=mt] button,:root[data-theme=mt] .btn{background:var(--panel2);border-color:var(--line);color:var(--text);padding:5px 10px}
-:root[data-theme=mt] button:hover{border-color:#4a4a52;background:#1c1c21}
-:root[data-theme=mt] button.on{background:color-mix(in srgb,var(--mtacc) 13%,transparent);border-color:var(--mtacc);color:var(--mtacc)}
-:root[data-theme=mt] button.on[data-v=Long],:root[data-theme=mt] button.on[data-a="s:Long"]{background:color-mix(in srgb,var(--long) 14%,transparent);border-color:var(--long);color:var(--long)}
-:root[data-theme=mt] button.on[data-v=Short],:root[data-theme=mt] button.on[data-a="s:Short"]{background:color-mix(in srgb,var(--short) 14%,transparent);border-color:var(--short);color:var(--short)}
-:root[data-theme=mt] input:focus,:root[data-theme=mt] select:focus{outline:none;border-color:var(--mtacc)}
-:root[data-theme=mt] #exbar{padding:8px 14px;gap:6px;background:var(--bg)}
-:root[data-theme=mt] #exbar .muted{font-family:var(--mono);font-size:10.5px;letter-spacing:1px}
-:root[data-theme=mt] #exbar button{border-radius:3px;padding:6px 12px;font-size:13px;min-width:110px;box-shadow:none}
-:root[data-theme=mt] #exbar button img{width:18px;height:18px;border-radius:4px}
-:root[data-theme=mt] #exbar button:hover{box-shadow:none}
-:root[data-theme=mt] #exbar button.on{box-shadow:0 0 0 1px var(--ex) inset}
-:root[data-theme=mt] #pages{padding:6px 14px;gap:2px;background:var(--panel);align-items:center}
-:root[data-theme=mt] #pages::before{content:"MOON STATS";font:700 12px/1 var(--mono);letter-spacing:1.5px;color:var(--mtacc);margin-right:14px;padding:4px 10px 4px 0;border-right:1px solid var(--line)}
-:root[data-theme=mt] #pages button{border-radius:3px;padding:5px 12px;font-size:12px;text-transform:uppercase;letter-spacing:.6px;font-family:var(--mono);font-weight:600}
-:root[data-theme=mt] #pages button.on{background:color-mix(in srgb,var(--mtacc) 12%,transparent);border-color:color-mix(in srgb,var(--mtacc) 55%,transparent);color:var(--mtacc)}
-:root[data-theme=mt] #pages #gflush{text-transform:none;letter-spacing:0;font-family:var(--sans);font-size:12px}
-:root[data-theme=mt] #pages #gflush.on{background:color-mix(in srgb,var(--bad) 16%,transparent);border-color:var(--bad);color:var(--bad)}
-:root[data-theme=mt] #tabs{gap:18px;padding:0 14px;background:var(--bg)}
-:root[data-theme=mt] #tabs button{font-size:12.5px;padding:9px 2px 7px}
-:root[data-theme=mt] #tabs button.on{border-bottom-color:var(--mtacc);color:var(--mtacc)}
-:root[data-theme=mt] main{padding:10px 14px 40px}
-:root[data-theme=mt] :is(.controls,.card,.list,details,.tw){border-radius:4px}
-:root[data-theme=mt] .controls{padding:9px 12px;gap:10px 18px}
-:root[data-theme=mt] .grp>label{font-size:12px}
-:root[data-theme=mt] .card{padding:8px 14px;background:var(--panel)}
-:root[data-theme=mt] .card .v{font-family:var(--mono);font-size:18px;font-weight:700;letter-spacing:-.3px}
-:root[data-theme=mt] .card .l{font-size:11px}
-:root[data-theme=mt] h2{font-size:12px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);font-family:var(--mono)}
-:root[data-theme=mt] .sum{font-size:12.5px}
-:root[data-theme=mt] .sum b{font-family:var(--mono)}
-:root[data-theme=mt] :is(#coins,#qt,#mantbl){font-family:var(--mono);font-size:calc(12.5px*var(--tz,1))}
-:root[data-theme=mt] :is(#coins,#qt,#mantbl) th{font-family:var(--sans);font-size:calc(11.5px*var(--tz,1));color:var(--dim2);font-weight:500}
-:root[data-theme=mt] :is(#coins,#qt,#mantbl) th.sorted{color:var(--mtacc)}
-:root[data-theme=mt] :is(#coins,#qt) tbody td:nth-child(2),:root[data-theme=mt] #mantbl tbody td.cc{color:var(--coin);font-weight:700}
-:root[data-theme=mt] #mantbl tbody td:nth-child(2){color:var(--cell)}
-:root[data-theme=mt] :is(#coins,#qt,#mantbl) tbody tr:hover td:first-child{box-shadow:inset 2px 0 0 var(--mtacc)}
-:root[data-theme=mt] table:not(:is(#coins,#qt,#mantbl,.settbl)){font-family:var(--mono);font-size:12.5px}
-:root[data-theme=mt] table:not(:is(#coins,#qt,#mantbl)) th{font-family:var(--sans);font-size:11.5px;color:var(--dim2);font-weight:500}
-:root[data-theme=mt] .sd{background:none!important;padding:0;border-radius:0;text-transform:uppercase;font-family:var(--mono);font-weight:700;font-size:.92em;letter-spacing:.3px}
-:root[data-theme=mt] .st{border-radius:3px}
-:root[data-theme=mt] #modal .box{border-radius:5px;background:var(--bg);border-color:#2c2c33}
-:root[data-theme=mt] .toast{border-radius:3px;background:var(--panel2);color:var(--mtacc);border:1px solid var(--mtacc);font-family:var(--mono);font-size:12.5px}
-:root[data-theme=mt] #theme{margin-left:8px;font-size:11.5px;padding:4px 6px}
-:root[data-theme=mt] ::-webkit-scrollbar{width:9px;height:9px}
-:root[data-theme=mt] ::-webkit-scrollbar-thumb{background:#2a2a30;border-radius:4px}
-:root[data-theme=mt] ::-webkit-scrollbar-track{background:var(--bg)}
+:root:is([data-theme=mt],[data-theme=mtd]) body{font-size:13px}
+:root:is([data-theme=mt],[data-theme=mtd]) :is(button,.btn,select,input[type=number],input[type=text],input[type=datetime-local],input[type=date]){border-radius:3px;font-size:12.5px}
+:root:is([data-theme=mt],[data-theme=mtd]) button,:root:is([data-theme=mt],[data-theme=mtd]) .btn{background:var(--panel2);border-color:var(--line);color:var(--text);padding:5px 10px}
+:root:is([data-theme=mt],[data-theme=mtd]) button:hover{border-color:#4a4a52;background:#1c1c21}
+:root:is([data-theme=mt],[data-theme=mtd]) button.on{background:color-mix(in srgb,var(--mtacc) 13%,transparent);border-color:var(--mtacc);color:var(--mtacc)}
+:root:is([data-theme=mt],[data-theme=mtd]) button.on[data-v=Long],:root:is([data-theme=mt],[data-theme=mtd]) button.on[data-a="s:Long"]{background:color-mix(in srgb,var(--long) 14%,transparent);border-color:var(--long);color:var(--long)}
+:root:is([data-theme=mt],[data-theme=mtd]) button.on[data-v=Short],:root:is([data-theme=mt],[data-theme=mtd]) button.on[data-a="s:Short"]{background:color-mix(in srgb,var(--short) 14%,transparent);border-color:var(--short);color:var(--short)}
+:root:is([data-theme=mt],[data-theme=mtd]) input:focus,:root:is([data-theme=mt],[data-theme=mtd]) select:focus{outline:none;border-color:var(--mtacc)}
+:root:is([data-theme=mt],[data-theme=mtd]) #exbar{padding:8px 14px;gap:6px;background:var(--bg)}
+:root:is([data-theme=mt],[data-theme=mtd]) #exbar .muted{font-family:var(--mono);font-size:10.5px;letter-spacing:1px}
+:root:is([data-theme=mt],[data-theme=mtd]) #exbar button{border-radius:3px;padding:6px 12px;font-size:13px;min-width:110px;box-shadow:none}
+:root:is([data-theme=mt],[data-theme=mtd]) #exbar button img{width:18px;height:18px;border-radius:4px}
+:root:is([data-theme=mt],[data-theme=mtd]) #exbar button:hover{box-shadow:none}
+:root:is([data-theme=mt],[data-theme=mtd]) #exbar button.on{box-shadow:0 0 0 1px var(--ex) inset}
+:root:is([data-theme=mt],[data-theme=mtd]) #pages{padding:6px 14px;gap:2px;background:var(--panel);align-items:center}
+:root:is([data-theme=mt],[data-theme=mtd]) #pages::before{content:"MOON STATS";font:700 12px/1 var(--mono);letter-spacing:1.5px;color:var(--mtacc);margin-right:14px;padding:4px 10px 4px 0;border-right:1px solid var(--line)}
+:root:is([data-theme=mt],[data-theme=mtd]) #pages button{border-radius:3px;padding:5px 12px;font-size:12px;text-transform:uppercase;letter-spacing:.6px;font-family:var(--mono);font-weight:600}
+:root:is([data-theme=mt],[data-theme=mtd]) #pages button.on{background:color-mix(in srgb,var(--mtacc) 12%,transparent);border-color:color-mix(in srgb,var(--mtacc) 55%,transparent);color:var(--mtacc)}
+:root:is([data-theme=mt],[data-theme=mtd]) #pages #gflush{text-transform:none;letter-spacing:0;font-family:var(--sans);font-size:12px}
+:root:is([data-theme=mt],[data-theme=mtd]) #pages #gflush.on{background:color-mix(in srgb,var(--bad) 16%,transparent);border-color:var(--bad);color:var(--bad)}
+:root:is([data-theme=mt],[data-theme=mtd]) #tabs{gap:18px;padding:0 14px;background:var(--bg)}
+:root:is([data-theme=mt],[data-theme=mtd]) #tabs button{font-size:12.5px;padding:9px 2px 7px}
+:root:is([data-theme=mt],[data-theme=mtd]) #tabs button.on{border-bottom-color:var(--mtacc);color:var(--mtacc)}
+:root:is([data-theme=mt],[data-theme=mtd]) main{padding:10px 14px 40px}
+:root:is([data-theme=mt],[data-theme=mtd]) :is(.controls,.card,.list,details,.tw){border-radius:4px}
+:root:is([data-theme=mt],[data-theme=mtd]) .controls{padding:9px 12px;gap:10px 18px}
+:root:is([data-theme=mt],[data-theme=mtd]) .grp>label{font-size:12px}
+:root:is([data-theme=mt],[data-theme=mtd]) .card{padding:8px 14px;background:var(--panel)}
+:root:is([data-theme=mt],[data-theme=mtd]) .card .v{font-family:var(--mono);font-size:18px;font-weight:700;letter-spacing:-.3px}
+:root:is([data-theme=mt],[data-theme=mtd]) .card .l{font-size:11px}
+:root:is([data-theme=mt],[data-theme=mtd]) h2{font-size:12px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);font-family:var(--mono)}
+:root:is([data-theme=mt],[data-theme=mtd]) .sum{font-size:12.5px}
+:root:is([data-theme=mt],[data-theme=mtd]) .sum b{font-family:var(--mono)}
+:root:is([data-theme=mt],[data-theme=mtd]) :is(#coins,#qt,#mantbl){font-family:var(--mono);font-size:calc(12.5px*var(--tz,1))}
+:root:is([data-theme=mt],[data-theme=mtd]) :is(#coins,#qt,#mantbl) th{font-family:var(--sans);font-size:calc(11.5px*var(--tz,1));color:var(--dim2);font-weight:500}
+:root:is([data-theme=mt],[data-theme=mtd]) :is(#coins,#qt,#mantbl) th.sorted{color:var(--mtacc)}
+:root:is([data-theme=mt],[data-theme=mtd]) :is(#coins,#qt) tbody td:nth-child(2),:root:is([data-theme=mt],[data-theme=mtd]) #mantbl tbody td.cc{color:var(--coin);font-weight:700}
+:root:is([data-theme=mt],[data-theme=mtd]) #mantbl tbody td:nth-child(2){color:var(--cell)}
+:root:is([data-theme=mt],[data-theme=mtd]) :is(#coins,#qt,#mantbl) tbody tr:hover td:first-child{box-shadow:inset 2px 0 0 var(--mtacc)}
+:root:is([data-theme=mt],[data-theme=mtd]) table:not(:is(#coins,#qt,#mantbl,.settbl)){font-family:var(--mono);font-size:12.5px}
+:root:is([data-theme=mt],[data-theme=mtd]) table:not(:is(#coins,#qt,#mantbl)) th{font-family:var(--sans);font-size:11.5px;color:var(--dim2);font-weight:500}
+:root:is([data-theme=mt],[data-theme=mtd]) .sd{background:none!important;padding:0;border-radius:0;text-transform:uppercase;font-family:var(--mono);font-weight:700;font-size:.92em;letter-spacing:.3px}
+:root:is([data-theme=mt],[data-theme=mtd]) .st{border-radius:3px}
+:root:is([data-theme=mt],[data-theme=mtd]) #modal .box{border-radius:5px;background:var(--bg);border-color:#2c2c33}
+:root:is([data-theme=mt],[data-theme=mtd]) .toast{border-radius:3px;background:var(--panel2);color:var(--mtacc);border:1px solid var(--mtacc);font-family:var(--mono);font-size:12.5px}
+:root:is([data-theme=mt],[data-theme=mtd]) #theme{margin-left:8px;font-size:11.5px;padding:4px 6px}
+:root:is([data-theme=mt],[data-theme=mtd]) ::-webkit-scrollbar{width:9px;height:9px}
+:root:is([data-theme=mt],[data-theme=mtd]) ::-webkit-scrollbar-thumb{background:#2a2a30;border-radius:4px}
+:root:is([data-theme=mt],[data-theme=mtd]) ::-webkit-scrollbar-track{background:var(--bg)}
+:root[data-theme=mtd] #pages::before{color:var(--mtacc)}
+:root[data-theme=mtd] #exbar,:root[data-theme=mtd] #tabs{background:var(--panel)}
+:root[data-theme=mtd] #pages button{font-weight:700}
+:root[data-theme=mtd] .card .l,:root[data-theme=mtd] .grp>label{letter-spacing:0}
 </style>
 </head>
 <body>
@@ -461,7 +475,7 @@ body.rowresizing{cursor:row-resize;user-select:none}
   Google сам оновлює опубліковану версію при змінах (із затримкою до ~5 хв). Увага: опубліковане посилання може відкрити будь-хто, у кого воно є.
   У розширенні можна спершу спробувати звичайне посилання на таблицю (з адресного рядка): якщо ти увійшов у Google в цьому Chrome і маєш доступ, воно може завантажитись без публікації.</div>
 </div>
-<nav id="pages"><button data-p="table">Моя таблиця</button><button data-p="toplist">TopList</button><button data-p="test">Тестовий</button><button data-p="manual">Ручний</button><span class="mqfl" id="gflwrap"><button id="gflush" title="Прибрати проливи на всіх сторінках (за 2 хв спайкнуло від 4% щонайменше 10% монет біржі, не менше 20)">Проливи: враховано</button><button id="gflist" title="Список знайдених проливів">▾</button></span><span id="livest2" class="livest2"></span><select id="theme" title="Вигляд сайту"><option value="mt">Вигляд: MT</option><option value="dark">Вигляд: темний</option><option value="black">Вигляд: чорний</option><option value="light">Вигляд: світлий</option></select></nav>
+<nav id="pages"><button data-p="table">Моя таблиця</button><button data-p="toplist">TopList</button><button data-p="test">Тестовий</button><button data-p="manual">Ручний</button><span class="mqfl" id="gflwrap"><button id="gflush" title="Прибрати проливи на всіх сторінках (за 2 хв спайкнуло від 4% щонайменше 10% монет біржі, не менше 20)">Проливи: враховано</button><button id="gflist" title="Список знайдених проливів">▾</button></span><span id="livest2" class="livest2"></span><select id="theme" title="Вигляд сайту"><option value="mt">Вигляд: MT</option><option value="mtd">Вигляд: MT темний</option><option value="dark">Вигляд: темний</option><option value="black">Вигляд: чорний</option><option value="light">Вигляд: світлий</option></select></nav>
 <nav id="tabs"></nav>
 <main>
   <div id="empty">Завантажую таблицю... Якщо дані не з'явились, натисни «Оновити зараз» або відкрий xlsx вручну.</div>
@@ -597,7 +611,7 @@ function show(){let p=location.hash.slice(1); if(!P.includes(p)){ try{p=localSto
 document.querySelectorAll('#pages button[data-p]').forEach(b=>b.onclick=()=>{ if(location.hash!=='#'+b.dataset.p) location.hash=b.dataset.p; else show(); window.scrollTo(0,0); });
 addEventListener('hashchange',show); show();})();
 </script>
-<script src="app.js?v=20261210f"></script>
-<script src="manual.js?v=20261210i"></script>
+<script src="app.js?v=20261210g"></script>
+<script src="manual.js?v=20261210j"></script>
 </body>
 </html>
