@@ -1,0 +1,43 @@
+name: backtest
+# Бектест скрінера на історії (screener/backtest/bt.mjs).
+# Працює ЛИШЕ в гілці claude/backtest; main і бот скрінера не чіпає.
+# Результати комітяться в results/ цієї ж гілки (коміт від GITHUB_TOKEN новий запуск не викликає).
+on:
+  push:
+    branches: [claude/backtest]
+    paths-ignore: ["results/**"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: backtest
+  cancel-in-progress: true
+jobs:
+  run:
+    if: github.ref == 'refs/heads/claude/backtest'
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/cache@v4
+        with:
+          path: data-cache
+          key: klines-5m-${{ github.run_id }}
+          restore-keys: klines-5m-
+      - name: Backtest
+        run: |
+          mkdir -p results
+          set -o pipefail
+          node screener/backtest/bt.mjs --from 2026-06-01 --to 2026-12-14 --out results --data data-cache 2>&1 | tee results/log.txt
+      - name: Commit results
+        if: always()
+        run: |
+          git config user.name "backtest-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add results
+          git commit -m "backtest results $(date -u +%Y-%m-%dT%H:%MZ)" || exit 0
+          git pull --rebase -q origin claude/backtest || true
+          git push origin HEAD:claude/backtest
