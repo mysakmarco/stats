@@ -150,9 +150,6 @@ summary{cursor:pointer;font-weight:600}
 .mk{display:inline-block;width:1.05em;height:.95em;margin-left:5px;vertical-align:-.1em;line-height:0}
 .mk svg{width:100%;height:100%;display:block}
 .mk.y{color:#ffcc1a}.mk.r{color:#e5383b}
-/* назва монети — кольором попередження */
-.mkn.r{color:#ff4d4f!important}.mkn.y{color:#ffe81a!important}
-:root[data-theme=light] .mkn.r{color:#cf2e2e!important}:root[data-theme=light] .mkn.y{color:#8f6400!important}
 .note .mk{margin-left:0}
 #mmk:empty{display:none}
 #mmk{display:flex;flex-wrap:wrap;gap:4px 18px;margin:0 0 10px;font-size:13px}
@@ -634,8 +631,8 @@ function show(){let p=location.hash.slice(1); if(!P.includes(p)){ try{p=localSto
 document.querySelectorAll('#pages button[data-p]').forEach(b=>b.onclick=()=>{ if(location.hash!=='#'+b.dataset.p) location.hash=b.dataset.p; else show(); window.scrollTo(0,0); });
 addEventListener('hashchange',show); show();})();
 </script>
-<script src="marks.js?v=20261217c"></script>
-<script src="app.js?v=20261217f"></script>
-<script src="manual.js?v=20261217d"></script>
+<script src="marks.js?v=20261217b"></script>
+<script src="app.js?v=20261217e"></script>
+<script src="manual.js?v=20261217c"></script>
 </body>
 </html>
