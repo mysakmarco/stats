@@ -86,6 +86,9 @@ function coinMarks(coin){
   return out; }
 const mkSvg=c=>`<svg viewBox="0 0 20 18" aria-hidden="true"><path d="M10 2 18.2 16.2H1.8Z" fill="currentColor" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/><path d="M10 6.4v5" stroke="${c==='r'?'#fff':'#17130a'}" stroke-width="2.1" stroke-linecap="round"/><circle cx="10" cy="14.4" r="1.25" fill="${c==='r'?'#fff':'#17130a'}"/></svg>`;
 const marksHtml=coin=>coinMarks(coin).map(([c,t])=>`<span class="mk ${c}" role="img" aria-label="${esc(t)}" title="${esc(t)}">${mkSvg(c)}</span>`).join('');
+// назва монети кольором попередження (є і червоне, і жовте — червоне важливіше) + значки
+const coinTint=(coin,html,tag='b')=>{ const c=(coinMarks(coin)[0]||[])[0]; return `<${tag}${c?` class="mkn ${c}"`:''}>${html}</${tag}>`; };
+const coinName=coin=>coinTint(coin,esc(short(coin)))+marksHtml(coin);
 const marksLine=coin=>coinMarks(coin).map(([c,t])=>`<span class="mkl"><span class="mk ${c}">${mkSvg(c)}</span>${esc(t)}</span>`).join('');
 function marksNote(){ const X=MKS[typeof EXCH!=='undefined'?EXCH:'']||{};
   return `<br><span class="mk y">${mkSvg('y')}</span> зміна плеча (2 тижні) · <span class="mk r">${mkSvg('r')}</span> делістинг (від оголошення) або лістинг / релістинг (2 тижні)`+

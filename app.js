@@ -347,7 +347,7 @@ function coinView(){
   const ls=(x,n)=>{ const k=x?x.n:0; return `${Math.round(100*k/n)}%<span class="ct"> (${k})</span>`; };
   const MAIN=mainCols();
   const cell={
-    rank:r=>`<td class="rk">${r.rank}</td>`, coin:r=>`<td class="l"><b>${esc(short(r.coin))}</b>${marksHtml(r.coin)}</td>`, n:r=>`<td>${r.m.n}</td>`,
+    rank:r=>`<td class="rk">${r.rank}</td>`, coin:r=>`<td class="l">${coinName(r.coin)}</td>`, n:r=>`<td>${r.m.n}</td>`,
     med:r=>`<td>${p1(r.m.med)}</td>`, cv:r=>`<td>${cvs(r.m.cv)}</td>`, neg:r=>hcell(r.m.neg,r.m.n,r.m.neg?'neg':'',true),
     g0:r=>hcell(r.m.g0,r.m.n), g19:r=>hcell(r.m.g19,r.m.n), g35:r=>hcell(r.m.g35,r.m.n), g50:r=>hcell(r.m.g50,r.m.n),
     min:r=>`<td class="${r.m.min<0?'neg':'pos'}">${sg(r.m.min)}</td>`, e:r=>`<td class="${r.m.e<0?'neg':''}">${sg2(r.m.e)}</td>`,
@@ -545,7 +545,7 @@ function renderQT(all,last,keepCtl){
   const kf={coin:r=>r.coin,q:r=>r.q,n:r=>r.m.n,spm:r=>r.spm,med:r=>r.m.med,mean:r=>r.m.mean,cv:r=>r.m.cv??99,z0:r=>r.z[0]/r.m.n,z1:r=>r.z[1]/r.m.n,z2:r=>r.z[2]/r.m.n,z3:r=>r.z[3]/r.m.n,z4:r=>r.z[4]/r.m.n,
     min:r=>r.m.min,pnl:r=>r.pnl,pnla:r=>r.pnl/r.m.n,L:r=>r.L/r.m.n,S:r=>r.S/r.m.n}[QTSORT.k];
   const pc=(k,n)=>`<td>${Math.round(100*k/n)}%<span class="ct"> (${k})</span></td>`, pr=v=>`<td class="${v<0?'neg':'pos'}">${sg2(v)}%</td>`;
-  const cell={rank:(r,i)=>`<td class="rk">${i+1}</td>`,coin:r=>`<td class="l"><b>${esc(short(r.coin))}</b>${marksHtml(r.coin)}</td>`,q:r=>`<td title="Q ${sg2(r.q)}"><b>${Math.round(r.v)}</b></td>`,lev:r=>`<td class="lv">${esc(r.lev)}</td>`,
+  const cell={rank:(r,i)=>`<td class="rk">${i+1}</td>`,coin:r=>`<td class="l">${coinName(r.coin)}</td>`,q:r=>`<td title="Q ${sg2(r.q)}"><b>${Math.round(r.v)}</b></td>`,lev:r=>`<td class="lv">${esc(r.lev)}</td>`,
     n:r=>`<td>${r.m.n}</td>`,spm:r=>`<td>${p1(r.spm)}</td>`,med:r=>`<td>${p1(r.m.med)}</td>`,mean:r=>`<td>${p1(r.m.mean)}</td>`,cv:r=>`<td>${cvs(r.m.cv)}</td>`,
     z0:r=>hcell(r.z[0],r.m.n,r.z[0]?'neg':'',true),z1:r=>hcell(r.z[1],r.m.n,r.z[1]?'neg':'',true),z2:r=>pc(r.z[2],r.m.n),z3:r=>hcell(r.z[3],r.m.n),z4:r=>hcell(r.z[4],r.m.n),
     min:r=>`<td class="${r.m.min<0?'neg':'pos'}">${sg(r.m.min)}</td>`,pnl:r=>pr(r.pnl),pnla:r=>pr(r.pnl/r.m.n),L:r=>pc(r.L,r.m.n),S:r=>pc(r.S,r.m.n)};
@@ -664,7 +664,7 @@ function renderTL(all,last,keepCtl){
   document.getElementById('tltitle').textContent=`TopList (profit / hypLoss) — показано ${view.length}${topN&&sorted.length>topN?' (топ '+topN+')':''}; пройшли ${okN} з ${R.rows.length} пар монета+сторона`;
   const f2=x=>x.toFixed(2).replace('.',',');
   const cols=[['#','#',''],['coin','Монета','l'],['side','Сторона','l'],['count','Угод',''],['wins','Win ≥'+TLC.win+'%',''],['maxSp','Max спайк',''],['profit','Σ profit',''],['hl','Σ hypLoss',''],['ratio','Ratio','']].concat(showAll?[['ok','Пройшла','l']]:[]);
-  const cell={'#':(r,i)=>i+1,coin:r=>`<b>${esc(short(r.coin))}</b>${marksHtml(r.coin)}`,side:r=>sideTag(r.side),count:r=>r.count,wins:r=>`${Math.round(100*r.wins/r.count)}% (${r.wins})`,maxSp:r=>p1(r.maxSp),
+  const cell={'#':(r,i)=>i+1,coin:r=>`${coinName(r.coin)}`,side:r=>sideTag(r.side),count:r=>r.count,wins:r=>`${Math.round(100*r.wins/r.count)}% (${r.wins})`,maxSp:r=>p1(r.maxSp),
     profit:r=>f2(r.profit),hl:r=>r.hl<TLC.lossFloor?`<span title="фактично ${f2(r.hl)}, підставлено ${TLC.lossFloor}">${f2(r.hlUsed)}*</span>`:f2(r.hlUsed),
     ratio:r=>`<span class="${r.ratio>=TLC.minRatio?'pos':'neg'}">${f2(r.ratio)}</span>`,ok:r=>r.ok?'<span class="st top">так</span>':'<span class="st bl">ні</span>'};
   document.getElementById('tl').innerHTML=`<thead><tr>${cols.map(([k,t,cl])=>`<th class="${cl} ${TLSORT.k===k?'sorted':''}" data-k="${k}">${t}${TLSORT.k===k?(TLSORT.d<0?' ↓':' ↑'):''}</th>`).join('')}</tr></thead><tbody>`+
@@ -760,7 +760,7 @@ function coinModalFill(coin,keep){
   };
   const pl={all:'весь час',today:'сьогодні',yesterday:'вчора','7d':'7 днів','30d':'30 днів'}[MQ.per]||manKUA(MQ.from)+' — '+(MQ.to?manKUA(MQ.to):'…');
   const flt=[`спайки ${(smax>0?`${smin}–${smax}%`:`від ${smin}%`).replace(/\./g,',')}`,S.side!=='all'?S.side:'',levSet.size?'плече '+[...levSet].map(x=>x+'x').join(', '):'',pl,MQ.noflush?'без проливів':''].filter(Boolean).join(' · ');
-  document.getElementById('mttl').innerHTML=`${esc(coin)} · ${esc(TAB)} · ${esc(flt)} <span class="muted" style="font-weight:400;font-size:13px">подій: ${es.length}${flOut?` · прибрано ${flOut}`:''}</span>`;
+  document.getElementById('mttl').innerHTML=`${coinTint(coin,esc(coin),'span')} · ${esc(TAB)} · ${esc(flt)} <span class="muted" style="font-weight:400;font-size:13px">подій: ${es.length}${flOut?` · прибрано ${flOut}`:''}</span>`;
   document.getElementById('mmk').innerHTML=marksLine(coin);
   // той самий рядок, що й у головній таблиці (ті самі видимі колонки)
   document.getElementById('msumw').style.display=es.length?'':'none';
