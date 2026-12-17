@@ -97,13 +97,15 @@ function renderMan(){
   const share=f=>rb.length?Math.round(100*rb.filter(f).length/rb.length)+'%':'—';
   const flOut=S.noflush&&typeof LAST!=='undefined'&&LAST&&LAST.c?LAST.c.rmFl||0:0;
   document.getElementById('mansum').innerHTML=`Подій: <b>${rows.length}</b> з ${all.length}${flOut?` <span class="muted">(проливи прибрали ${flOut})</span>`:''} · монет: <b>${new Set(rows.map(e=>e.coin)).size}</b> · медіана відкату: <b>${med==null?'—':p1(med)}</b> · ≥21%: <b>${share(v=>v>=21)}</b> · ≥35%: <b>${share(v=>v>=35)}</b> · &lt;0%: <b class="neg">${share(v=>v<0)}</b>`;
+  // подія, відкрита з вікна монети: має бути серед показаних рядків
+  if(MAN_HIT){ const i=rows.findIndex(e=>manKey(e)===MAN_HIT); if(i>=MAN_LIMIT) MAN_LIMIT=Math.ceil((i+1)/MAN_STEP)*MAN_STEP; }
   const shown=rows.slice(0,MAN_LIMIT);
   const cell={t:e=>`<td class="l mono">${manDT(e.t)}</td>`,coin:e=>`<td class="l cc" title="Клік — статистика монети, подвійний клік — лише ця монета"><b>${esc(short(e.coin))}</b></td>`,lev:e=>`<td class="lv">${e.lev?esc(e.lev)+'x':'—'}</td>`,
     side:e=>`<td>${sideTag(e.side)}</td>`,sp:e=>`<td class="${e.sp>=15?'sp3':e.sp>=10?'sp2':e.sp>=7?'sp1':''}">${e.sp==null?'—':e.sp.toFixed(2).replace('.',',')+'%'}</td>`,rb:e=>`<td class="${e.rb<0?'neg':e.rb>=35?'pos':''}">${e.rb==null?'—':p1(e.rb)}</td>`};
   const ico=on=>on?'<svg viewBox="0 0 16 16" width="12" height="12"><path d="M2 3h12l-4.6 5.6V13l-2.8 1.4V8.6z" fill="currentColor"/></svg>'
     :'<svg viewBox="0 0 16 16" width="12" height="12"><path d="M2 4h12M4.5 8h7M7 12h2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
   box.innerHTML=`<thead><tr><th class="rk">#</th>${MAN_COLS.map(([ck,t,,cl])=>`<th class="${cl} ${k===ck?'sorted':''}" data-k="${ck}">${t}${k===ck?(d<0?' ↓':' ↑'):''}<span class="fbtn${C.f[ck]?' on':''}" data-f="${ck}" title="${C.f[ck]?'Фільтр: '+esc(manFDesc(ck,C.f[ck])):'Фільтр і сортування'}">${ico(!!C.f[ck])}</span></th>`).join('')}</tr></thead><tbody>`+
-    shown.map((e,i)=>`<tr data-c="${esc(e.coin)}"><td class="rk">${i+1}</td>${MAN_COLS.map(([ck])=>cell[ck](e)).join('')}</tr>`).join('')+'</tbody>';
+    shown.map((e,i)=>`<tr data-c="${esc(e.coin)}"${MAN_HIT&&manKey(e)===MAN_HIT?' class="hit"':''}><td class="rk">${i+1}</td>${MAN_COLS.map(([ck])=>cell[ck](e)).join('')}</tr>`).join('')+'</tbody>';
   box.querySelectorAll('th[data-k]').forEach(th=>th.onclick=()=>{ const ck=th.dataset.k, s=manCur().s; manCur().s=s.k===ck?{k:ck,d:-s.d}:{k:ck,d:manType(ck)==='text'?1:-1}; manChanged(); });
   box.querySelectorAll('.fbtn').forEach(b=>b.onclick=ev=>{ ev.stopPropagation(); manMenu(b.dataset.f,b); });
   // клік по монеті — вікно статистики монети; подвійний клік по монеті — фільтр «лише ця монета» (ще раз — зняти)
@@ -118,6 +120,19 @@ function renderMan(){
   document.getElementById('mancopy').onclick=()=>copy([...new Set(rows.map(e=>e.coin))].join(','));
 }
 function manChanged(){ MAN_LIMIT=MAN_STEP; manSave(); renderMan(); }
+
+// перехід з вікна монети «Моєї таблиці» до конкретної події: тимчасовий фільтр «лише ця монета», рядок підсвічено.
+// Збережені режими фільтра не змінюються — відкритий режим просто закривається.
+let MAN_HIT='';
+const manKey=e=>[e.coin,e.t,e.side,e.lev,e.sp,e.rb].join('|');
+function manGoEvent(e){
+  const key=manKey(e);
+  if(!manAll().some(x=>manKey(x)===key)){ toast('Цієї події немає в «Ручному»: вона раніша за «Дані з дати»'); return; }
+  document.getElementById('modal').style.display='none'; window._lastCoin=null;
+  MAN.view=''; MAN.f={coin:{v:[short(e.coin)]}}; MAN.q={}; MAN.s={k:'t',d:-1}; MAN_HIT=key; MAN_LIMIT=MAN_STEP; manSave();
+  const go=()=>{ renderMan(); const tr=document.querySelector('#mantbl tr.hit'); if(tr) tr.scrollIntoView({block:'center'}); };
+  if(location.hash==='#manual') go(); else { addEventListener('hashchange',go,{once:true}); location.hash='manual'; }
+}
 
 // ---------- Режими фільтра (як у Google Таблицях) ----------
 function manNewName(base){ const names=new Set(Object.values(MAN.views).map(v=>v.name)); let i=1; while(names.has(base+' '+i)) i++; return base+' '+i; }

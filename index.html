@@ -146,6 +146,13 @@ summary{cursor:pointer;font-weight:600}
 .set input[type=text]{width:100%}
 #modal{position:fixed;inset:0;background:var(--overlay);display:none;align-items:flex-start;justify-content:center;padding:30px 12px;overflow:auto;z-index:5}
 #modal .box{background:var(--bg);border:1px solid var(--line);border-radius:12px;max-width:1150px;width:100%;padding:16px 18px}
+/* вікно монети «Моєї таблиці»: список усіх подій */
+#modal .box:has(.evtw:not(.wide)){max-width:860px}
+.evtw{max-height:calc(100vh - 190px)}
+.evtbl thead th{z-index:1}
+#modal #mbox .evl{background:none!important;border:none;border-radius:0;min-height:0;height:auto;padding:0!important;font:inherit;color:var(--exc)!important;cursor:pointer;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--exc) 45%,transparent);text-underline-offset:3px}
+#modal #mbox .evl:hover{text-decoration-color:currentColor}
+#mantbl tbody tr.hit td{background-color:color-mix(in srgb,var(--exc) 24%,var(--panel))!important}
 .note{color:var(--muted);font-size:12.5px;margin-top:6px}
 .warn{color:var(--warn)}
 #empty{padding:50px 10px;text-align:center;color:var(--muted)}
@@ -611,7 +618,7 @@ function show(){let p=location.hash.slice(1); if(!P.includes(p)){ try{p=localSto
 document.querySelectorAll('#pages button[data-p]').forEach(b=>b.onclick=()=>{ if(location.hash!=='#'+b.dataset.p) location.hash=b.dataset.p; else show(); window.scrollTo(0,0); });
 addEventListener('hashchange',show); show();})();
 </script>
-<script src="app.js?v=20261210g"></script>
-<script src="manual.js?v=20261210j"></script>
+<script src="app.js?v=20261217a"></script>
+<script src="manual.js?v=20261217a"></script>
 </body>
 </html>

@@ -684,42 +684,46 @@ function tbl(title,first,groups){
       return `<tr><td>${i}</td><td class="l">${nm==='Long'||nm==='Short'?sideTag(nm):esc(nm)}</td><td data-g="1">${m.n}</td><td>${p1(m.med)}</td><td>${cvs(m.cv)}</td>${hcell(m.neg,m.n,m.neg?'neg':'',true).replace('<td','<td data-g="1"')}${hcell(m.g0,m.n)}${hcell(m.g19,m.n)}${hcell(m.g35,m.n)}${hcell(m.g50,m.n)}<td data-g="1" class="${m.min<0?'neg':'pos'}">${sg(m.min)}</td><td class="${m.e<0?'neg':''}">${sg2(m.e)}</td></tr>`;}).join('')+'</tbody></table></div></div>';
 }
 
+// Вікно монети «Моєї таблиці»: усі події монети за весь час, клік по заголовку — сортування, клік по даті — ця подія в «Ручному»
+let EVSORT={k:'t',d:-1};
+const levNum=e=>{ const v=parseFloat(String(e.lev??'').replace(',','.')); return v>0?v:null; };
 function coinModal(coin){
-  window._lastCoin=coin;
-  const {ev,smin,smax,last,from,days}=LAST; const es=ev.filter(e=>e.coin===coin).sort((a,b)=>b.t-a.t);
-  if(!es.length) return;
-  const m=metrics(es.map(e=>e.rb));
-  const g=[['Усі',es]]; for(const s of ['Long','Short']){ const x=es.filter(e=>e.side===s); if(x.length) g.push([s,x]); }
-  const edges=bucketEdges(TAB,smin,smax); const bg=[];
-  for(let i=0;i<edges.length;i++){ const a=edges[i], b=i+1<edges.length?edges[i+1]:(smax>0?smax:Infinity); bg.push([(b===Infinity?`${a}%+`:`${a}–${b}%`).replace(/\./g,','),es.filter(e=>e.sp>=a&&e.sp<b)]); }
-  const first=es[es.length-1].t; const monthly=(last-first)/DAY>31; const by=new Map();
-  for(const e of es){ const d=new Date(e.t); const k=monthly?d.getUTCFullYear()*100+d.getUTCMonth()+1:Math.floor(e.t/DAY); (by.get(k)||by.set(k,[]).get(k)).push(e); }
-  const dg=[...by.keys()].sort((a,b)=>a-b).map(k=>[monthly?`${pad(k%100)}.${Math.floor(k/100)}`:fD(k*DAY),by.get(k)]);
-  const worst=es.slice().sort((a,b)=>a.rb-b.rb).slice(0,5);
-  // останні 15 подій монети — з тими ж фільтрами (спайк від/до, сторона, плече), але без обмеження періоду
+  const md=document.getElementById('modal'), box=document.getElementById('mbox');
+  const {smin,smax}=LAST;
+  // фільтри сторінки (спайк від/до, сторона, плече, проливи) діють, період — ні
   const cf=parseDt(S.cutFrom), ct=parseDt(S.cutTo);
   const levSet=new Set(((S.lev||{})[TAB]||[]).map(String));
-  const recent=CACHE[TAB].ev.filter(e=>e.coin===coin&&!(cf!=null&&ct!=null&&e.t>=cf&&e.t<=ct)&&e.sp>=smin&&(!(smax>0)||e.sp<smax)&&(S.side==='all'||e.side===S.side)&&(!levSet.size||levSet.has(String(e.lev)))&&!(S.noflush&&typeof manInFlush==='function'&&manInFlush(e.t))).sort((a,b)=>b.t-a.t).slice(0,15);
-  const XS=xSel(), XALL=(CACHE[TAB].xcols||[]);
-  const xh=XS.map(c=>`<th>${esc(c.label)}</th>`).join('');
-  const evRows=a=>a.map(e=>`<tr><td class="l">${fDT(e.t)}</td><td class="l">${sideTag(e.side)}</td><td>${e.lev?e.lev+'x':'—'}</td><td>${p1(e.sp)}</td><td class="${e.rb<(+S.negT||0)?'neg':e.rb>=S.good?'pos':''}">${p1(e.rb)}</td>${XS.map(c=>{const v=e.x?e.x[XALL.indexOf(c)]:null; return `<td>${fx(v,c.pct)}</td>`;}).join('')}</tr>`).join('');
-  document.getElementById('mbox').innerHTML=
-    `<div style="display:flex;justify-content:space-between;align-items:center"><h2 style="font-size:18px">${esc(coin)} · ${esc(TAB)} · спайки ${(smax>0?`${smin}–${smax}%`:`від ${smin}%`).replace(/\./g,',')} · ${days>0?days+' дн.':'весь період'}</h2><button id="mclose">Закрити</button></div>`+
-    `<div class="cards">${[[m.n,'подій'],[p1(m.med),'медіана'],[cvs(m.cv),'CV'],[P(m.neg,m.n),lNeg()],[P(m.g0,m.n),lG0()],[P(m.g19,m.n),lGood()],[P(m.g35,m.n),lG35()],[P(m.g50,m.n),lG50()],[sg(m.min),'мінімум'],[sg2(m.e),'E']].map(([v,l])=>`<div class="card"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('')}</div>`+
-    (()=>{ const ad=advStats(es,days>0?days:Math.max((last-es[es.length-1].t)/DAY,1/24)), pn=es.reduce((a,e)=>a+netPct(e),0);
-      return `<div class="cards">${[[p1(m.mean),'середнє','mean'],[p1(m.p25)+' / '+p1(m.p75),'P25 / P75','p25'],[p1(m.max),'максимум','max'],[Math.round(100*wilson(m.g19,m.n))+'%','надійна '+lGood(),'wil'],
-        [ad.rec.n?Math.round(100*ad.rec.k/ad.rec.n)+'% ('+ad.rec.k+'/'+ad.rec.n+')':'—','останні 10','rec'],[`<span class="${pn<0?'neg':'pos'}">${sg2(pn)}%</span>`,'профіт Σ',''],[pfs(ad.pf),'profit factor','pf'],[ad.sh==null?'—':sg2(ad.sh),'Sharpe','sh'],
-        [ad.dd<0?sg2(ad.dd)+'%':'0','макс. просадка','dd'],[ad.ser,'серія мінусів','ser'],[f1(ad.freq),'подій/добу','freq'],[p1(ad.spm),'сер. спайк','spm']]
-        .map(([v,l,k])=>`<div class="card"${colTip(k)?` title="${esc(colTip(k))}"`:''}><div class="v">${v}</div><div class="l">${l}</div></div>`).join('')}</div>`; })()+
-    `<div class="grid2">${tbl('По сторонах','Зріз',g)}${tbl('За розміром спайку','Спайк',bg)}${tbl(monthly?'По місяцях':'По днях',monthly?'Місяць':'День',dg)}`+
-    `<div><h2>Найгірші події</h2><div class="tw"><table><thead><tr><th class="l">Дата</th><th class="l">Сторона</th><th>Плече</th><th>Спайк</th><th>Відкат</th>${xh}</tr></thead><tbody>${evRows(worst)}</tbody></table></div>`+
-    `<h2 style="margin-top:12px">Останні 15 подій <span class="muted" style="font-weight:400;font-size:12px">(спайк ${(smax>0?`${smin}–${smax}%`:`від ${smin}%`).replace(/[.]/g,',')}${S.side!=='all'?' · '+S.side:''}${levSet.size?' · плече '+[...levSet].map(x=>x+'x').join(', '):''} · за весь файл)</span></h2><div class="tw"><table><thead><tr><th class="l">Дата</th><th class="l">Сторона</th><th>Плече</th><th>Спайк</th><th>Відкат</th>${xh}</tr></thead><tbody>${evRows(recent)}</tbody></table></div></div></div>`+
-    (XS.length?`<h2 style="margin-top:12px">Доп. метрики (медіана по подіях)</h2><div class="tw"><table><thead><tr>${xh}</tr></thead><tbody><tr>${XS.map(c=>{const j=XALL.indexOf(c); return `<td>${fx(medianOf(es.map(e=>e.x?e.x[j]:null)),c.pct)}</td>`;}).join('')}</tr></tbody></table></div>`:'')+
+  const es=CACHE[TAB].ev.filter(e=>e.coin===coin&&!(cf!=null&&ct!=null&&e.t>=cf&&e.t<=ct)&&e.sp>=smin&&(!(smax>0)||e.sp<smax)&&(S.side==='all'||e.side===S.side)&&(!levSet.size||levSet.has(String(e.lev)))&&!(S.noflush&&typeof manInFlush==='function'&&manInFlush(e.t)));
+  if(!es.length) return;
+  // оновлення даних перемальовує відкрите вікно — місце прокрутки зберігаємо
+  const old=box.querySelector('.evtw'), keep=old&&md.style.display==='flex'&&window._lastCoin===coin?old.scrollTop:0;
+  window._lastCoin=coin;
+  const XS=xSel(), XALL=(CACHE[TAB].xcols||[]), XI=XS.map(c=>XALL.indexOf(c));
+  const cols=[['t','Дата','l',e=>e.t],['side','Сторона','l',e=>e.side],['lev','Плече','',levNum],['sp','Спайк','',e=>e.sp],['rb','Відкат','',e=>e.rb],
+    ...XS.map((c,i)=>['x:'+c.label,c.label,'',e=>e.x?e.x[XI[i]]:null])];
+  const nil=v=>v==null||v===''||Number.isNaN(v);
+  const draw=top=>{
+    const col=cols.find(c=>c[0]===EVSORT.k)||cols[0], k=col[0], d=col[0]===EVSORT.k?EVSORT.d:-1, val=col[3];
+    const rows=es.slice().sort((a,b)=>{ const x=val(a), y=val(b); if(nil(x)||nil(y)) return nil(x)-nil(y)||b.t-a.t;
+      return (typeof x==='string'?x.localeCompare(String(y)):x-y)*d||b.t-a.t; });
+    const tw=box.querySelector('.evtw');
+    tw.innerHTML=`<table class="evtbl"><thead><tr>${cols.map(([ck,t,cl])=>`<th class="${cl} ${ck===k?'sorted':''}" data-k="${esc(ck)}">${esc(t)}${ck===k?(d<0?' ↓':' ↑'):''}</th>`).join('')}</tr></thead><tbody>`+
+      rows.map((e,i)=>`<tr><td class="l"><button class="evl" data-i="${i}" title="Відкрити цю подію в «Ручному»">${fDT(e.t)}</button></td><td class="l">${sideTag(e.side)}</td><td>${e.lev?esc(e.lev)+'x':'—'}</td><td>${p1(e.sp)}</td><td class="${e.rb<(+S.negT||0)?'neg':e.rb>=S.good?'pos':''}">${p1(e.rb)}</td>${XS.map((c,j)=>`<td>${fx(e.x?e.x[XI[j]]:null,c.pct)}</td>`).join('')}</tr>`).join('')+'</tbody></table>';
+    tw.scrollTop=top;
+    tw.querySelectorAll('th').forEach(th=>th.onclick=()=>{ const ck=th.dataset.k; EVSORT=ck===k?{k:ck,d:-d}:{k:ck,d:ck==='side'?1:-1}; draw(0); });
+    tw.querySelectorAll('.evl').forEach(b=>b.onclick=()=>manGoEvent(rows[+b.dataset.i]));
+  };
+  const flt=[`спайки ${(smax>0?`${smin}–${smax}%`:`від ${smin}%`).replace(/\./g,',')}`,S.side!=='all'?S.side:'',levSet.size?'плече '+[...levSet].map(x=>x+'x').join(', '):'','весь час'].filter(Boolean).join(' · ');
+  box.innerHTML=
+    `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px"><h2 style="font-size:18px;margin:0">${esc(coin)} · ${esc(TAB)} · ${esc(flt)} <span class="muted" style="font-weight:400;font-size:13px">подій: ${es.length}</span></h2><button id="mclose">Закрити</button></div>`+
+    `<div class="tw evtw${XS.length?' wide':''}"></div>`+
     `<div style="margin-top:12px"><button id="mcopy">Копіювати рядок монети (Markdown)</button></div>`;
-  const md=document.getElementById('modal'); md.style.display='flex';
+  md.style.display='flex';
+  draw(keep);
   document.getElementById('mclose').onclick=()=>{md.style.display='none';window._lastCoin=null;};
   md.onclick=e=>{if(e.target===md){ md.style.display='none'; window._lastCoin=null; }};
   document.getElementById('mcopy').onclick=()=>{
+    const m=metrics(es.map(e=>e.rb));
     const sd=s=>{const x=es.filter(e=>e.side===s);return x.length?`${Math.round(100*x.filter(e=>e.rb>=S.good).length/x.length)}% (${x.length})`:'—';};
     copy(`| # | Монета | N | Медіана | CV | ${lNeg()} | ${lG0()} | ${lGood()} | ${lG35()} | ${lG50()} | Мін. | E | Long | Short | Плече |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n| 1 | ${short(coin)} | ${m.n} | ${p1(m.med)} | ${cvs(m.cv)} | ${P(m.neg,m.n)} | ${P(m.g0,m.n)} | ${P(m.g19,m.n)} | ${P(m.g35,m.n)} | ${P(m.g50,m.n)} | ${sg(m.min)} | ${sg2(m.e)} | ${sd('Long')} | ${sd('Short')} | ${[...new Set(es.map(e=>e.lev).filter(Boolean))].join(', ')} |`);
   };
