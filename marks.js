@@ -1,0 +1,84 @@
+// ================= Значки біля монет =================
+// Жовтий — біржа змінила плече (2 тижні). Плече беремо з самих подій: момент зміни = перша подія з новим плечем.
+// Червоний — делістинг (від оголошення: біржа ставить контракту дату зняття) або лістинг / релістинг (перші 2 тижні).
+// Дати контрактів — з публічного API відкритої біржі; тримаємо копію в браузері, оновлюємо раз на 10 хв.
+'use strict';
+const MK_WIN=14*86400000, MK_EVERY=600000, MK_LS='moonstats_marks_';
+const MKS={}; // біржа → {st:'loading'|'ok'|'err', t, m:{символ:[лістинг, зняття, знято]}, re:{символ:час повернення}}
+const mkSym=s=>String(s||'').toUpperCase().replace(/-SWAP$/,'').replace(/[-_/\s]/g,'');
+async function mkJson(url,body){
+  const r=await fetch(url,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});
+  if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); }
+const mkDate8=s=>{ const m=/^(\d{4})(\d\d)(\d\d)$/.exec(s||''); return m?Date.UTC(+m[1],m[2]-1,+m[3]):0; };
+const MK_SRC={
+  async binance(){ const d=await mkJson('https://fapi.binance.com/fapi/v1/exchangeInfo'), m={};
+    // безстроковий контракт має дату поставки 2100 року; справжня дата з'являється, коли оголошено делістинг
+    for(const s of d.symbols) if(!/_\d{6}$/.test(s.symbol)) m[mkSym(s.symbol)]=[+s.onboardDate||0,+s.deliveryDate<4e12?+s.deliveryDate||0:0,/^(SETTLING|PRE_SETTLE|CLOSE|DELIVER|PRE_DELIVER)/.test(s.status)?1:0];
+    return m; },
+  async bybit(){ const m={}; let cur='';
+    for(let i=0;i<6;i++){ const d=await mkJson('https://api.bybit.com/v5/market/instruments-info?category=linear&limit=1000'+(cur?'&cursor='+encodeURIComponent(cur):''));
+      for(const s of d.result.list) if(/Perpetual/.test(s.contractType)) m[mkSym(s.symbol)]=[+s.launchTime||0,+s.deliveryTime||0,/^(Settling|Delivering|Closed)$/.test(s.status)?1:0];
+      cur=d.result.nextPageCursor||''; if(!cur) break; }
+    return m; },
+  async okx(){ const d=await mkJson('https://www.okx.com/api/v5/public/instruments?instType=SWAP'), m={};
+    for(const s of d.data) m[mkSym(s.instId)]=[+s.listTime||0,+s.expTime||0,0]; return m; },
+  async bitget(){ const d=await mkJson('https://api.bitget.com/api/v2/mix/market/contracts?productType=USDT-FUTURES'), m={};
+    for(const s of d.data) m[mkSym(s.symbol)]=[+s.launchTime||+s.openTime||0,Math.max(0,+s.offTime||0,0)||Math.max(0,+s.limitOpenTime||0),s.symbolStatus==='off'?1:0]; return m; },
+  async gate(){ const d=await mkJson('https://api.gateio.ws/api/v4/futures/usdt/contracts'), m={};
+    for(const s of d) m[mkSym(s.name)]=[(+s.launch_time||+s.create_time||0)*1000,(+s.delisting_time||0)*1000,s.in_delisting||/^delist/.test(s.status||'')?1:0]; return m; },
+  async htx(){ const d=await mkJson('https://api.hbdm.com/linear-swap-api/v1/swap_contract_info?business_type=swap'), m={};
+    for(const s of d.data) m[mkSym(s.contract_code)]=[mkDate8(s.create_date),+s.delivery_time||mkDate8(s.delivery_date),s.contract_status===0||s.contract_status===8?1:0]; return m; },
+  async hyperliquid(){ const d=await mkJson('https://api.hyperliquid.xyz/info',{type:'meta'}), m={}; // дати лістингу біржа не віддає
+    for(const s of d.universe) m[mkSym(s.name)]=[0,0,s.isDelisted?1:0]; return m; }
+};
+const mkOff=(r,now)=>!!r&&(r[2]===1||r[1]>0&&r[1]<=now);
+// порівняння з минулою копією: контракт, який був знятий або зник, знову торгується → релістинг (навіть якщо біржа лишила стару дату лістингу)
+function mkMerge(old,m,now){
+  const re={}; if(!old||!old.m||Object.keys(old.m).length<50) return re;
+  for(const k in old.re||{}) if(now-old.re[k]<MK_WIN) re[k]=old.re[k];
+  for(const k in m) if(!mkOff(m[k],now)&&!m[k][1]&&(!old.m[k]||mkOff(old.m[k],old.t))&&now-m[k][0]>MK_WIN) re[k]=now;
+  return re; }
+function mkLoad(){
+  const ex=typeof EXCH!=='undefined'?EXCH:''; if(!MK_SRC[ex]) return;
+  let X=MKS[ex];
+  if(!X){ X=MKS[ex]={st:'idle',t:0,at:0,m:null,re:{}};
+    try{ const s=JSON.parse(localStorage.getItem(MK_LS+ex)||'null'); if(s&&s.m){ X.m=s.m; X.re=s.re||{}; X.t=s.t; } }catch(e){} }
+  if(X.st==='loading'||Date.now()-X.at<MK_EVERY) return;
+  X.st='loading'; X.at=Date.now();
+  MK_SRC[ex]().then(m=>{ if(Object.keys(m).length<20) throw new Error('порожня відповідь');
+    const now=Date.now(); X.re=mkMerge(X,m,now); X.m=m; X.t=now; X.st='ok';
+    try{ localStorage.setItem(MK_LS+ex,JSON.stringify({t:X.t,m:X.m,re:X.re})); }catch(e){}
+  }).catch(e=>{ X.st='err'; console.warn('Moon Stats: дати лістингу '+ex,e); })
+  .finally(()=>{ if(EXCH!==ex||!BOOK) return; render(); if(MQ&&window._lastCoin) coinModal(window._lastCoin); });
+}
+const mkFind=(m,coin)=>{ const k=mkSym(coin); return m[k]||m[k+'USDT']||m[k.replace(/USD[TC]?$/,'')]; };
+// по подіях вкладки: остання зміна плеча, перша подія, чи збігаються назви монет з біржею (інакше «зниклі» не позначаємо)
+const MK_EV=new WeakMap();
+function mkTab(){
+  const C=CACHE[TAB]; if(!C) return null; let T=MK_EV.get(C.ev);
+  if(!T){ T={first:new Map(),lev:new Map(),m:null,ok:false}; const by=new Map();
+    for(const e of C.ev){ const f=T.first.get(e.coin); if(f===undefined||e.t<f) T.first.set(e.coin,e.t);
+      const l=parseFloat(String(e.lev??'').replace(',','.')); if(l>0) (by.get(e.coin)||by.set(e.coin,[]).get(e.coin)).push([e.t,l]); }
+    for(const [c,a] of by){ a.sort((x,y)=>x[0]-y[0]); for(let i=a.length-1;i>0;i--) if(a[i][1]!==a[i-1][1]){ T.lev.set(c,{t:a[i][0],a:a[i-1][1],b:a[i][1]}); break; } }
+    MK_EV.set(C.ev,T); }
+  const X=MKS[EXCH];
+  if(X&&X.m&&T.m!==X.m){ T.m=X.m; let n=0,k=0; for(const c of T.first.keys()) if(/USD[TC]$/i.test(c)){ n++; if(mkFind(X.m,c)) k++; } T.ok=n>0&&k/n>=0.7&&Object.keys(X.m).length>=50; }
+  return T; }
+const mkD=t=>new Date(t).toLocaleString('uk-UA',{timeZone:'Europe/Kyiv',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}).replace(',','');
+// [[колір, текст]] для монети
+function coinMarks(coin){
+  const out=[], T=mkTab(); if(!T) return out; const X=MKS[EXCH], now=Date.now();
+  if(X&&X.m){ const r=mkFind(X.m,coin), k=mkSym(coin);
+    if(!r){ if(T.ok&&/USD[TC]$/i.test(coin)) out.push(['r','Делістинг: контракту вже немає на біржі']); }
+    else if(r[1]>now) out.push(['r','Делістинг оголошено: знімуть '+mkD(r[1])]);
+    else if(mkOff(r,now)) out.push(['r','Делістинг'+(r[1]?': знято '+mkD(r[1]):'')]);
+    else if(X.re[k]&&now-X.re[k]<MK_WIN) out.push(['r','Релістинг: знову торгується, помічено '+mkD(X.re[k])]);
+    else if(r[0]&&now-r[0]<MK_WIN){ const was=T.first.get(coin)<r[0]-86400000; out.push(['r',(was?'Релістинг ':'Лістинг ')+mkD(r[0])+' · позначка 2 тижні']); } }
+  const l=T.lev.get(coin); if(l&&manNowK()-l.t<MK_WIN) out.push(['y','Зміна плеча: '+l.a+'x → '+l.b+'x, з '+fDT(l.t)]);
+  return out; }
+const mkSvg=c=>`<svg viewBox="0 0 20 18" aria-hidden="true"><path d="M10 2 18.2 16.2H1.8Z" fill="currentColor" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/><path d="M10 6.4v5" stroke="${c==='r'?'#fff':'#17130a'}" stroke-width="2.1" stroke-linecap="round"/><circle cx="10" cy="14.4" r="1.25" fill="${c==='r'?'#fff':'#17130a'}"/></svg>`;
+const marksHtml=coin=>coinMarks(coin).map(([c,t])=>`<span class="mk ${c}" role="img" aria-label="${esc(t)}" title="${esc(t)}">${mkSvg(c)}</span>`).join('');
+const marksLine=coin=>coinMarks(coin).map(([c,t])=>`<span class="mkl"><span class="mk ${c}">${mkSvg(c)}</span>${esc(t)}</span>`).join('');
+function marksNote(){ const X=MKS[typeof EXCH!=='undefined'?EXCH:'']||{};
+  return `<br><span class="mk y">${mkSvg('y')}</span> зміна плеча (2 тижні) · <span class="mk r">${mkSvg('r')}</span> делістинг (від оголошення) або лістинг / релістинг (2 тижні)`+
+    (X.st==='err'?` · <span class="neg">біржа не віддала дати контрактів${X.m?', показано збережені від '+mkD(X.t):', червоних значків немає'}</span>`:''); }

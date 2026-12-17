@@ -146,6 +146,14 @@ summary{cursor:pointer;font-weight:600}
 .set input[type=text]{width:100%}
 #modal{position:fixed;inset:0;background:var(--overlay);display:none;align-items:flex-start;justify-content:center;padding:30px 12px;overflow:auto;z-index:5}
 #modal .box{background:var(--bg);border:1px solid var(--line);border-radius:12px;max-width:1150px;width:100%;padding:16px 18px}
+/* значки біля монет: жовтий — зміна плеча, червоний — лістинг / делістинг */
+.mk{display:inline-block;width:1.05em;height:.95em;margin-left:5px;vertical-align:-.1em;line-height:0}
+.mk svg{width:100%;height:100%;display:block}
+.mk.y{color:#ffcc1a}.mk.r{color:#e5383b}
+.note .mk{margin-left:0}
+#mmk:empty{display:none}
+#mmk{display:flex;flex-wrap:wrap;gap:4px 18px;margin:0 0 10px;font-size:13px}
+.mkl .mk{margin:0 6px 0 0}
 /* вікно монети «Моєї таблиці»: список усіх подій */
 #modal .box:has(.evtw){width:fit-content;min-width:min(860px,100%);max-width:min(1500px,100%)}
 #cmsum th{cursor:default}
@@ -623,7 +631,8 @@ function show(){let p=location.hash.slice(1); if(!P.includes(p)){ try{p=localSto
 document.querySelectorAll('#pages button[data-p]').forEach(b=>b.onclick=()=>{ if(location.hash!=='#'+b.dataset.p) location.hash=b.dataset.p; else show(); window.scrollTo(0,0); });
 addEventListener('hashchange',show); show();})();
 </script>
-<script src="app.js?v=20261217d"></script>
-<script src="manual.js?v=20261217b"></script>
+<script src="marks.js?v=20261217a"></script>
+<script src="app.js?v=20261217e"></script>
+<script src="manual.js?v=20261217c"></script>
 </body>
 </html>

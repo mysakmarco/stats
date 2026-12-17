@@ -100,7 +100,8 @@ function renderMan(){
   // подія, відкрита з вікна монети: має бути серед показаних рядків
   if(MAN_HIT){ const i=rows.findIndex(e=>manKey(e)===MAN_HIT); if(i>=MAN_LIMIT) MAN_LIMIT=Math.ceil((i+1)/MAN_STEP)*MAN_STEP; }
   const shown=rows.slice(0,MAN_LIMIT);
-  const cell={t:e=>`<td class="l mono">${manDT(e.t)}</td>`,coin:e=>`<td class="l cc" title="Клік — статистика монети, подвійний клік — лише ця монета"><b>${esc(short(e.coin))}</b></td>`,lev:e=>`<td class="lv">${e.lev?esc(e.lev)+'x':'—'}</td>`,
+  const mkc=new Map(), mks=c=>{ let h=mkc.get(c); if(h===undefined) mkc.set(c,h=marksHtml(c)); return h; };
+  const cell={t:e=>`<td class="l mono">${manDT(e.t)}</td>`,coin:e=>`<td class="l cc" title="Клік — статистика монети, подвійний клік — лише ця монета"><b>${esc(short(e.coin))}</b>${mks(e.coin)}</td>`,lev:e=>`<td class="lv">${e.lev?esc(e.lev)+'x':'—'}</td>`,
     side:e=>`<td>${sideTag(e.side)}</td>`,sp:e=>`<td class="${e.sp>=15?'sp3':e.sp>=10?'sp2':e.sp>=7?'sp1':''}">${e.sp==null?'—':e.sp.toFixed(2).replace('.',',')+'%'}</td>`,rb:e=>`<td class="${e.rb<0?'neg':e.rb>=35?'pos':''}">${e.rb==null?'—':p1(e.rb)}</td>`};
   const ico=on=>on?'<svg viewBox="0 0 16 16" width="12" height="12"><path d="M2 3h12l-4.6 5.6V13l-2.8 1.4V8.6z" fill="currentColor"/></svg>'
     :'<svg viewBox="0 0 16 16" width="12" height="12"><path d="M2 4h12M4.5 8h7M7 12h2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
@@ -478,6 +479,7 @@ function manCoinModal(coin){
     `<div class="muted" style="margin-top:6px;font-size:12.5px">${place?`Місце за медіаною відкату: <b>${place}</b> з ${ranked.length} монет (з 5+ подіями).`:`Менше 5 подій — у рейтинг монет не входить (${ranked.length} монет мають 5+).`}</div></div>`;
   document.getElementById('mbox').innerHTML=
     `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="font-size:18px">${esc(name)} · ${esc(TAB||'')} · ${n} подій</h2><button id="mclose">Закрити</button></div>`+
+    `<div id="mmk">${marksLine(coin)}</div>`+
     `<div class="muted" style="font-size:12.5px;margin:2px 0 10px">Рахується за фільтрами «Ручного»: ${esc(fl)}</div>`+
     `<div class="cards mcards">${cards.map(([v,l])=>`<div class="card"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('')}</div>`+
     `<div class="grid2">${hist}${hours}`+
