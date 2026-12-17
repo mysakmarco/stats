@@ -77,7 +77,7 @@ const mkD=t=>new Date(t).toLocaleString('uk-UA',{timeZone:'Europe/Kyiv',day:'2-d
 function coinMarks(coin){
   const out=[], T=mkTab(); if(!T) return out; const X=MKS[EXCH], now=Date.now();
   if(X&&X.m){ const r=mkFind(X.m,coin), k=mkSym(coin);
-    if(!r){ if(T.ok&&/USD[TC]$/i.test(coin)) out.push(['r','Делістинг: контракту вже немає на біржі']); }
+    if(!r){ if(T.ok&&/USD[TC]$/i.test(coin)&&!coin.includes('\ufffd')) out.push(['r','Делістинг: контракту вже немає на біржі']); }
     else if(r[1]>now) out.push(['r','Делістинг оголошено: знімуть '+mkD(r[1])]);
     else if(mkOff(r,now)) out.push(['r','Делістинг'+(r[1]?': знято '+mkD(r[1]):'')]);
     else if(X.re[k]&&now-X.re[k]<MK_WIN) out.push(['r','Релістинг: знову торгується, помічено '+mkD(X.re[k])]);
