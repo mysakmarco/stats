@@ -698,18 +698,18 @@ function tbl(title,first,groups){
 // Вікно монети «Моєї таблиці»: події монети (типово за весь час), клік по заголовку — сортування, клік по даті — ця подія в «Ручному»
 let EVSORT={k:'t',d:-1};
 const levNum=e=>{ const v=parseFloat(String(e.lev??'').replace(',','.')); return v>0?v:null; };
-// фільтри вікна: період і спайк від/до. При відкритті монети — весь час і спайк зі сторінки
+// фільтри вікна: період, спайк від/до і «без проливів». При відкритті монети — весь час, решта зі сторінки
 let MQ=null;
 const mqNum=v=>{ const x=parseFloat(String(v??'').replace(/\s/g,'').replace(',','.')); return Number.isFinite(x)?x:null; };
 function coinModal(coin){
   const md=document.getElementById('modal'), box=document.getElementById('mbox');
   // оновлення даних при відкритому вікні: фільтри, поле вводу й місце прокрутки не чіпаємо
   if(MQ&&md.style.display==='flex'&&window._lastCoin===coin&&box.querySelector('.evtw')){ coinModalFill(coin,box.querySelector('.evtw').scrollTop); return; }
-  const init=()=>({per:'all',from:'',to:'',smin:String(LAST.smin).replace('.',','),smax:LAST.smax>0?String(LAST.smax).replace('.',','):''});
+  const init=()=>({per:'all',from:'',to:'',smin:String(LAST.smin).replace('.',','),smax:LAST.smax>0?String(LAST.smax).replace('.',','):'',noflush:!!S.noflush});
   MQ=init(); window._lastCoin=coin;
   box.innerHTML=
     `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px"><h2 id="mttl" style="font-size:18px;margin:0"></h2><button id="mclose">Закрити</button></div>`+
-    `<div class="manq mbar"><div class="mqper" id="mbper"></div><div class="mqrow"><label>Спайк від</label><input id="mbmin" type="text" inputmode="decimal" placeholder="0"><label>до</label><input id="mbmax" type="text" inputmode="decimal" placeholder="∞"><span class="muted">%</span><button id="mbreset" title="Весь час і спайк зі сторінки">Скинути</button></div></div>`+
+    `<div class="manq mbar"><div class="mqper" id="mbper"></div><div class="mqrow"><label>Спайк від</label><input id="mbmin" type="text" inputmode="decimal" placeholder="0"><label>до</label><input id="mbmax" type="text" inputmode="decimal" placeholder="∞"><span class="muted">%</span><button id="mbflush" title="Прибрати проливи лише в цьому вікні (за 2 хв спайкнуло від 4% щонайменше 10% монет біржі, не менше 20)"></button><button id="mbreset" title="Весь час, спайк і проливи зі сторінки">Скинути</button></div></div>`+
     `<div class="tw" id="msumw" style="margin-bottom:12px"><table id="cmsum"></table></div>`+
     `<div class="tw evtw"></div>`+
     `<div style="margin-top:12px"><button id="mcopy">Копіювати рядок монети (Markdown)</button></div>`;
@@ -724,6 +724,7 @@ function coinModal(coin){
   let deb=null; const typed=()=>{ MQ.smin=g('mbmin').value.trim(); MQ.smax=g('mbmax').value.trim(); clearTimeout(deb); deb=setTimeout(()=>{ if(window._lastCoin===coin) fill(); },250); };
   g('mbmin').oninput=g('mbmax').oninput=typed;
   g('mbreset').onclick=()=>{ clearTimeout(deb); MQ=init(); inputs(); bar(); fill(); };
+  g('mbflush').onclick=()=>{ MQ.noflush=!MQ.noflush; fill(); };
   inputs(); bar();
   md.style.display='flex'; md.scrollTop=0;
   g('mclose').onclick=()=>{md.style.display='none';window._lastCoin=null;};
@@ -733,10 +734,12 @@ function coinModal(coin){
 // перерахунок вікна за його фільтрами: заголовок, рядок монети, список подій
 function coinModalFill(coin,keep){
   const box=document.getElementById('mbox'), smin=mqNum(MQ.smin)??0, smax=mqNum(MQ.smax)??0, rg=manRange(MQ);
-  // сторона, плече і проливи — як на сторінці; період і спайк — свої
+  // сторона і плече — як на сторінці; період, спайк і проливи — свої
   const cf=parseDt(S.cutFrom), ct=parseDt(S.cutTo);
   const levSet=new Set(((S.lev||{})[TAB]||[]).map(String));
-  const es=CACHE[TAB].ev.filter(e=>e.coin===coin&&(!rg||e.t>=rg[0]&&e.t<rg[1])&&!(cf!=null&&ct!=null&&e.t>=cf&&e.t<=ct)&&e.sp>=smin&&(!(smax>0)||e.sp<smax)&&(S.side==='all'||e.side===S.side)&&(!levSet.size||levSet.has(String(e.lev)))&&!(S.noflush&&typeof manInFlush==='function'&&manInFlush(e.t)));
+  let es=CACHE[TAB].ev.filter(e=>e.coin===coin&&(!rg||e.t>=rg[0]&&e.t<rg[1])&&!(cf!=null&&ct!=null&&e.t>=cf&&e.t<=ct)&&e.sp>=smin&&(!(smax>0)||e.sp<smax)&&(S.side==='all'||e.side===S.side)&&(!levSet.size||levSet.has(String(e.lev))));
+  let flOut=0; if(MQ.noflush){ manFlushes(); const n=es.length; es=es.filter(e=>!manInFlush(e.t)); flOut=n-es.length; }
+  { const b=document.getElementById('mbflush'); b.classList.toggle('on',MQ.noflush); b.textContent=MQ.noflush?'✓ Без проливів':'Проливи: враховано'; }
   const XS=xSel(), XALL=(CACHE[TAB].xcols||[]), XI=XS.map(c=>XALL.indexOf(c));
   const cols=[['t','Дата','l',e=>e.t],['side','Сторона','l',e=>e.side],['lev','Плече','',levNum],['sp','Спайк','',e=>e.sp],['rb','Відкат','',e=>e.rb],
     ...XS.map((c,i)=>['x:'+c.label,c.label,'',e=>e.x?e.x[XI[i]]:null])];
@@ -754,8 +757,8 @@ function coinModalFill(coin,keep){
     tw.querySelectorAll('.evl').forEach(b=>b.onclick=()=>manGoEvent(rows[+b.dataset.i]));
   };
   const pl={all:'весь час',today:'сьогодні',yesterday:'вчора','7d':'7 днів','30d':'30 днів'}[MQ.per]||manKUA(MQ.from)+' — '+(MQ.to?manKUA(MQ.to):'…');
-  const flt=[`спайки ${(smax>0?`${smin}–${smax}%`:`від ${smin}%`).replace(/\./g,',')}`,S.side!=='all'?S.side:'',levSet.size?'плече '+[...levSet].map(x=>x+'x').join(', '):'',pl].filter(Boolean).join(' · ');
-  document.getElementById('mttl').innerHTML=`${esc(coin)} · ${esc(TAB)} · ${esc(flt)} <span class="muted" style="font-weight:400;font-size:13px">подій: ${es.length}</span>`;
+  const flt=[`спайки ${(smax>0?`${smin}–${smax}%`:`від ${smin}%`).replace(/\./g,',')}`,S.side!=='all'?S.side:'',levSet.size?'плече '+[...levSet].map(x=>x+'x').join(', '):'',pl,MQ.noflush?'без проливів':''].filter(Boolean).join(' · ');
+  document.getElementById('mttl').innerHTML=`${esc(coin)} · ${esc(TAB)} · ${esc(flt)} <span class="muted" style="font-weight:400;font-size:13px">подій: ${es.length}${flOut?` · прибрано ${flOut}`:''}</span>`;
   // той самий рядок, що й у головній таблиці (ті самі видимі колонки)
   document.getElementById('msumw').style.display=es.length?'':'none';
   if(es.length){

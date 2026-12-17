@@ -127,7 +127,7 @@ let MAN_HIT='';
 const manKey=e=>[e.coin,e.t,e.side,e.lev,e.sp,e.rb].join('|');
 function manGoEvent(e){
   const key=manKey(e);
-  if(!manAll().some(x=>manKey(x)===key)){ toast('Цієї події немає в «Ручному»: вона раніша за «Дані з дати»'); return; }
+  if(!manAll().some(x=>manKey(x)===key)){ toast(S.noflush&&manInFlush(e.t)?'Ця подія в проливі, а проливи на сторінках прибрано':'Цієї події немає в «Ручному»: вона раніша за «Дані з дати»'); return; }
   document.getElementById('modal').style.display='none'; window._lastCoin=null;
   MAN.view=''; MAN.f={coin:{v:[short(e.coin)]}}; MAN.q={}; MAN.s={k:'t',d:-1}; MAN_HIT=key; MAN_LIMIT=MAN_STEP; manSave();
   const go=()=>{ renderMan(); const tr=document.querySelector('#mantbl tr.hit'); if(tr) tr.scrollIntoView({block:'center'}); };
@@ -523,7 +523,8 @@ function manLoadGlobal(){ // спайки ≥4% Binance з таблиці MoonSp
       const ev=[]; for(const l of txt.split('\n').slice(1)){ const m=/^"(\d\d)\.(\d\d)\.(\d{4}) (\d\d?):(\d\d):(\d\d)","([^"]*)","([^"]*)"/.exec(l);
         if(m) ev.push({t:Date.UTC(+m[3],m[2]-1,+m[1],+m[4],+m[5],+m[6]),coin:m[7],side:m[8]}); }
       MAN_GFL={st:'ok',ev:ev.sort((a,b)=>a.t-b.t),t:Date.now()}; MAN_FL.key=''; if(document.getElementById('pg-manual').style.display!=='none') renderMan();
-      if(typeof paintFlushBtn==='function') paintFlushBtn(); if(typeof S!=='undefined'&&S&&S.noflush&&typeof render==='function') render(); })
+      if(typeof paintFlushBtn==='function') paintFlushBtn(); if(typeof S!=='undefined'&&S&&S.noflush&&typeof render==='function') render();
+      if(typeof MQ!=='undefined'&&MQ&&MQ.noflush&&window._lastCoin) coinModal(window._lastCoin); })
     .catch(e=>{ MAN_GFL.st='err'; console.warn('Moon Stats: Binance для проливів',e); });
 }
 function manFlushes(){

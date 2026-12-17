@@ -151,6 +151,7 @@ summary{cursor:pointer;font-weight:600}
 #cmsum th{cursor:default}
 #mbox .mbar{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:8px 18px;max-width:none}
 #mbox .mbar>div{justify-content:flex-start;margin:0}
+#modal #mbflush.on{background:color-mix(in srgb,var(--bad) 16%,transparent);border-color:var(--bad);color:var(--bad)}
 .mbar .mqrow input{width:64px}
 .evtw{max-height:max(260px,calc(100vh - 350px))}
 .evtbl thead th{z-index:1}
@@ -622,7 +623,7 @@ function show(){let p=location.hash.slice(1); if(!P.includes(p)){ try{p=localSto
 document.querySelectorAll('#pages button[data-p]').forEach(b=>b.onclick=()=>{ if(location.hash!=='#'+b.dataset.p) location.hash=b.dataset.p; else show(); window.scrollTo(0,0); });
 addEventListener('hashchange',show); show();})();
 </script>
-<script src="app.js?v=20261217c"></script>
-<script src="manual.js?v=20261217a"></script>
+<script src="app.js?v=20261217d"></script>
+<script src="manual.js?v=20261217b"></script>
 </body>
 </html>
