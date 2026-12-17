@@ -330,6 +330,50 @@ function compute(){
   return {c,last,from,days,smin,smax,ev,q,flOut:c.rmFl||0};
 }
 
+// рядок монети для головної таблиці й вікна монети: es — події монети, spanDays — довжина періоду в добах
+function coinRow(coin,es,spanDays){
+  const m=metrics(es.map(e=>e.rb));
+  const sd=s=>{const x=es.filter(e=>e.side===s); return x.length?{k:x.filter(e=>e.rb>=S.good).length,n:x.length}:null;};
+  const levs=[...new Set(es.map(e=>e.lev).filter(Boolean))].sort((a,b)=>(+a||1e9)-(+b||1e9));
+  const xs=(CACHE[TAB].xcols||[]).map((c,j)=>medianOf(es.map(e=>e.x?e.x[j]:null)));
+  const pn=es.map(netPct), pnl=pn.reduce((a,b)=>a+b,0);
+  const ad=advStats(es,spanDays);
+  return {coin,ad,wil:wilson(m.g19,m.n),pnl,pnla:pnl/es.length,liq:pn.filter((v,i)=>v<0&&es[i].sp*es[i].rb/100<v-1e-9).length,m,L:sd('Long'),S:sd('Short'),lev:levs.join(', '),xs};
+}
+// колонки таблиці монет: видимі колонки, шапка з групами і рядок — спільні для головної таблиці й вікна монети
+function coinView(){
+  const XS=xSel(), XALL=(CACHE[TAB].xcols||[]);
+  const sd=(x)=>x?`${Math.round(100*x.k/x.n)}% (${x.n})`:'—';
+  const ls=(x,n)=>{ const k=x?x.n:0; return `${Math.round(100*k/n)}%<span class="ct"> (${k})</span>`; };
+  const MAIN=mainCols();
+  const cell={
+    rank:r=>`<td class="rk">${r.rank}</td>`, coin:r=>`<td class="l"><b>${esc(short(r.coin))}</b></td>`, n:r=>`<td>${r.m.n}</td>`,
+    med:r=>`<td>${p1(r.m.med)}</td>`, cv:r=>`<td>${cvs(r.m.cv)}</td>`, neg:r=>hcell(r.m.neg,r.m.n,r.m.neg?'neg':'',true),
+    g0:r=>hcell(r.m.g0,r.m.n), g19:r=>hcell(r.m.g19,r.m.n), g35:r=>hcell(r.m.g35,r.m.n), g50:r=>hcell(r.m.g50,r.m.n),
+    min:r=>`<td class="${r.m.min<0?'neg':'pos'}">${sg(r.m.min)}</td>`, e:r=>`<td class="${r.m.e<0?'neg':''}">${sg2(r.m.e)}</td>`,
+    pnl:r=>`<td class="${r.pnl<0?'neg':'pos'}" title="сума чистих % по ${r.m.n} позиціях = $ при позиціях по $100${r.liq?'; ліквідацій: '+r.liq:''}">${sg2(r.pnl)}%</td>`,
+    pnla:r=>`<td class="${r.pnla<0?'neg':'pos'}" title="середній чистий % на позицію">${sg2(r.pnla)}%</td>`,
+    mean:r=>`<td>${p1(r.m.mean)}</td>`, p25:r=>`<td class="${r.m.p25<0?'neg':''}">${p1(r.m.p25)}</td>`, p75:r=>`<td>${p1(r.m.p75)}</td>`, max:r=>`<td>${p1(r.m.max)}</td>`,
+    wil:r=>`<td title="сира частка ${Math.round(100*r.m.g19/r.m.n)}% з ${r.m.n}">${Math.round(100*r.wil)}%</td>`,
+    rec:r=>`<td>${r.ad.rec.n?Math.round(100*r.ad.rec.k/r.ad.rec.n)+'%<span class="ct"> ('+r.ad.rec.k+'/'+r.ad.rec.n+')</span>':'—'}</td>`,
+    pf:r=>`<td class="${r.ad.pf!=null&&r.ad.pf<1?'neg':'pos'}">${pfs(r.ad.pf)}</td>`, sh:r=>`<td class="${r.ad.sh<0?'neg':''}">${r.ad.sh==null?'—':sg2(r.ad.sh)}</td>`,
+    dd:r=>`<td class="${r.ad.dd<0?'neg':''}">${r.ad.dd<0?sg2(r.ad.dd)+'%':'0'}</td>`, ser:r=>`<td class="${r.ad.ser>=3?'neg':''}">${r.ad.ser}</td>`,
+    freq:r=>`<td>${f1(r.ad.freq)}</td>`, spm:r=>`<td>${p1(r.ad.spm)}</td>`,
+    L:r=>`<td title="${r.L?'≥'+S.good+'% на Long: '+sd(r.L):''}">${ls(r.L,r.m.n)}</td>`, S:r=>`<td title="${r.S?'≥'+S.good+'% на Short: '+sd(r.S):''}">${ls(r.S,r.m.n)}</td>`, lev:r=>`<td class="lv">${esc(r.lev)}</td>`
+  };
+  XS.forEach(c=>{ const j=XALL.indexOf(c); cell['x'+j]=r=>{ const v=r.xs?r.xs[j]:null; return `<td class="${c.pct&&v<0?'neg':''}">${fx(v,c.pct)}</td>`; }; });
+  const cols=MAIN.filter(colVis).concat(XS.map(c=>['x'+XALL.indexOf(c),c.label,'xm']));
+  // групи колонок: підпис над групою і розділювач лише між групами — око не губиться в рядку
+  const gOf=k=>k[0]==='x'&&k!=='x'?'x':(COLGROUP[k]||'id');
+  const starts=new Set(); cols.forEach(([k],i)=>{ if(i>0&&gOf(k)!==gOf(cols[i-1][0])) starts.add(k); });
+  const spans=[]; for(const [k] of cols){ const g=gOf(k), last=spans[spans.length-1]; if(last&&last.g===g) last.n++; else spans.push({g,n:1,k}); }
+  const gcell=(k,html)=>starts.has(k)?html.replace(/^<t([dh])/,'<t$1 data-g="1"'):html;
+  const head=(sk,sdir)=>`<thead><tr class="cgrp">${spans.map(s=>`<th colspan="${s.n}"${starts.has(s.k)?' data-g="1"':''} class="g-${s.g}">${esc(colGroupLabel(s.g))}</th>`).join('')}</tr>`+
+    `<tr>${cols.map(([k,t,cl])=>gcell(k,`<th class="${cl||''} ${sk===k?'sorted':''}" data-k="${k}"${cl==='xm'?' title="медіана по подіях монети"':colTip(k)?` title="${esc(colTip(k))}"`:''}>${t}${sk===k?(sdir<0?' ↓':' ↑'):''}</th>`)).join('')}</tr></thead>`;
+  const row=r=>cols.map(([k])=>gcell(k,cell[k](r))).join('');
+  return {head,row};
+}
+
 function render(){
   if(!BOOK||!TAB||!CACHE[TAB]) return;
   const R=compute(); if(R.err){ LAST=null; document.getElementById('sum').textContent=R.err; for(const id of ['cards','coins','market','lists']) document.getElementById(id).innerHTML=''; document.getElementById('coinnote').textContent=''; return; }
@@ -341,13 +385,7 @@ function render(){
   let rows=[]; let skC=0,skE=0; const spanDays=days>0?days:Math.max((last-first)/DAY,1/24);
   for(const [coin,es] of coinsAll){
     if(es.length<minN){skC++;skE+=es.length;continue;}
-    const m=metrics(es.map(e=>e.rb));
-    const sd=s=>{const x=es.filter(e=>e.side===s); return x.length?{k:x.filter(e=>e.rb>=S.good).length,n:x.length}:null;};
-    const levs=[...new Set(es.map(e=>e.lev).filter(Boolean))].sort((a,b)=>(+a||1e9)-(+b||1e9));
-    const xs=(CACHE[TAB].xcols||[]).map((c,j)=>medianOf(es.map(e=>e.x?e.x[j]:null)));
-    const pn=es.map(netPct), pnl=pn.reduce((a,b)=>a+b,0);
-    const ad=advStats(es,spanDays);
-    rows.push({coin,ad,wil:wilson(m.g19,m.n),pnl,pnla:pnl/es.length,liq:pn.filter((v,i)=>v<0&&es[i].sp*es[i].rb/100<v-1e-9).length,m,L:sd('Long'),S:sd('Short'),lev:levs.join(', '),xs});
+    rows.push(coinRow(coin,es,spanDays));
   }
 
   buildLevButtons(c.ev);
@@ -380,36 +418,9 @@ function render(){
     [nSel,'подій'+selLbl],[shown.length,'монет'+selLbl],[p1(mSel.med),'медіана відкату'],[P(mSel.neg,nSel),lNeg()],[P(mSel.g19,nSel),lGood()],[sg2(mSel.e),'E (умовне)'],[(()=>{const t=selEv.reduce((a,e)=>a+netPct(e),0);return `<span class="${t<0?'neg':'pos'}">${sg2(t)}%</span>`;})(),'профіт Σ (по $100: $)']
   ].map(([v,l])=>`<div class="card"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('')+
   (nSel<n?`<div class="card" style="opacity:.75"><div class="v">${n} / ${coinsAll.size}</div><div class="l">усього подій / монет за період</div></div>`:'');
-  const sd=(x)=>x?`${Math.round(100*x.k/x.n)}% (${x.n})`:'—';
-  const ls=(x,n)=>{ const k=x?x.n:0; return `${Math.round(100*k/n)}%<span class="ct"> (${k})</span>`; };
-  const MAIN=mainCols();
-  const hid=new Set(S.hideCols||[]);
-  const cell={
-    rank:r=>`<td class="rk">${r.rank}</td>`, coin:r=>`<td class="l"><b>${esc(short(r.coin))}</b></td>`, n:r=>`<td>${r.m.n}</td>`,
-    med:r=>`<td>${p1(r.m.med)}</td>`, cv:r=>`<td>${cvs(r.m.cv)}</td>`, neg:r=>hcell(r.m.neg,r.m.n,r.m.neg?'neg':'',true),
-    g0:r=>hcell(r.m.g0,r.m.n), g19:r=>hcell(r.m.g19,r.m.n), g35:r=>hcell(r.m.g35,r.m.n), g50:r=>hcell(r.m.g50,r.m.n),
-    min:r=>`<td class="${r.m.min<0?'neg':'pos'}">${sg(r.m.min)}</td>`, e:r=>`<td class="${r.m.e<0?'neg':''}">${sg2(r.m.e)}</td>`,
-    pnl:r=>`<td class="${r.pnl<0?'neg':'pos'}" title="сума чистих % по ${r.m.n} позиціях = $ при позиціях по $100${r.liq?'; ліквідацій: '+r.liq:''}">${sg2(r.pnl)}%</td>`,
-    pnla:r=>`<td class="${r.pnla<0?'neg':'pos'}" title="середній чистий % на позицію">${sg2(r.pnla)}%</td>`,
-    mean:r=>`<td>${p1(r.m.mean)}</td>`, p25:r=>`<td class="${r.m.p25<0?'neg':''}">${p1(r.m.p25)}</td>`, p75:r=>`<td>${p1(r.m.p75)}</td>`, max:r=>`<td>${p1(r.m.max)}</td>`,
-    wil:r=>`<td title="сира частка ${Math.round(100*r.m.g19/r.m.n)}% з ${r.m.n}">${Math.round(100*r.wil)}%</td>`,
-    rec:r=>`<td>${r.ad.rec.n?Math.round(100*r.ad.rec.k/r.ad.rec.n)+'%<span class="ct"> ('+r.ad.rec.k+'/'+r.ad.rec.n+')</span>':'—'}</td>`,
-    pf:r=>`<td class="${r.ad.pf!=null&&r.ad.pf<1?'neg':'pos'}">${pfs(r.ad.pf)}</td>`, sh:r=>`<td class="${r.ad.sh<0?'neg':''}">${r.ad.sh==null?'—':sg2(r.ad.sh)}</td>`,
-    dd:r=>`<td class="${r.ad.dd<0?'neg':''}">${r.ad.dd<0?sg2(r.ad.dd)+'%':'0'}</td>`, ser:r=>`<td class="${r.ad.ser>=3?'neg':''}">${r.ad.ser}</td>`,
-    freq:r=>`<td>${f1(r.ad.freq)}</td>`, spm:r=>`<td>${p1(r.ad.spm)}</td>`,
-    L:r=>`<td title="${r.L?'≥'+S.good+'% на Long: '+sd(r.L):''}">${ls(r.L,r.m.n)}</td>`, S:r=>`<td title="${r.S?'≥'+S.good+'% на Short: '+sd(r.S):''}">${ls(r.S,r.m.n)}</td>`, lev:r=>`<td class="lv">${esc(r.lev)}</td>`
-  };
-  XS.forEach(c=>{ const j=XALL.indexOf(c); cell['x'+j]=r=>{ const v=r.xs?r.xs[j]:null; return `<td class="${c.pct&&v<0?'neg':''}">${fx(v,c.pct)}</td>`; }; });
-  const cols=MAIN.filter(colVis).concat(XS.map(c=>['x'+XALL.indexOf(c),c.label,'xm']));
-  // групи колонок: підпис над групою і розділювач лише між групами — око не губиться в рядку
-  const gOf=k=>k[0]==='x'&&k!=='x'?'x':(COLGROUP[k]||'id');
-  const starts=new Set(); cols.forEach(([k],i)=>{ if(i>0&&gOf(k)!==gOf(cols[i-1][0])) starts.add(k); });
-  const spans=[]; for(const [k] of cols){ const g=gOf(k), last=spans[spans.length-1]; if(last&&last.g===g) last.n++; else spans.push({g,n:1,k}); }
-  const gcell=(k,html)=>starts.has(k)?html.replace(/^<t([dh])/,'<t$1 data-g="1"'):html;
-  document.getElementById('coins').innerHTML=
-    `<thead><tr class="cgrp">${spans.map(s=>`<th colspan="${s.n}"${starts.has(s.k)?' data-g="1"':''} class="g-${s.g}">${esc(colGroupLabel(s.g))}</th>`).join('')}</tr>`+
-    `<tr>${cols.map(([k,t,cl])=>gcell(k,`<th class="${cl||''} ${sortKey===k?'sorted':''}" data-k="${k}"${cl==='xm'?' title="медіана по подіях монети"':colTip(k)?` title="${esc(colTip(k))}"`:''}>${t}${sortKey===k?(sortDir<0?' ↓':' ↑'):''}</th>`)).join('')}</tr></thead><tbody>`+
-    shown.map(r=>`<tr class="click" data-c="${esc(r.coin)}">${cols.map(([k])=>gcell(k,cell[k](r))).join('')}</tr>`).join('')+'</tbody>';
+  const V=coinView();
+  document.getElementById('coins').innerHTML=V.head(sortKey,sortDir)+'<tbody>'+
+    shown.map(r=>`<tr class="click" data-c="${esc(r.coin)}">${V.row(r)}</tr>`).join('')+'</tbody>';
   buildColPanel(); applyColW();
   document.querySelectorAll('#coins th[data-k]').forEach(th=>th.onclick=()=>{if(Date.now()-COLDRAG<400)return; const k=th.dataset.k; if(k==='lev')return; if(k==='rank')return; if(sortKey===k) sortDir=-sortDir; else {sortKey=k; sortDir=(k==='coin'||k==='cv'||k==='neg'||k==='ser')?1:-1;} render();});
   document.querySelectorAll('#coins tr.click').forEach(tr=>tr.onclick=()=>{ if(Date.now()-COLDRAG<400) return; coinModal(tr.dataset.c); });
@@ -714,9 +725,12 @@ function coinModal(coin){
     tw.querySelectorAll('.evl').forEach(b=>b.onclick=()=>manGoEvent(rows[+b.dataset.i]));
   };
   const flt=[`спайки ${(smax>0?`${smin}–${smax}%`:`від ${smin}%`).replace(/\./g,',')}`,S.side!=='all'?S.side:'',levSet.size?'плече '+[...levSet].map(x=>x+'x').join(', '):'','весь час'].filter(Boolean).join(' · ');
+  // той самий рядок, що й у головній таблиці (ті самі видимі колонки), але за весь час
+  const V=coinView(), sum=coinRow(coin,es,Math.max((LAST.last-es.reduce((m,e)=>e.t<m?e.t:m,Infinity))/DAY,1/24)); sum.rank=1;
   box.innerHTML=
     `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px"><h2 style="font-size:18px;margin:0">${esc(coin)} · ${esc(TAB)} · ${esc(flt)} <span class="muted" style="font-weight:400;font-size:13px">подій: ${es.length}</span></h2><button id="mclose">Закрити</button></div>`+
-    `<div class="tw evtw${XS.length?' wide':''}"></div>`+
+    `<div class="tw" style="margin-bottom:12px"><table id="cmsum">${V.head()}<tbody><tr>${V.row(sum)}</tr></tbody></table></div>`+
+    `<div class="tw evtw"></div>`+
     `<div style="margin-top:12px"><button id="mcopy">Копіювати рядок монети (Markdown)</button></div>`;
   md.style.display='flex';
   draw(keep);
