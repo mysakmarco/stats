@@ -28,8 +28,16 @@ const MK_SRC={
     for(const s of d) m[mkSym(s.name)]=[(+s.launch_time||+s.create_time||0)*1000,(+s.delisting_time||0)*1000,s.in_delisting||/^delist/.test(s.status||'')?1:0]; return m; },
   async htx(){ const d=await mkJson('https://api.hbdm.com/linear-swap-api/v1/swap_contract_info?business_type=swap'), m={};
     for(const s of d.data) m[mkSym(s.contract_code)]=[mkDate8(s.create_date),+s.delivery_time||mkDate8(s.delivery_date),s.contract_status===0||s.contract_status===8?1:0]; return m; },
-  async hyperliquid(){ const d=await mkJson('https://api.hyperliquid.xyz/info',{type:'meta'}), m={}; // дати лістингу біржа не віддає
-    for(const s of d.universe) m[mkSym(s.name)]=[0,0,s.isDelisted?1:0]; return m; }
+  async hyperliquid(old){ const u='https://api.hyperliquid.xyz/info', d=await mkJson(u,{type:'meta'}), m={};
+    for(const s of d.universe) m[mkSym(s.name)]=[0,0,s.isDelisted?1:0];
+    // дату лістингу біржа не віддає — беремо час першої свічки. Номер монети в списку постійний, нові завжди в кінці:
+    // ідемо з кінця, поки не трапляться 3 старі монети підряд. Відомі дати з минулої копії повторно не питаємо.
+    const now=Date.now(), first=async(coin,interval,from)=>{ const c=await mkJson(u,{type:'candleSnapshot',req:{coin,interval,startTime:from,endTime:now}}); return c&&c.length?c[0].t:0; };
+    for(const k in m) if(old&&old[k]&&old[k][0]) m[k][0]=old[k][0];
+    for(let i=d.universe.length-1,aged=0,n=0;i>=0&&aged<3&&n<40;i--){ const s=d.universe[i], r=m[mkSym(s.name)]; if(s.isDelisted) continue;
+      if(!r[0]){ n++; let t=await first(s.name,'1d',now-60*86400000); if(t&&now-t<MK_WIN+86400000) t=await first(s.name,'1h',t)||t; r[0]=t; }
+      if(r[0]&&now-r[0]>=MK_WIN) aged++; else aged=0; }
+    return m; }
 };
 const mkOff=(r,now)=>!!r&&(r[2]===1||r[1]>0&&r[1]<=now);
 // порівняння з минулою копією: контракт, який був знятий або зник, знову торгується → релістинг (навіть якщо біржа лишила стару дату лістингу)
@@ -45,7 +53,7 @@ function mkLoad(){
     try{ const s=JSON.parse(localStorage.getItem(MK_LS+ex)||'null'); if(s&&s.m){ X.m=s.m; X.re=s.re||{}; X.t=s.t; } }catch(e){} }
   if(X.st==='loading'||Date.now()-X.at<MK_EVERY) return;
   X.st='loading'; X.at=Date.now();
-  MK_SRC[ex]().then(m=>{ if(Object.keys(m).length<20) throw new Error('порожня відповідь');
+  MK_SRC[ex](X.m).then(m=>{ if(Object.keys(m).length<20) throw new Error('порожня відповідь');
     const now=Date.now(); X.re=mkMerge(X,m,now); X.m=m; X.t=now; X.st='ok';
     try{ localStorage.setItem(MK_LS+ex,JSON.stringify({t:X.t,m:X.m,re:X.re})); }catch(e){}
   }).catch(e=>{ X.st='err'; console.warn('Moon Stats: дати лістингу '+ex,e); })
