@@ -149,7 +149,10 @@ summary{cursor:pointer;font-weight:600}
 /* вікно монети «Моєї таблиці»: список усіх подій */
 #modal .box:has(.evtw){width:fit-content;min-width:min(860px,100%);max-width:min(1500px,100%)}
 #cmsum th{cursor:default}
-.evtw{max-height:max(260px,calc(100vh - 290px))}
+#mbox .mbar{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:8px 18px;max-width:none}
+#mbox .mbar>div{justify-content:flex-start;margin:0}
+.mbar .mqrow input{width:64px}
+.evtw{max-height:max(260px,calc(100vh - 350px))}
 .evtbl thead th{z-index:1}
 #modal #mbox .evl{background:none!important;border:none;border-radius:0;min-height:0;height:auto;padding:0!important;font:inherit;color:var(--exc)!important;cursor:pointer;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--exc) 45%,transparent);text-underline-offset:3px}
 #modal #mbox .evl:hover{text-decoration-color:currentColor}
@@ -619,7 +622,7 @@ function show(){let p=location.hash.slice(1); if(!P.includes(p)){ try{p=localSto
 document.querySelectorAll('#pages button[data-p]').forEach(b=>b.onclick=()=>{ if(location.hash!=='#'+b.dataset.p) location.hash=b.dataset.p; else show(); window.scrollTo(0,0); });
 addEventListener('hashchange',show); show();})();
 </script>
-<script src="app.js?v=20261217b"></script>
+<script src="app.js?v=20261217c"></script>
 <script src="manual.js?v=20261217a"></script>
 </body>
 </html>

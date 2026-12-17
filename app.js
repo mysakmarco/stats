@@ -695,20 +695,48 @@ function tbl(title,first,groups){
       return `<tr><td>${i}</td><td class="l">${nm==='Long'||nm==='Short'?sideTag(nm):esc(nm)}</td><td data-g="1">${m.n}</td><td>${p1(m.med)}</td><td>${cvs(m.cv)}</td>${hcell(m.neg,m.n,m.neg?'neg':'',true).replace('<td','<td data-g="1"')}${hcell(m.g0,m.n)}${hcell(m.g19,m.n)}${hcell(m.g35,m.n)}${hcell(m.g50,m.n)}<td data-g="1" class="${m.min<0?'neg':'pos'}">${sg(m.min)}</td><td class="${m.e<0?'neg':''}">${sg2(m.e)}</td></tr>`;}).join('')+'</tbody></table></div></div>';
 }
 
-// Вікно монети «Моєї таблиці»: усі події монети за весь час, клік по заголовку — сортування, клік по даті — ця подія в «Ручному»
+// Вікно монети «Моєї таблиці»: події монети (типово за весь час), клік по заголовку — сортування, клік по даті — ця подія в «Ручному»
 let EVSORT={k:'t',d:-1};
 const levNum=e=>{ const v=parseFloat(String(e.lev??'').replace(',','.')); return v>0?v:null; };
+// фільтри вікна: період і спайк від/до. При відкритті монети — весь час і спайк зі сторінки
+let MQ=null;
+const mqNum=v=>{ const x=parseFloat(String(v??'').replace(/\s/g,'').replace(',','.')); return Number.isFinite(x)?x:null; };
 function coinModal(coin){
   const md=document.getElementById('modal'), box=document.getElementById('mbox');
-  const {smin,smax}=LAST;
-  // фільтри сторінки (спайк від/до, сторона, плече, проливи) діють, період — ні
+  // оновлення даних при відкритому вікні: фільтри, поле вводу й місце прокрутки не чіпаємо
+  if(MQ&&md.style.display==='flex'&&window._lastCoin===coin&&box.querySelector('.evtw')){ coinModalFill(coin,box.querySelector('.evtw').scrollTop); return; }
+  const init=()=>({per:'all',from:'',to:'',smin:String(LAST.smin).replace('.',','),smax:LAST.smax>0?String(LAST.smax).replace('.',','):''});
+  MQ=init(); window._lastCoin=coin;
+  box.innerHTML=
+    `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px"><h2 id="mttl" style="font-size:18px;margin:0"></h2><button id="mclose">Закрити</button></div>`+
+    `<div class="manq mbar"><div class="mqper" id="mbper"></div><div class="mqrow"><label>Спайк від</label><input id="mbmin" type="text" inputmode="decimal" placeholder="0"><label>до</label><input id="mbmax" type="text" inputmode="decimal" placeholder="∞"><span class="muted">%</span><button id="mbreset" title="Весь час і спайк зі сторінки">Скинути</button></div></div>`+
+    `<div class="tw" id="msumw" style="margin-bottom:12px"><table id="cmsum"></table></div>`+
+    `<div class="tw evtw"></div>`+
+    `<div style="margin-top:12px"><button id="mcopy">Копіювати рядок монети (Markdown)</button></div>`;
+  const g=id=>document.getElementById(id), fill=()=>coinModalFill(coin,0);
+  const cal={q:()=>MQ,changed:()=>{ bar(); fill(); },bar:()=>bar()};
+  const bar=()=>{ const cu=MQ.per==='custom'&&MQ.from;
+    g('mbper').innerHTML=[['all','Весь час'],['today','Сьогодні'],['yesterday','Вчора'],['7d','7 днів'],['30d','30 днів']].map(([v,t])=>`<button data-per="${v}" class="${MQ.per===v?'on':''}">${t}</button>`).join('')+
+      `<span class="mqsep"></span><button class="mqdt ${cu?'set':''}" title="Вибрати дати в календарі">${cu?manKUA(MQ.from)+' — '+(MQ.to?manKUA(MQ.to):'…'):'<span class="ph">з дати — по дату</span>'}</button>`;
+    g('mbper').querySelectorAll('[data-per]').forEach(b=>b.onclick=()=>{ MQ.per=b.dataset.per; MQ.from=MQ.to=''; bar(); fill(); });
+    g('mbper').querySelector('.mqdt').onclick=e=>{ e.stopPropagation(); manCal(cal,e.currentTarget); }; };
+  const inputs=()=>{ g('mbmin').value=MQ.smin; g('mbmax').value=MQ.smax; };
+  let deb=null; const typed=()=>{ MQ.smin=g('mbmin').value.trim(); MQ.smax=g('mbmax').value.trim(); clearTimeout(deb); deb=setTimeout(()=>{ if(window._lastCoin===coin) fill(); },250); };
+  g('mbmin').oninput=g('mbmax').oninput=typed;
+  g('mbreset').onclick=()=>{ clearTimeout(deb); MQ=init(); inputs(); bar(); fill(); };
+  inputs(); bar();
+  md.style.display='flex'; md.scrollTop=0;
+  g('mclose').onclick=()=>{md.style.display='none';window._lastCoin=null;};
+  md.onclick=e=>{if(e.target===md){ md.style.display='none'; window._lastCoin=null; }};
+  fill();
+}
+// перерахунок вікна за його фільтрами: заголовок, рядок монети, список подій
+function coinModalFill(coin,keep){
+  const box=document.getElementById('mbox'), smin=mqNum(MQ.smin)??0, smax=mqNum(MQ.smax)??0, rg=manRange(MQ);
+  // сторона, плече і проливи — як на сторінці; період і спайк — свої
   const cf=parseDt(S.cutFrom), ct=parseDt(S.cutTo);
   const levSet=new Set(((S.lev||{})[TAB]||[]).map(String));
-  const es=CACHE[TAB].ev.filter(e=>e.coin===coin&&!(cf!=null&&ct!=null&&e.t>=cf&&e.t<=ct)&&e.sp>=smin&&(!(smax>0)||e.sp<smax)&&(S.side==='all'||e.side===S.side)&&(!levSet.size||levSet.has(String(e.lev)))&&!(S.noflush&&typeof manInFlush==='function'&&manInFlush(e.t)));
-  if(!es.length) return;
-  // оновлення даних перемальовує відкрите вікно — місце прокрутки зберігаємо
-  const old=box.querySelector('.evtw'), keep=old&&md.style.display==='flex'&&window._lastCoin===coin?old.scrollTop:0;
-  window._lastCoin=coin;
+  const es=CACHE[TAB].ev.filter(e=>e.coin===coin&&(!rg||e.t>=rg[0]&&e.t<rg[1])&&!(cf!=null&&ct!=null&&e.t>=cf&&e.t<=ct)&&e.sp>=smin&&(!(smax>0)||e.sp<smax)&&(S.side==='all'||e.side===S.side)&&(!levSet.size||levSet.has(String(e.lev)))&&!(S.noflush&&typeof manInFlush==='function'&&manInFlush(e.t)));
   const XS=xSel(), XALL=(CACHE[TAB].xcols||[]), XI=XS.map(c=>XALL.indexOf(c));
   const cols=[['t','Дата','l',e=>e.t],['side','Сторона','l',e=>e.side],['lev','Плече','',levNum],['sp','Спайк','',e=>e.sp],['rb','Відкат','',e=>e.rb],
     ...XS.map((c,i)=>['x:'+c.label,c.label,'',e=>e.x?e.x[XI[i]]:null])];
@@ -718,25 +746,26 @@ function coinModal(coin){
     const rows=es.slice().sort((a,b)=>{ const x=val(a), y=val(b); if(nil(x)||nil(y)) return nil(x)-nil(y)||b.t-a.t;
       return (typeof x==='string'?x.localeCompare(String(y)):x-y)*d||b.t-a.t; });
     const tw=box.querySelector('.evtw');
+    if(!es.length){ tw.innerHTML='<div class="muted" style="padding:18px;text-align:center">За цей період і спайк подій немає.</div>'; return; }
     tw.innerHTML=`<table class="evtbl"><thead><tr>${cols.map(([ck,t,cl])=>`<th class="${cl} ${ck===k?'sorted':''}" data-k="${esc(ck)}">${esc(t)}${ck===k?(d<0?' ↓':' ↑'):''}</th>`).join('')}</tr></thead><tbody>`+
       rows.map((e,i)=>`<tr><td class="l"><button class="evl" data-i="${i}" title="Відкрити цю подію в «Ручному»">${fDT(e.t)}</button></td><td class="l">${sideTag(e.side)}</td><td>${e.lev?esc(e.lev)+'x':'—'}</td><td>${p1(e.sp)}</td><td class="${e.rb<(+S.negT||0)?'neg':e.rb>=S.good?'pos':''}">${p1(e.rb)}</td>${XS.map((c,j)=>`<td>${fx(e.x?e.x[XI[j]]:null,c.pct)}</td>`).join('')}</tr>`).join('')+'</tbody></table>';
     tw.scrollTop=top;
     tw.querySelectorAll('th').forEach(th=>th.onclick=()=>{ const ck=th.dataset.k; EVSORT=ck===k?{k:ck,d:-d}:{k:ck,d:ck==='side'?1:-1}; draw(0); });
     tw.querySelectorAll('.evl').forEach(b=>b.onclick=()=>manGoEvent(rows[+b.dataset.i]));
   };
-  const flt=[`спайки ${(smax>0?`${smin}–${smax}%`:`від ${smin}%`).replace(/\./g,',')}`,S.side!=='all'?S.side:'',levSet.size?'плече '+[...levSet].map(x=>x+'x').join(', '):'','весь час'].filter(Boolean).join(' · ');
-  // той самий рядок, що й у головній таблиці (ті самі видимі колонки), але за весь час
-  const V=coinView(), sum=coinRow(coin,es,Math.max((LAST.last-es.reduce((m,e)=>e.t<m?e.t:m,Infinity))/DAY,1/24)); sum.rank=1;
-  box.innerHTML=
-    `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px"><h2 style="font-size:18px;margin:0">${esc(coin)} · ${esc(TAB)} · ${esc(flt)} <span class="muted" style="font-weight:400;font-size:13px">подій: ${es.length}</span></h2><button id="mclose">Закрити</button></div>`+
-    `<div class="tw" style="margin-bottom:12px"><table id="cmsum">${V.head()}<tbody><tr>${V.row(sum)}</tr></tbody></table></div>`+
-    `<div class="tw evtw"></div>`+
-    `<div style="margin-top:12px"><button id="mcopy">Копіювати рядок монети (Markdown)</button></div>`;
-  md.style.display='flex';
+  const pl={all:'весь час',today:'сьогодні',yesterday:'вчора','7d':'7 днів','30d':'30 днів'}[MQ.per]||manKUA(MQ.from)+' — '+(MQ.to?manKUA(MQ.to):'…');
+  const flt=[`спайки ${(smax>0?`${smin}–${smax}%`:`від ${smin}%`).replace(/\./g,',')}`,S.side!=='all'?S.side:'',levSet.size?'плече '+[...levSet].map(x=>x+'x').join(', '):'',pl].filter(Boolean).join(' · ');
+  document.getElementById('mttl').innerHTML=`${esc(coin)} · ${esc(TAB)} · ${esc(flt)} <span class="muted" style="font-weight:400;font-size:13px">подій: ${es.length}</span>`;
+  // той самий рядок, що й у головній таблиці (ті самі видимі колонки)
+  document.getElementById('msumw').style.display=es.length?'':'none';
+  if(es.length){
+    const t0=rg&&rg[0]>-Infinity?rg[0]:es.reduce((m,e)=>e.t<m?e.t:m,Infinity), t1=rg?Math.min(rg[1],LAST.last):LAST.last;
+    const V=coinView(), sum=coinRow(coin,es,Math.max((t1-t0)/DAY,1/24)); sum.rank=1;
+    document.getElementById('cmsum').innerHTML=V.head()+`<tbody><tr>${V.row(sum)}</tr></tbody>`;
+  }
   draw(keep);
-  document.getElementById('mclose').onclick=()=>{md.style.display='none';window._lastCoin=null;};
-  md.onclick=e=>{if(e.target===md){ md.style.display='none'; window._lastCoin=null; }};
   document.getElementById('mcopy').onclick=()=>{
+    if(!es.length){ toast('Немає подій'); return; }
     const m=metrics(es.map(e=>e.rb));
     const sd=s=>{const x=es.filter(e=>e.side===s);return x.length?`${Math.round(100*x.filter(e=>e.rb>=S.good).length/x.length)}% (${x.length})`:'—';};
     copy(`| # | Монета | N | Медіана | CV | ${lNeg()} | ${lG0()} | ${lGood()} | ${lG35()} | ${lG50()} | Мін. | E | Long | Short | Плече |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n| 1 | ${short(coin)} | ${m.n} | ${p1(m.med)} | ${cvs(m.cv)} | ${P(m.neg,m.n)} | ${P(m.g0,m.n)} | ${P(m.g19,m.n)} | ${P(m.g35,m.n)} | ${P(m.g50,m.n)} | ${sg(m.min)} | ${sg2(m.e)} | ${sd('Long')} | ${sd('Short')} | ${[...new Set(es.map(e=>e.lev).filter(Boolean))].join(', ')} |`);
