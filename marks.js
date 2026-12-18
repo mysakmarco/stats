@@ -96,7 +96,7 @@ const marksHtml=coin=>coinMarks(coin).map(([c,t])=>`<span class="mk ${c}" role="
     if(!tip){ tip=document.createElement('div'); tip.id='mktip'; document.body.appendChild(tip); }
     const c=el.classList.contains('r')?'r':'y';
     const exn=typeof EXCH!=='undefined'?((typeof EXN!=='undefined'&&EXN[EXCH])||EXCH):'';
-    tip.className=c; tip.innerHTML=`<div class="mkt-h"><span class="mk ${c}">${mkSvg(c)}</span>${esc(k[1])}${exn?`<span class="mkt-ex">${esc(exn)}</span>`:''}</div>`+(rest&&rest!==t?`<div class="mkt-d">${esc(rest)}</div>`:'')+(k[2]?`<div class="mkt-n">${esc(k[2])}</div>`:'');
+    tip.className=c; tip.innerHTML=`<div class="mkt-h"><span class="mk ${c}">${mkSvg(c)}</span>${esc(k[1])}${exn?`<span class="mkt-ex" data-ex="${esc(EXCH)}"><img src="logos/${esc(EXCH)}.png" alt="" width="18" height="18">${esc(exn)}</span>`:''}</div>`+(rest&&rest!==t?`<div class="mkt-d">${esc(rest)}</div>`:'')+(k[2]?`<div class="mkt-n">${esc(k[2])}</div>`:'');
     tip.style.display='block';
     const r=el.getBoundingClientRect(), w=tip.offsetWidth, h=tip.offsetHeight;
     let x=r.left+r.width/2-w/2, y=r.bottom+8; if(y+h>innerHeight-6) y=r.top-h-8;

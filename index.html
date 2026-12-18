@@ -78,14 +78,14 @@ nav button.on{background:var(--bg);color:var(--text);border-color:var(--line);fo
 #exbar button.on{border-color:var(--ex);color:var(--ex);background:color-mix(in srgb,var(--ex) 15%,var(--panel2));
   box-shadow:0 0 0 1px var(--ex) inset,0 0 18px -3px color-mix(in srgb,var(--ex) 60%,transparent)}
 #exbar button:focus-visible{outline:2px solid var(--ex);outline-offset:2px}
-#exbar [data-ex=binance]{--ex:#F0B90B}
-#exbar [data-ex=bybit]{--ex:#F7A600}
-#exbar [data-ex=okx]{--ex:#FFFFFF}
-#exbar [data-ex=bitget]{--ex:#00E0F0}
-#exbar [data-ex=gate]{--ex:#2E6BFF}
-#exbar [data-ex=htx]{--ex:#2B9AF3}
-#exbar [data-ex=hyperliquid]{--ex:#97FCE4}
-:root[data-theme=light] #exbar [data-ex=okx]{--ex:#111}
+#exbar [data-ex=binance],#mktip [data-ex=binance]{--ex:#F0B90B}
+#exbar [data-ex=bybit],#mktip [data-ex=bybit]{--ex:#F7A600}
+#exbar [data-ex=okx],#mktip [data-ex=okx]{--ex:#FFFFFF}
+#exbar [data-ex=bitget],#mktip [data-ex=bitget]{--ex:#00E0F0}
+#exbar [data-ex=gate],#mktip [data-ex=gate]{--ex:#2E6BFF}
+#exbar [data-ex=htx],#mktip [data-ex=htx]{--ex:#2B9AF3}
+#exbar [data-ex=hyperliquid],#mktip [data-ex=hyperliquid]{--ex:#97FCE4}
+:root[data-theme=light] #exbar [data-ex=okx],:root[data-theme=light] #mktip [data-ex=okx]{--ex:#111}
 :root[data-theme=light] #exbar button.on{color:var(--text)}
 /* сторінки: сегментований перемикач */
 #pages{gap:4px;padding:10px 18px;border-bottom:1px solid var(--line)}
@@ -147,11 +147,13 @@ summary{cursor:pointer;font-weight:600}
 #modal{position:fixed;inset:0;background:var(--overlay);display:none;align-items:flex-start;justify-content:center;padding:30px 12px;overflow:auto;z-index:5}
 #modal .box{background:var(--bg);border:1px solid var(--line);border-radius:12px;max-width:1150px;width:100%;padding:16px 18px}
 /* значки біля монет: жовтий — зміна плеча, червоний — лістинг / делістинг */
-#mktip{position:fixed;z-index:40;display:none;max-width:280px;background:var(--panel);border:1px solid var(--line);border-left:3px solid #e5383b;border-radius:8px;box-shadow:0 10px 28px var(--shadow);padding:8px 11px;font-size:12.5px;line-height:1.45;pointer-events:none;text-align:left}
+#mktip{position:fixed;z-index:40;display:none;max-width:320px;min-width:230px;background:var(--panel);border:1px solid var(--line);border-left:3px solid #e5383b;border-radius:8px;box-shadow:0 10px 28px var(--shadow);padding:8px 11px;font-size:12.5px;line-height:1.45;pointer-events:none;text-align:left}
 #mktip.y{border-left-color:#ffcc1a}
-#mktip .mkt-h{font-weight:700;font-size:13px;display:flex;align-items:center;gap:6px}
+#mktip .mkt-h{font-weight:700;font-size:13px;display:flex;align-items:center;gap:6px 10px}
 #mktip .mkt-h .mk{margin:0}
-#mktip .mkt-ex{margin-left:auto;padding:1px 7px;border:1px solid var(--line);border-radius:5px;font-size:11.5px;font-weight:600;color:var(--text)}
+#mktip .mkt-ex{margin-left:auto;display:inline-flex;align-items:center;gap:7px;padding:4px 11px 4px 7px;border-radius:999px;font-size:13px;font-weight:600;white-space:nowrap;border:1px solid var(--ex,var(--acc));color:var(--ex,var(--acc));background:color-mix(in srgb,var(--ex,var(--acc)) 15%,var(--panel2));box-shadow:0 0 0 1px var(--ex,var(--acc)) inset,0 0 14px -3px color-mix(in srgb,var(--ex,var(--acc)) 60%,transparent)}
+#mktip .mkt-ex img{width:18px;height:18px;border-radius:6px;flex:none}
+:root[data-theme=light] #mktip .mkt-ex{color:var(--text)}
 #mktip .mkt-d{margin-top:3px;font-family:var(--mono);font-size:12px}
 #mktip .mkt-n{margin-top:4px;color:var(--muted)}
 #pages #mkbtn{white-space:nowrap;flex-shrink:0;margin-left:8px;font-weight:700;font-size:12.5px;padding:6px 12px;border:1px solid #ffcc1a;color:#ffcc1a;background:color-mix(in srgb,#ffcc1a 10%,transparent);display:inline-flex;align-items:center;gap:2px}
