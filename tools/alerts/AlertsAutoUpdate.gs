@@ -117,24 +117,22 @@ function write_(sh, out) {
 }
 
 // ---------------- 1. зміна плеча з подій ----------------
-// Читаємо через експорт CSV (gviz): у разі великої таблиці це в рази швидше, ніж SpreadsheetApp.getValues.
-// Рядки йдуть від найновіших, тож беремо перші N рядків (A — дата, C — монета, D — плече).
+// Читаємо через Sheets API (values.get): на великій таблиці це в рази швидше, ніж SpreadsheetApp чи gviz.
+// Рядки йдуть від найновіших, тож беремо перші N рядків (A — дата, C — монета, D — плече) і доливаємо, поки не дійдемо до старих.
 function levChanges_(sh, ex, tz, now, win, found) {
   if (!sh) return 'немає листа';
-  const stop = now - AL.LEV_LOOKBACK_DAYS * DAY, by = new Map();
-  let limit = 20000, rows = [];
-  for (let k = 0; k < 4; k++) {
-    rows = gviz_(sh.getName(), 'select A,C,D limit ' + limit);
-    const lastT = rows.length ? toMs_(rows[rows.length - 1][0], tz) : 0;
-    if (rows.length < limit || (lastT && lastT < stop)) break;
-    limit *= 3;
-  }
-  for (const x of rows) {
-    const t = toMs_(x[0], tz); if (!t) continue;
-    if (t < stop) break;
-    const lev = parseFloat(String(x[2]).replace(',', '.')), coin = String(x[1]).trim().toUpperCase();
-    if (!(lev > 0) || !coin) continue;
-    (by.get(coin) || by.set(coin, []).get(coin)).push([t, lev]);
+  const stop = now - AL.LEV_LOOKBACK_DAYS * DAY, by = new Map(), CH = 25000;
+  for (let r = 2, k = 0; k < 8; r += CH, k++) {
+    const rows = values_(ex + '!A' + r + ':D' + (r + CH - 1));
+    let older = false;
+    for (const x of rows) {
+      const t = toMs_(x[0], tz); if (!t) continue;
+      if (t < stop) { older = true; break; }
+      const lev = parseFloat(String(x[3] || '').replace(',', '.')), coin = String(x[2] || '').trim().toUpperCase();
+      if (!(lev > 0) || !coin) continue;
+      (by.get(coin) || by.set(coin, []).get(coin)).push([t, lev]);
+    }
+    if (older || rows.length < CH) break;
   }
   let n = 0;
   for (const [coin, a] of by) {
@@ -146,15 +144,13 @@ function levChanges_(sh, ex, tz, now, win, found) {
   }
   return n;
 }
-function gviz_(sheet, tq) {
-  const url = 'https://docs.google.com/spreadsheets/d/' + SS_ID + '/gviz/tq?tqx=out:csv&headers=1&sheet=' + encodeURIComponent(sheet) + '&tq=' + encodeURIComponent(tq);
+function values_(range) {
+  const url = 'https://sheets.googleapis.com/v4/spreadsheets/' + SS_ID + '/values/' + encodeURIComponent(range) + '?valueRenderOption=FORMATTED_VALUE&majorDimension=ROWS';
   const r = UrlFetchApp.fetch(url, { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
-  if (r.getResponseCode() !== 200) throw new Error('gviz HTTP ' + r.getResponseCode());
-  const rows = Utilities.parseCsv(r.getContentText());
-  rows.shift();
-  return rows;
+  if (r.getResponseCode() !== 200) throw new Error('Sheets API HTTP ' + r.getResponseCode() + ' ' + r.getContentText().slice(0, 120));
+  return JSON.parse(r.getContentText()).values || [];
 }
-function testGviz() { const t = Date.now(); const r = gviz_('Binance', 'select A,C,D limit 5'); console.log(JSON.stringify(r), (Date.now() - t) + ' ms'); }
+function testApi() { const t = Date.now(); const r = values_('Binance!A2:D25001'); console.log(r.length + ' рядків, перший ' + JSON.stringify(r[0]) + ', останній ' + JSON.stringify(r[r.length - 1]) + ', ' + (Date.now() - t) + ' ms'); }
 const fx_ = v => String(Math.round(v * 100) / 100);
 
 // ---------------- 2. контракти ----------------
