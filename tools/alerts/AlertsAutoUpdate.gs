@@ -123,7 +123,7 @@ function levChanges_(sh, ex, tz, now, win, found) {
   if (!sh) return 'немає листа';
   const stop = now - AL.LEV_LOOKBACK_DAYS * DAY, by = new Map(), CH = 25000;
   for (let r = 2, k = 0; k < 8; r += CH, k++) {
-    const rows = values_(ex + '!A' + r + ':D' + (r + CH - 1));
+    const q0 = Date.now(), rows = values_(ex + '!A' + r + ':D' + (r + CH - 1)), q1 = Date.now();
     let older = false;
     for (const x of rows) {
       const t = toMs_(x[0], tz); if (!t) continue;
@@ -132,6 +132,7 @@ function levChanges_(sh, ex, tz, now, win, found) {
       if (!(lev > 0) || !coin) continue;
       (by.get(coin) || by.set(coin, []).get(coin)).push([t, lev]);
     }
+    console.log(ex + ' рядки ' + r + '…: запит ' + (q1 - q0) + ' мс, розбір ' + (Date.now() - q1) + ' мс, ' + rows.length + ' рядків, останній ' + (rows.length ? rows[rows.length - 1][0] : '-'));
     if (older || rows.length < CH) break;
   }
   let n = 0;
