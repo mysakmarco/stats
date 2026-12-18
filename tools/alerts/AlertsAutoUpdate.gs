@@ -21,7 +21,7 @@
 const AL = {
   SHEET: 'Alerts',
   EVENT_SHEETS: ['Binance', 'Bybit', 'OKX', 'Bitget', 'Gate', 'HTX', 'Hyperliquid'],
-  LEV_LOOKBACK_DAYS: 30,     // скільки днів подій читати для пошуку зміни плеча
+  LEV_LOOKBACK_DAYS: 17,     // скільки днів подій читати для пошуку зміни плеча (вікно 14 + запас)
   ANN_LOOKBACK_DAYS: 60,     // оголошення старші за це — ігноруються
   KEEP_AFTER_DAYS: 30,       // скільки тримати прострочені рядки (не делістинги)
   EVERY_MIN: 30
@@ -50,15 +50,19 @@ function run_() {
   const ss = SpreadsheetApp.openById(SS_ID), sh = ss.getSheetByName(AL.SHEET), tz = ss.getSpreadsheetTimeZone();
   const now = Date.now(), win = (+sh.getRange('K1').getValue() || 14) * DAY;
   const status = [], found = [];
-  const step = (name, fn) => { try { const n = fn(); status.push(name + ' ' + (n === undefined ? 'ok' : n)); } catch (e) { status.push(name + ' ✗ ' + String(e.message || e).slice(0, 60)); } };
+  const t0 = Date.now(), DEADLINE = t0 + 270000; // Apps Script обриває виконання через 6 хв — лишаємо запас на запис
+  const step = (name, fn) => {
+    if (Date.now() > DEADLINE) { status.push(name + ' — пропущено (час)'); return; }
+    const s0 = Date.now();
+    try { const n = fn(); status.push(name + ' ' + (n === undefined ? 'ok' : n)); } catch (e) { status.push(name + ' ✗ ' + String(e.message || e).slice(0, 60)); }
+    console.log(name + ': ' + ((Date.now() - s0) / 1000).toFixed(1) + ' с');
+  };
 
   // поточні рядки
   const last = sh.getLastRow();
   const rows = last > 1 ? sh.getRange(2, 1, last - 1, 4).getValues().filter(r => r[0] !== '' && r[1] !== '') : [];
   const cur = rows.map(r => ({ ex: String(r[0]).trim(), coin: String(r[1]).trim().toUpperCase(), why: String(r[2]).trim(), t: toMs_(r[3], tz) }));
 
-  // 1. плече з власних листів
-  for (const ex of AL.EVENT_SHEETS) step('плече ' + ex, () => levChanges_(ss.getSheetByName(ex), ex, tz, now, win, found));
 
   // 2. контракти 7 бірж
   const props = PropertiesService.getScriptProperties();
@@ -66,6 +70,9 @@ function run_() {
 
   // 3. оголошення
   for (const k of Object.keys(ANN_)) step('огол. ' + k + (feed_('a_' + k) ? ' (Франкфурт)' : ''), () => { const a = ANN_[k](now); a.forEach(x => found.push(x)); return a.length; });
+
+  // 3. плече з власних листів (найповільніше — останнім)
+  for (const ex of AL.EVENT_SHEETS) step('плече ' + ex, () => levChanges_(ss.getSheetByName(ex), ex, tz, now, win, found));
 
   // злиття
   const out = merge_(cur, found, now, win);
@@ -113,7 +120,7 @@ function write_(sh, out) {
 function levChanges_(sh, ex, tz, now, win, found) {
   if (!sh) return 'немає листа';
   const last = sh.getLastRow(), stop = now - AL.LEV_LOOKBACK_DAYS * DAY, by = new Map();
-  const CH = 20000;
+  const CH = 4000;
   for (let r = 2; r <= last; r += CH) {
     const v = sh.getRange(r, 1, Math.min(CH, last - r + 1), 4).getValues();
     let older = false;
