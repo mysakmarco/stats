@@ -35,8 +35,9 @@ function setup() {
   const pr = PropertiesService.getScriptProperties();
   if (!pr.getProperty('feed_token')) pr.setProperty('feed_token', Utilities.getUuid().replace(/-/g, ''));
   console.log('FEED TOKEN: ' + pr.getProperty('feed_token'));
-  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'updateAlerts').forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.getProjectTriggers().filter(t => ['updateAlerts', 'updateLeverage'].includes(t.getHandlerFunction())).forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('updateAlerts').timeBased().everyMinutes(AL.EVERY_MIN).create();
+  ScriptApp.newTrigger('updateLeverage').timeBased().everyHours(1).create();
   updateAlerts();
 }
 
@@ -47,6 +48,7 @@ function updateAlerts() {
 }
 
 function run_() {
+  FEED_CACHE_ = null; FEED_KEYS_ = null;
   // Таблиця дуже велика, тож SpreadsheetApp на ній працює хвилинами. Усе читаємо й пишемо через Sheets API.
   const meta = Sheets.Spreadsheets.get(SS_ID, { fields: 'properties.timeZone,sheets.properties.title' });
   const tz = meta.properties.timeZone, titles = new Set(meta.sheets.map(x => x.properties.title));
@@ -72,8 +74,11 @@ function run_() {
   // 3. оголошення
   for (const k of Object.keys(ANN_)) step('огол. ' + k + (feed_('a_' + k) ? ' (Франкфурт)' : ''), () => { const a = ANN_[k](now); a.forEach(x => found.push(x)); return a.length; });
 
-  // 3. плече з власних листів (найповільніше — останнім)
-  for (const ex of AL.EVENT_SHEETS) step('плече ' + ex, () => levChanges_(titles.has(ex), ex, tz, now, win, found));
+  // 3. плече — з того, що назбирала функція updateLeverage (вона читає листи бірж окремо, раз на годину)
+  step('плече', () => { let n = 0;
+    for (const ex of AL.EVENT_SHEETS) { const st = feedAny_('lev_' + ex); if (!st) continue;
+      for (const [coin, a, b, t] of st.ch || []) if (now - t <= win + DAY) { found.push({ ex, coin, why: 'Плече ' + fx_(a) + 'x → ' + fx_(b) + 'x', t }); n++; } }
+    return n; });
 
   // злиття
   const out = merge_(cur, found, now, win);
@@ -117,40 +122,44 @@ const fmt_ = (t, tz) => Utilities.formatDate(new Date(t), tz, 'dd.MM.yyyy HH:mm'
 function put_(range, values) { Sheets.Spreadsheets.Values.update({ values }, SS_ID, range, { valueInputOption: 'USER_ENTERED' }); }
 
 // ---------------- 1. зміна плеча з подій ----------------
-// Читаємо через Sheets API (values.get): на великій таблиці це в рази швидше, ніж SpreadsheetApp чи gviz.
-// Рядки йдуть від найновіших, тож беремо перші N рядків (A — дата, C — монета, D — плече) і доливаємо, поки не дійдемо до старих.
-function levChanges_(has, ex, tz, now, win, found) {
-  if (!has) return 'немає листа';
-  const stop = now - AL.LEV_LOOKBACK_DAYS * DAY, by = new Map(), CH = 25000;
-  for (let r = 2, k = 0; k < 8; r += CH, k++) {
-    const q0 = Date.now(), rows = values_(ex + '!A' + r + ':D' + (r + CH - 1)), q1 = Date.now();
-    let older = false;
-    for (const x of rows) {
-      const t = toMs_(x[0], tz); if (!t) continue;
-      if (t < stop) { older = true; break; }
-      const lev = parseFloat(String(x[3] || '').replace(',', '.')), coin = String(x[2] || '').trim().toUpperCase();
-      if (!(lev > 0) || !coin) continue;
-      (by.get(coin) || by.set(coin, []).get(coin)).push([t, lev]);
+// ---------------- зміна плеча (окремий тригер, раз на годину) ----------------
+// Листи бірж величезні, тому читаємо лише нові рядки (від найновіших до тих, що вже бачили минулого разу).
+// Стан на біржу — у прихованому листі _feed під ключем lev_<біржа>: {t: остання оброблена подія, m: {монета: плече}, ch: [[монета, було, стало, час]]}.
+function updateLeverage() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) return;
+  try {
+    FEED_CACHE_ = null; FEED_KEYS_ = null;
+    const meta = Sheets.Spreadsheets.get(SS_ID, { fields: 'properties.timeZone,sheets.properties.title' });
+    const tz = meta.properties.timeZone, titles = new Set(meta.sheets.map(x => x.properties.title));
+    const now = Date.now(), t0 = now, stop = now - AL.LEV_LOOKBACK_DAYS * DAY, CH = 5000;
+    for (const ex of AL.EVENT_SHEETS) {
+      if (!titles.has(ex) || Date.now() - t0 > 240000) continue;
+      const st = feedAny_('lev_' + ex) || { t: 0, m: {}, ch: [] }, fresh = [];
+      const from = Math.max(st.t, stop);
+      for (let r = 2, k = 0; k < 20 && Date.now() - t0 < 270000; r += CH, k++) {
+        const rows = values_(ex + '!A' + r + ':D' + (r + CH - 1));
+        let done = rows.length < CH;
+        for (const x of rows) {
+          const t = toMs_(x[0], tz); if (!t) continue;
+          if (t <= from) { done = true; break; }
+          const lev = parseFloat(String(x[3] || '').replace(',', '.')), coin = String(x[2] || '').trim().toUpperCase();
+          if (lev > 0 && coin) fresh.push([t, coin, lev]);
+        }
+        if (done) break;
+      }
+      fresh.sort((p, q) => p[0] - q[0]);
+      for (const [t, coin, lev] of fresh) { const was = st.m[coin]; if (was !== undefined && was !== lev) st.ch.push([coin, was, lev, t]); st.m[coin] = lev; if (t > st.t) st.t = t; }
+      st.ch = st.ch.filter(c => now - c[3] < 20 * DAY);
+      feedPut_('lev_' + ex, st);
+      console.log(ex + ': нових подій ' + fresh.length + ', змін плеча за 20 днів ' + st.ch.length + ', ' + ((Date.now() - t0) / 1000).toFixed(0) + ' с від старту');
     }
-    console.log(ex + ' рядки ' + r + '…: запит ' + (q1 - q0) + ' мс, розбір ' + (Date.now() - q1) + ' мс, ' + rows.length + ' рядків, останній ' + (rows.length ? rows[rows.length - 1][0] : '-'));
-    if (older || rows.length < CH) break;
-  }
-  let n = 0;
-  for (const [coin, a] of by) {
-    a.sort((p, q) => p[0] - q[0]);
-    for (let i = a.length - 1; i > 0; i--) if (a[i][1] !== a[i - 1][1]) {
-      if (now - a[i][0] <= win + DAY) { found.push({ ex, coin, why: 'Плече ' + fx_(a[i - 1][1]) + 'x → ' + fx_(a[i][1]) + 'x', t: a[i][0] }); n++; }
-      break;
-    }
-  }
-  return n;
+  } finally { lock.releaseLock(); }
 }
-// потрібен розширений сервіс «Google Sheets API» (Сервіси → + → Google Sheets API)
 function values_(range) {
   const r = Sheets.Spreadsheets.Values.get(SS_ID, range, { valueRenderOption: 'FORMATTED_VALUE', majorDimension: 'ROWS' });
   return r.values || [];
 }
-function testApi() { const t = Date.now(); const r = values_('Binance!A2:D25001'); console.log(r.length + ' рядків, перший ' + JSON.stringify(r[0]) + ', останній ' + JSON.stringify(r[r.length - 1]) + ', ' + (Date.now() - t) + ' ms'); }
 const fx_ = v => String(Math.round(v * 100) / 100);
 
 // ---------------- 2. контракти ----------------
@@ -300,23 +309,25 @@ const ANN_ = {
 function doPost(e) {
   let b; try { b = JSON.parse(e.postData.contents); } catch (x) { return out_('bad json'); }
   if (!b || b.token !== PropertiesService.getScriptProperties().getProperty('feed_token')) return out_('bad token');
-  const lock = LockService.getScriptLock(); lock.waitLock(20000);
-  try {
-    const meta = Sheets.Spreadsheets.get(SS_ID, { fields: 'sheets.properties.title' });
-    if (!meta.sheets.some(x => x.properties.title === FEED.SHEET))
-      Sheets.Spreadsheets.batchUpdate({ requests: [{ addSheet: { properties: { title: FEED.SHEET, hidden: true } } }] }, SS_ID);
-    const keys = values_(FEED.SHEET + '!A1:A').map(r => String(r[0] || ''));
-    const stamp = String(Date.now());
-    for (const k of Object.keys(b.data || {})) {
-      const json = JSON.stringify(b.data[k]); if (json.length > 49000) continue;
-      let i = keys.indexOf(k); if (i < 0) { keys.push(k); i = keys.length - 1; }
-      Sheets.Spreadsheets.Values.update({ values: [[k, json, stamp]] }, SS_ID, FEED.SHEET + '!A' + (i + 1) + ':C' + (i + 1), { valueInputOption: 'RAW' });
-    }
-  } finally { lock.releaseLock(); }
+  for (const k of Object.keys(b.data || {})) if (!/^lev_/.test(k)) feedPut_(k, b.data[k]);
   return out_('ok');
 }
 const out_ = t => ContentService.createTextOutput(t);
 let FEED_CACHE_ = null;
+// запис у _feed: рядок на ключ [ключ, JSON, мітка часу]
+let FEED_KEYS_ = null;
+function feedPut_(k, obj) {
+  const json = JSON.stringify(obj); if (json.length > 49000) throw new Error(k + ': завеликий запис');
+  if (!FEED_KEYS_) {
+    const meta = Sheets.Spreadsheets.get(SS_ID, { fields: 'sheets.properties.title' });
+    if (!meta.sheets.some(x => x.properties.title === FEED.SHEET))
+      Sheets.Spreadsheets.batchUpdate({ requests: [{ addSheet: { properties: { title: FEED.SHEET, hidden: true } } }] }, SS_ID);
+    FEED_KEYS_ = values_(FEED.SHEET + '!A1:A').map(r => String(r[0] || ''));
+  }
+  let i = FEED_KEYS_.indexOf(k); if (i < 0) { FEED_KEYS_.push(k); i = FEED_KEYS_.length - 1; }
+  Sheets.Spreadsheets.Values.update({ values: [[k, json, String(Date.now())]] }, SS_ID, FEED.SHEET + '!A' + (i + 1) + ':C' + (i + 1), { valueInputOption: 'RAW' });
+}
+function feedAny_(key) { feed_(''); const f = FEED_CACHE_[key]; if (!f) return null; try { return JSON.parse(f.json); } catch (x) { return null; } }
 function feed_(key) {
   if (!FEED_CACHE_) {
     FEED_CACHE_ = {};
