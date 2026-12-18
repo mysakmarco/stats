@@ -167,6 +167,13 @@ summary{cursor:pointer;font-weight:600}
 #mkmenu label:hover{background:var(--panel2)}
 #mkmenu label .mk{margin:0}
 #mkmenu .fhint{padding:4px 6px 2px;font-size:12px}
+#qt td.fm{white-space:nowrap}
+#qt td.fm b{display:inline-block;min-width:26px}
+#qt .fmc{display:inline-block;min-width:22px;padding:0 3px;margin-left:2px;border-radius:3px;font-size:11px;text-align:center;font-variant-numeric:tabular-nums}
+#qt .fmc.g{background:color-mix(in srgb,var(--good,#2fbf71) 22%,transparent)}
+#qt .fmc.w{background:color-mix(in srgb,#ffcc1a 22%,transparent)}
+#qt .fmc.n{background:color-mix(in srgb,var(--bad,#e5383b) 28%,transparent)}
+#qt .fmc.old{opacity:.45}
 #pages #ipbtn{white-space:nowrap;flex-shrink:0;margin-left:8px;font-weight:700;font-size:12.5px;padding:6px 12px;border:1px solid #4aa3ff;color:#4aa3ff;background:color-mix(in srgb,#4aa3ff 10%,transparent)}
 #pages #ipbtn:hover{background:color-mix(in srgb,#4aa3ff 20%,transparent);color:#4aa3ff}
 #pages #ipbtn.on{background:#1f6fd1;border-color:#1f6fd1;color:#fff}
@@ -672,7 +679,7 @@ addEventListener('hashchange',show); show();})();
 </script>
 <script src="marks.js?v=20261218e"></script>
 <script src="inplay.js?v=20261218a"></script>
-<script src="app.js?v=20261218d"></script>
+<script src="app.js?v=20261218e"></script>
 <script src="manual.js?v=20261217e"></script>
 <script src="faq.js?v=20261218a"></script>
 </body>
