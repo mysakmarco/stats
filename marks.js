@@ -111,7 +111,7 @@ function mkHidden(coin,memo){ const H=mkHideSet(); if(!H.any) return false; let 
   if(v===undefined){ const m=coinMarks(coin); v=(H.r&&m.some(x=>x[0]==='r'))||(H.y&&m.some(x=>x[0]==='y')); if(memo) memo.set(coin,v); } return v; }
 function mkPaintBtn(){ const b=document.getElementById('mkbtn'); if(!b) return; const H=mkHideSet();
   b.classList.toggle('on',H.any);
-  b.innerHTML=H.any?'✓ Без варнів'+[H.r?`<span class="mk r" style="color:#fff">${mkSvg('r')}</span>`:'',H.y?`<span class="mk y">${mkSvg('y')}</span>`:''].join('')+' ▾':`<span class="mk y mki">${mkSvg('y')}</span>Варни: враховано ▾`; }
+  b.innerHTML=H.any?'✓ Без варнів<span class="mkc">'+[H.r?`<span class="mk r">${mkSvg('r')}</span>`:'',H.y?`<span class="mk y">${mkSvg('y')}</span>`:''].join('')+'</span> ▾':`<span class="mk y mki">${mkSvg('y')}</span>Варни: враховано ▾`; }
 function mkMenu(anchor){
   let m=document.getElementById('mkmenu'); if(m){ m.remove(); return; }
   const H=mkHideSet();
