@@ -134,10 +134,10 @@ function updateLeverage() {
     const tz = meta.properties.timeZone, titles = new Set(meta.sheets.map(x => x.properties.title));
     const now = Date.now(), t0 = now, stop = now - AL.LEV_LOOKBACK_DAYS * DAY, CH = 5000;
     for (const ex of AL.EVENT_SHEETS) {
-      if (!titles.has(ex) || Date.now() - t0 > 240000) continue;
+      if (!titles.has(ex) || Date.now() - t0 > 150000) continue; // один запит до великої таблиці буває до 1,5 хв — лишаємо запас до ліміту 6 хв
       const st = feedAny_('lev_' + ex) || { t: 0, m: {}, ch: [] }, fresh = [];
       const from = Math.max(st.t, stop);
-      for (let r = 2, k = 0; k < 20 && Date.now() - t0 < 270000; r += CH, k++) {
+      for (let r = 2, k = 0; k < 20 && Date.now() - t0 < 150000; r += CH, k++) {
         const rows = values_(ex + '!A' + r + ':D' + (r + CH - 1));
         let done = rows.length < CH;
         for (const x of rows) {
