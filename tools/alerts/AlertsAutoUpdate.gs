@@ -47,8 +47,10 @@ function updateAlerts() {
 }
 
 function run_() {
-  const ss = SpreadsheetApp.openById(SS_ID), sh = ss.getSheetByName(AL.SHEET), tz = ss.getSpreadsheetTimeZone();
-  const now = Date.now(), win = (+sh.getRange('K1').getValue() || 14) * DAY;
+  // Таблиця дуже велика, тож SpreadsheetApp на ній працює хвилинами. Усе читаємо й пишемо через Sheets API.
+  const meta = Sheets.Spreadsheets.get(SS_ID, { fields: 'properties.timeZone,sheets.properties.title' });
+  const tz = meta.properties.timeZone, titles = new Set(meta.sheets.map(x => x.properties.title));
+  const now = Date.now(), win = (parseFloat(String((values_(AL.SHEET + '!K1')[0] || [])[0] || '').replace(',', '.')) || 14) * DAY;
   const status = [], found = [];
   const t0 = Date.now(), DEADLINE = t0 + 270000; // Apps Script обриває виконання через 6 хв — лишаємо запас на запис
   const step = (name, fn) => {
@@ -59,8 +61,7 @@ function run_() {
   };
 
   // поточні рядки
-  const last = sh.getLastRow();
-  const rows = last > 1 ? sh.getRange(2, 1, last - 1, 4).getValues().filter(r => r[0] !== '' && r[1] !== '') : [];
+  const rows = values_(AL.SHEET + '!A2:D').filter(r => r[0] && r[1]);
   const cur = rows.map(r => ({ ex: String(r[0]).trim(), coin: String(r[1]).trim().toUpperCase(), why: String(r[2]).trim(), t: toMs_(r[3], tz) }));
 
 
@@ -72,13 +73,12 @@ function run_() {
   for (const k of Object.keys(ANN_)) step('огол. ' + k + (feed_('a_' + k) ? ' (Франкфурт)' : ''), () => { const a = ANN_[k](now); a.forEach(x => found.push(x)); return a.length; });
 
   // 3. плече з власних листів (найповільніше — останнім)
-  for (const ex of AL.EVENT_SHEETS) step('плече ' + ex, () => levChanges_(ss.getSheetByName(ex), ex, tz, now, win, found));
+  for (const ex of AL.EVENT_SHEETS) step('плече ' + ex, () => levChanges_(titles.has(ex), ex, tz, now, win, found));
 
   // злиття
   const out = merge_(cur, found, now, win);
-  write_(sh, out);
-  sh.getRange('J2:K3').setValues([['Оновлено', new Date(now)], ['Джерела', status.join(' · ')]]);
-  sh.getRange('K2').setNumberFormat('dd.MM.yyyy HH:mm');
+  write_(out, tz, rows.length);
+  put_(AL.SHEET + '!J2:K3', [['Оновлено', fmt_(now, tz)], ['Джерела', status.join(' · ')]]);
 }
 
 // ---------------- злиття й запис ----------------
@@ -108,19 +108,19 @@ function merge_(cur, found, now, win) {
     .sort((a, b) => (b.t || 0) - (a.t || 0));
 }
 
-function write_(sh, out) {
-  const last = sh.getLastRow();
-  if (last > 1) sh.getRange(2, 1, last - 1, 4).clearContent();
-  if (!out.length) return;
-  sh.getRange(2, 1, out.length, 4).setValues(out.map(r => [r.ex, r.coin, r.why, r.t ? new Date(r.t) : '']));
-  sh.getRange(2, 4, out.length, 1).setNumberFormat('dd.MM.yyyy HH:mm');
+function write_(out, tz, had) {
+  const data = out.map(r => [r.ex, r.coin, r.why, r.t ? fmt_(r.t, tz) : '']);
+  for (let i = out.length; i < had; i++) data.push(['', '', '', '']); // стерти хвіст, якщо рядків поменшало
+  if (data.length) put_(AL.SHEET + '!A2:D' + (data.length + 1), data);
 }
+const fmt_ = (t, tz) => Utilities.formatDate(new Date(t), tz, 'dd.MM.yyyy HH:mm');
+function put_(range, values) { Sheets.Spreadsheets.Values.update({ values }, SS_ID, range, { valueInputOption: 'USER_ENTERED' }); }
 
 // ---------------- 1. зміна плеча з подій ----------------
 // Читаємо через Sheets API (values.get): на великій таблиці це в рази швидше, ніж SpreadsheetApp чи gviz.
 // Рядки йдуть від найновіших, тож беремо перші N рядків (A — дата, C — монета, D — плече) і доливаємо, поки не дійдемо до старих.
-function levChanges_(sh, ex, tz, now, win, found) {
-  if (!sh) return 'немає листа';
+function levChanges_(has, ex, tz, now, win, found) {
+  if (!has) return 'немає листа';
   const stop = now - AL.LEV_LOOKBACK_DAYS * DAY, by = new Map(), CH = 25000;
   for (let r = 2, k = 0; k < 8; r += CH, k++) {
     const q0 = Date.now(), rows = values_(ex + '!A' + r + ':D' + (r + CH - 1)), q1 = Date.now();
@@ -300,16 +300,17 @@ const ANN_ = {
 function doPost(e) {
   let b; try { b = JSON.parse(e.postData.contents); } catch (x) { return out_('bad json'); }
   if (!b || b.token !== PropertiesService.getScriptProperties().getProperty('feed_token')) return out_('bad token');
-  const ss = SpreadsheetApp.openById(SS_ID);
-  let sh = ss.getSheetByName(FEED.SHEET);
-  if (!sh) { sh = ss.insertSheet(FEED.SHEET); sh.hideSheet(); }
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
-    const last = sh.getLastRow(), keys = last ? sh.getRange(1, 1, last, 1).getValues().map(r => String(r[0])) : [];
+    const meta = Sheets.Spreadsheets.get(SS_ID, { fields: 'sheets.properties.title' });
+    if (!meta.sheets.some(x => x.properties.title === FEED.SHEET))
+      Sheets.Spreadsheets.batchUpdate({ requests: [{ addSheet: { properties: { title: FEED.SHEET, hidden: true } } }] }, SS_ID);
+    const keys = values_(FEED.SHEET + '!A1:A').map(r => String(r[0] || ''));
+    const stamp = String(Date.now());
     for (const k of Object.keys(b.data || {})) {
       const json = JSON.stringify(b.data[k]); if (json.length > 49000) continue;
       let i = keys.indexOf(k); if (i < 0) { keys.push(k); i = keys.length - 1; }
-      sh.getRange(i + 1, 1, 1, 3).setValues([[k, json, new Date()]]);
+      Sheets.Spreadsheets.Values.update({ values: [[k, json, stamp]] }, SS_ID, FEED.SHEET + '!A' + (i + 1) + ':C' + (i + 1), { valueInputOption: 'RAW' });
     }
   } finally { lock.releaseLock(); }
   return out_('ok');
@@ -319,8 +320,8 @@ let FEED_CACHE_ = null;
 function feed_(key) {
   if (!FEED_CACHE_) {
     FEED_CACHE_ = {};
-    const sh = SpreadsheetApp.openById(SS_ID).getSheetByName(FEED.SHEET);
-    if (sh && sh.getLastRow()) for (const r of sh.getRange(1, 1, sh.getLastRow(), 3).getValues()) FEED_CACHE_[r[0]] = { json: r[1], t: r[2] instanceof Date ? r[2].getTime() : 0 };
+    let rows = []; try { rows = values_(FEED.SHEET + '!A1:C'); } catch (e) {}
+    for (const r of rows) FEED_CACHE_[r[0]] = { json: r[1], t: +r[2] || 0 };
   }
   const f = FEED_CACHE_[key];
   if (!f || Date.now() - f.t > FEED.MAX_AGE) return null;
