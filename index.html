@@ -147,6 +147,20 @@ summary{cursor:pointer;font-weight:600}
 #modal{position:fixed;inset:0;background:var(--overlay);display:none;align-items:flex-start;justify-content:center;padding:30px 12px;overflow:auto;z-index:5}
 #modal .box{background:var(--bg);border:1px solid var(--line);border-radius:12px;max-width:1150px;width:100%;padding:16px 18px}
 /* значки біля монет: жовтий — зміна плеча, червоний — лістинг / делістинг */
+#mktip{position:fixed;z-index:40;display:none;max-width:280px;background:var(--panel);border:1px solid var(--line);border-left:3px solid #e5383b;border-radius:8px;box-shadow:0 10px 28px var(--shadow);padding:8px 11px;font-size:12.5px;line-height:1.45;pointer-events:none;text-align:left}
+#mktip.y{border-left-color:#ffcc1a}
+#mktip .mkt-h{font-weight:700;font-size:13px;display:flex;align-items:center;gap:6px}
+#mktip .mkt-h .mk{margin:0}
+#mktip .mkt-d{margin-top:3px;font-family:var(--mono);font-size:12px}
+#mktip .mkt-n{margin-top:4px;color:var(--muted)}
+#mkbtn .mk{margin-left:4px}
+#mkbtn.on{border-color:#e5383b}
+#mkmenu{position:fixed;z-index:30;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px var(--shadow);padding:8px;width:300px;display:flex;flex-direction:column;gap:4px;font-size:13px;text-align:left}
+#mkmenu .ft{font-weight:650;padding:2px 6px 4px}
+#mkmenu label{display:flex;align-items:center;gap:7px;padding:6px;border-radius:6px;cursor:pointer}
+#mkmenu label:hover{background:var(--panel2)}
+#mkmenu label .mk{margin:0}
+#mkmenu .fhint{padding:4px 6px 2px;font-size:12px}
 .mk{display:inline-block;width:1.05em;height:.95em;margin-left:5px;vertical-align:-.1em;line-height:0}
 .mk svg{width:100%;height:100%;display:block}
 .mk.y{color:#ffcc1a}.mk.r{color:#e5383b}
@@ -503,7 +517,7 @@ body.rowresizing{cursor:row-resize;user-select:none}
   Google сам оновлює опубліковану версію при змінах (із затримкою до ~5 хв). Увага: опубліковане посилання може відкрити будь-хто, у кого воно є.
   У розширенні можна спершу спробувати звичайне посилання на таблицю (з адресного рядка): якщо ти увійшов у Google в цьому Chrome і маєш доступ, воно може завантажитись без публікації.</div>
 </div>
-<nav id="pages"><button data-p="table">Моя таблиця</button><button data-p="toplist">TopList</button><button data-p="test">Тестовий</button><button data-p="manual">Ручний</button><span class="mqfl" id="gflwrap"><button id="gflush" title="Прибрати проливи на всіх сторінках (за 2 хв спайкнуло від 4% щонайменше 10% монет біржі, не менше 20)">Проливи: враховано</button><button id="gflist" title="Список знайдених проливів">▾</button></span><span id="livest2" class="livest2"></span><button id="faqbtn" title="Що означають значки й кольори">FAQ</button><select id="theme" title="Вигляд сайту"><option value="mt">Вигляд: MT</option><option value="mtd">Вигляд: MT темний</option><option value="dark">Вигляд: темний</option><option value="black">Вигляд: чорний</option><option value="light">Вигляд: світлий</option></select></nav>
+<nav id="pages"><button data-p="table">Моя таблиця</button><button data-p="toplist">TopList</button><button data-p="test">Тестовий</button><button data-p="manual">Ручний</button><button id="mkbtn" title="Прибрати з розрахунків монети з червоним або жовтим значком">Варни: враховано ▾</button><span class="mqfl" id="gflwrap"><button id="gflush" title="Прибрати проливи на всіх сторінках (за 2 хв спайкнуло від 4% щонайменше 10% монет біржі, не менше 20)">Проливи: враховано</button><button id="gflist" title="Список знайдених проливів">▾</button></span><span id="livest2" class="livest2"></span><button id="faqbtn" title="Що означають значки й кольори">FAQ</button><select id="theme" title="Вигляд сайту"><option value="mt">Вигляд: MT</option><option value="mtd">Вигляд: MT темний</option><option value="dark">Вигляд: темний</option><option value="black">Вигляд: чорний</option><option value="light">Вигляд: світлий</option></select></nav>
 <nav id="tabs"></nav>
 <main>
   <div id="empty">Завантажую таблицю... Якщо дані не з'явились, натисни «Оновити зараз» або відкрий xlsx вручну.</div>
@@ -639,8 +653,8 @@ function show(){let p=location.hash.slice(1); if(!P.includes(p)){ try{p=localSto
 document.querySelectorAll('#pages button[data-p]').forEach(b=>b.onclick=()=>{ if(location.hash!=='#'+b.dataset.p) location.hash=b.dataset.p; else show(); window.scrollTo(0,0); });
 addEventListener('hashchange',show); show();})();
 </script>
-<script src="marks.js?v=20261218a"></script>
-<script src="app.js?v=20261217g"></script>
+<script src="marks.js?v=20261218b"></script>
+<script src="app.js?v=20261218b"></script>
 <script src="manual.js?v=20261217e"></script>
 <script src="faq.js?v=20261218a"></script>
 </body>

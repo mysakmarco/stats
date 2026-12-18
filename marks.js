@@ -85,7 +85,46 @@ function coinMarks(coin){
   const l=T.lev.get(coin); if(l&&manNowK()-l.t<MK_WIN) out.push(['y','Зміна плеча: '+l.a+'x → '+l.b+'x, з '+fDT(l.t)]);
   return out; }
 const mkSvg=c=>`<svg viewBox="0 0 20 18" aria-hidden="true"><path d="M10 2 18.2 16.2H1.8Z" fill="currentColor" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/><path d="M10 6.4v5" stroke="${c==='r'?'#fff':'#17130a'}" stroke-width="2.1" stroke-linecap="round"/><circle cx="10" cy="14.4" r="1.25" fill="${c==='r'?'#fff':'#17130a'}"/></svg>`;
-const marksHtml=coin=>coinMarks(coin).map(([c,t])=>`<span class="mk ${c}" role="img" aria-label="${esc(t)}" title="${esc(t)}">${mkSvg(c)}</span>`).join('');
+const marksHtml=coin=>coinMarks(coin).map(([c,t])=>`<span class="mk ${c}" role="img" aria-label="${esc(t)}" data-tip="${esc(t)}">${mkSvg(c)}</span>`).join('');
+// ---- підказка при наведенні на значок: картка з типом, датою і що з цим робити
+(()=>{
+  let tip=null;
+  const kinds=[[/^Делістинг оголошено/,'Делістинг оголошено','Біржа знімає контракт. Позначка до самого зняття.'],[/^Делістинг/,'Делістинг','Контракт знято або зникає з біржі.'],[/^Релістинг/,'Релістинг','Монету повернули на біржу. Позначка 2 тижні.'],[/^Лістинг/,'Лістинг','Нова монета на біржі. Позначка 2 тижні.'],[/^Зміна плеча/,'Зміна плеча','Біржа змінила максимальне плече. Позначка 2 тижні.']];
+  const show=el=>{
+    const t=el.dataset.tip||''; const k=kinds.find(x=>x[0].test(t))||[null,t.split(':')[0],''];
+    const rest=t.replace(/^[^:]*:\s*/,'').replace(/\s*·\s*позначка 2 тижні$/,'');
+    if(!tip){ tip=document.createElement('div'); tip.id='mktip'; document.body.appendChild(tip); }
+    const c=el.classList.contains('r')?'r':'y';
+    tip.className=c; tip.innerHTML=`<div class="mkt-h"><span class="mk ${c}">${mkSvg(c)}</span>${esc(k[1])}</div>`+(rest&&rest!==t?`<div class="mkt-d">${esc(rest)}</div>`:'')+(k[2]?`<div class="mkt-n">${esc(k[2])}</div>`:'');
+    tip.style.display='block';
+    const r=el.getBoundingClientRect(), w=tip.offsetWidth, h=tip.offsetHeight;
+    let x=r.left+r.width/2-w/2, y=r.bottom+8; if(y+h>innerHeight-6) y=r.top-h-8;
+    tip.style.left=Math.max(6,Math.min(x,innerWidth-w-6))+'px'; tip.style.top=Math.max(6,y)+'px';
+  };
+  document.addEventListener('mouseover',e=>{ const el=e.target.closest&&e.target.closest('.mk[data-tip]'); if(el) show(el); else if(tip) tip.style.display='none'; });
+  document.addEventListener('scroll',()=>{ if(tip) tip.style.display='none'; },true);
+})();
+// ---- «Варни»: прибрати з розрахунків монети з червоним і/або жовтим значком (S.mkHide = {r,y}, на всіх сторінках)
+function mkHideSet(){ const H=(typeof S!=='undefined'&&S&&S.mkHide)||{}; return {r:!!H.r,y:!!H.y,any:!!(H.r||H.y)}; }
+function mkHidden(coin,memo){ const H=mkHideSet(); if(!H.any) return false; let v=memo&&memo.get(coin);
+  if(v===undefined){ const m=coinMarks(coin); v=(H.r&&m.some(x=>x[0]==='r'))||(H.y&&m.some(x=>x[0]==='y')); if(memo) memo.set(coin,v); } return v; }
+function mkPaintBtn(){ const b=document.getElementById('mkbtn'); if(!b) return; const H=mkHideSet();
+  b.classList.toggle('on',H.any);
+  b.innerHTML=H.any?'✓ Без '+[H.r?`<span class="mk r">${mkSvg('r')}</span>`:'',H.y?`<span class="mk y">${mkSvg('y')}</span>`:''].join(''):'Варни: враховано ▾'; }
+function mkMenu(anchor){
+  let m=document.getElementById('mkmenu'); if(m){ m.remove(); return; }
+  const H=mkHideSet();
+  m=document.createElement('div'); m.id='mkmenu';
+  m.innerHTML=`<div class="ft">Прибрати монети зі значками</div>`+
+    `<label><input type="checkbox" data-k="r"${H.r?' checked':''}><span class="mk r">${mkSvg('r')}</span>Червоні — делістинг, лістинг, релістинг</label>`+
+    `<label><input type="checkbox" data-k="y"${H.y?' checked':''}><span class="mk y">${mkSvg('y')}</span>Жовті — зміна плеча</label>`+
+    `<div class="muted fhint">Події таких монет не рахуються ні в таблиці, ні в TopList, ні в «Ручному». Діє на всіх сторінках.</div>`;
+  document.body.appendChild(m);
+  const r=anchor.getBoundingClientRect(); m.style.top=(r.bottom+6)+'px'; m.style.left=Math.max(6,Math.min(r.left,innerWidth-m.offsetWidth-6))+'px';
+  m.onchange=e=>{ const k=e.target.dataset.k; if(!k) return; S.mkHide=Object.assign({},S.mkHide||{},{[k]:e.target.checked}); saveSettings(); mkPaintBtn(); render();
+    toast(mkHideSet().any?'Монети з вибраними значками прибрано':'Монети зі значками знову враховано'); };
+  setTimeout(()=>document.addEventListener('mousedown',function f(e){ if(!m.contains(e.target)&&e.target.id!=='mkbtn'&&!e.target.closest('#mkbtn')){ m.remove(); document.removeEventListener('mousedown',f); } }),0);
+}
 const marksLine=coin=>coinMarks(coin).map(([c,t])=>`<span class="mkl"><span class="mk ${c}">${mkSvg(c)}</span>${esc(t)}</span>`).join('');
 function marksNote(){ const X=MKS[typeof EXCH!=='undefined'?EXCH:'']||{};
   return `<br><span class="mk y">${mkSvg('y')}</span> зміна плеча (2 тижні) · <span class="mk r">${mkSvg('r')}</span> делістинг (від оголошення) або лістинг / релістинг (2 тижні)`+
