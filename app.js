@@ -240,9 +240,17 @@ function rowsToTabCols(rows,name){
   C.x=C.x.filter((_,j)=>keep[j]); C.xcols=xcols.filter((_,j)=>keep[j]);
   return C;
 }
+// події вкладки після базової очистки (дата, виключені монети, вирізаний шматок) — для пошуку inplay-монет (inplay.js)
+let IPB={ref:null,key:'',ev:null};
+function ipBase(name){ const raw=CACHE[name]; if(!raw) return null; const key=[S.exclude,S.dateFrom,S.cutFrom,S.cutTo].join('|');
+  if(IPB.ref===raw&&IPB.key===key) return IPB.ev;
+  const ex=S.exclude.split(',').map(x=>x.trim().toUpperCase()).filter(Boolean), from=parseDt(S.dateFrom), cf=parseDt(S.cutFrom), ct=parseDt(S.cutTo);
+  const ev=raw.ev.filter(e=>!ex.some(x=>x===e.cu||x+'USDT'===e.cu)&&!(from!=null&&e.t<from)&&!(cf!=null&&ct!=null&&e.t>=cf&&e.t<=ct));
+  IPB={ref:raw,key,ev}; return ev; }
 function cleaned(name){
   const raw=CACHE[name]; const ex=S.exclude.split(',').map(x=>x.trim().toUpperCase()).filter(Boolean);
   const from=parseDt(S.dateFrom), cf=parseDt(S.cutFrom), ct=parseDt(S.cutTo);
+  const ipSet=S.noinplay&&typeof ipFind==='function'?ipFind(ipBase(name)):null; let rmIp=0;
   // «Прибрати проливи» (S.noflush) — один перемикач для всього сайту; проливи шукає manual.js
   const fl=S.noflush&&typeof manFlushes==='function'; if(fl) manFlushes();
   let rmEx=0,rmOld=0,rmCut=0,rmFl=0,rmMk=0; const out=[];
@@ -250,12 +258,13 @@ function cleaned(name){
   for(const e of raw.ev){
     if(fl&&manInFlush(e.t)){rmFl++;continue;}
     if(mkOn&&mkHidden(e.coin,mkMemo)){rmMk++;continue;}
+    if(ipSet&&ipSet.has(e.coin)){rmIp++;continue;}
     if(ex.some(x=>x===e.cu||x+'USDT'===e.cu)){rmEx++;continue;}
     if(from!=null&&e.t<from){rmOld++;continue;}
     if(cf!=null&&ct!=null&&e.t>=cf&&e.t<=ct){rmCut++;continue;}
     out.push(e);
   }
-  return {ev:out,rmEx,rmOld,rmCut,rmFl,rmMk,bad:raw.bad};
+  return {ev:out,rmEx,rmOld,rmCut,rmFl,rmMk,rmIp,ipN:ipSet?ipSet.size:0,bad:raw.bad};
 }
 
 // ================= Метрики =================
@@ -397,7 +406,7 @@ function render(){
   document.getElementById('sum').innerHTML=
     `<b>${esc(TAB)}</b> · спайки <b>${spikeTxt}</b> · ${days>0?`<b>${days} дн.</b>: ${fDT(from)} — ${fDT(last)}`:`<b>весь період</b>: ${n?fDT(first):'—'} — ${fDT(last)}`}`+
     ` · відлік від останньої події у файлі${S.noflush?` · <b>без проливів</b> (прибрано ${R.flOut} под.)`:''}${S.side!=='all'?` · сторона <b>${S.side}</b>`:''}${((S.lev||{})[TAB]||[]).length?` · плече <b>${(S.lev[TAB]).map(x=>x+'x').join(', ')}</b>`:''}<br>`+
-    `<span class="note">Очистка: дані з ${esc(S.dateFrom)}; вирізано ${c.rmCut} подій (${esc(S.cutFrom)} — ${esc(S.cutTo)}); виключено ${c.rmEx} рядків монет (${esc(S.exclude)}); старіших за дату — ${c.rmOld}; нерозпізнаних — ${c.bad}${S.noflush?`; проливи — ${c.rmFl||0}`:''}${c.rmMk?`; монети зі значками — ${c.rmMk}`:''}.</span>`;
+    `<span class="note">Очистка: дані з ${esc(S.dateFrom)}; вирізано ${c.rmCut} подій (${esc(S.cutFrom)} — ${esc(S.cutTo)}); виключено ${c.rmEx} рядків монет (${esc(S.exclude)}); старіших за дату — ${c.rmOld}; нерозпізнаних — ${c.bad}${S.noflush?`; проливи — ${c.rmFl||0}`:''}${c.rmMk?`; монети зі значками — ${c.rmMk}`:''}${c.rmIp?`; inplay-монети — ${c.ipN} (${c.rmIp} под.)`:''}.</span>`;
   // таблиця монет
   const q=R.q; let view=rows.filter(r=>!q||r.coin.toUpperCase().includes(q));
   const keyf={coin:r=>r.coin,n:r=>r.m.n,med:r=>r.m.med,cv:r=>r.m.cv??99,g0:r=>r.m.g0/r.m.n,g19:r=>r.m.g19/r.m.n,g35:r=>r.m.g35/r.m.n,g50:r=>r.m.g50/r.m.n,neg:r=>r.m.neg/r.m.n,min:r=>r.m.min,e:r=>r.m.e,pnl:r=>r.pnl,pnla:r=>r.pnla,mean:r=>r.m.mean,p25:r=>r.m.p25,p75:r=>r.m.p75,max:r=>r.m.max,wil:r=>r.wil,rec:r=>r.ad.rec.n?r.ad.rec.k/r.ad.rec.n:-1,pf:r=>r.ad.pf??-1,sh:r=>r.ad.sh??-99,dd:r=>r.ad.dd,ser:r=>r.ad.ser,freq:r=>r.ad.freq,spm:r=>r.ad.spm,L:r=>(r.L?r.L.n:0)/r.m.n,S:r=>(r.S?r.S.n:0)/r.m.n};
@@ -931,13 +940,14 @@ function syncControls(){
   paintFlushBtn();
 }
 function paintFlushBtn(){ const n=typeof manFlushes==='function'?manFlushes().length:'';
-  if(typeof mkPaintBtn==='function') mkPaintBtn(); for(const id of ['mtflush','gflush','mqflush']){ const b=document.getElementById(id); if(!b) continue; b.classList.toggle('on',!!S.noflush);
+  if(typeof mkPaintBtn==='function') mkPaintBtn(); if(typeof ipPaintBtn==='function') ipPaintBtn(); for(const id of ['mtflush','gflush','mqflush']){ const b=document.getElementById(id); if(!b) continue; b.classList.toggle('on',!!S.noflush);
     b.textContent=id==='gflush'?(S.noflush?'✓ Без проливів':'Проливи: враховано'):(S.noflush?'✓ Проливи прибрано':'Прибрати проливи'); }
   for(const id of ['gflist']){ const l=document.getElementById(id); if(l) l.textContent=n+' ▾'; } }
 // один перемикач проливів для всіх сторінок
 function toggleFlush(){ S.noflush=!S.noflush; saveSettings(); paintFlushBtn(); render(); toast(S.noflush?'Проливи прибрано на всіх сторінках':'Проливи знову враховано'); }
 document.getElementById('gflush').onclick=toggleFlush;
 { const b=document.getElementById('mkbtn'); if(b){ b.onclick=e=>{ e.stopPropagation(); mkMenu(b); }; mkPaintBtn(); } }
+{ const b=document.getElementById('ipbtn'); if(b){ b.onclick=e=>{ e.stopPropagation(); ipMenu(b); }; ipPaintBtn(); } }
 document.getElementById('gflist').onclick=e=>{ e.stopPropagation(); if(typeof manFlushMenu==='function') manFlushMenu(e.currentTarget); };
 function buildSettings(){
   const box=document.getElementById('settings');

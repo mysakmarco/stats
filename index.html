@@ -167,6 +167,17 @@ summary{cursor:pointer;font-weight:600}
 #mkmenu label:hover{background:var(--panel2)}
 #mkmenu label .mk{margin:0}
 #mkmenu .fhint{padding:4px 6px 2px;font-size:12px}
+#pages #ipbtn{white-space:nowrap;flex-shrink:0;margin-left:8px;font-weight:700;font-size:12.5px;padding:6px 12px;border:1px solid #4aa3ff;color:#4aa3ff;background:color-mix(in srgb,#4aa3ff 10%,transparent)}
+#pages #ipbtn:hover{background:color-mix(in srgb,#4aa3ff 20%,transparent);color:#4aa3ff}
+#pages #ipbtn.on{background:#1f6fd1;border-color:#1f6fd1;color:#fff}
+#ipmenu{position:fixed;z-index:30;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px var(--shadow);padding:8px;width:340px;max-height:75vh;overflow:auto;display:flex;flex-direction:column;gap:4px;font-size:13px;text-align:left}
+#ipmenu .ft{font-weight:650;padding:2px 6px 4px}
+#ipmenu label{display:flex;align-items:center;gap:7px;padding:6px;border-radius:6px;cursor:pointer}
+#ipmenu label:hover{background:var(--panel2)}
+#ipmenu label.ipn{justify-content:space-between;padding:3px 6px}
+#ipmenu label.ipn input{width:64px}
+#ipmenu .fhint{padding:4px 6px 2px;font-size:12px}
+#ipmenu .iplist{display:flex;flex-direction:column;gap:2px;padding:2px 6px;font-size:12px}
 .mk{display:inline-block;width:1.05em;height:.95em;margin-left:5px;vertical-align:-.1em;line-height:0}
 .mk svg{width:100%;height:100%;display:block}
 .mk.y{color:#ffcc1a}.mk.r{color:#e5383b}
@@ -523,7 +534,7 @@ body.rowresizing{cursor:row-resize;user-select:none}
   Google сам оновлює опубліковану версію при змінах (із затримкою до ~5 хв). Увага: опубліковане посилання може відкрити будь-хто, у кого воно є.
   У розширенні можна спершу спробувати звичайне посилання на таблицю (з адресного рядка): якщо ти увійшов у Google в цьому Chrome і маєш доступ, воно може завантажитись без публікації.</div>
 </div>
-<nav id="pages"><button data-p="table">Моя таблиця</button><button data-p="toplist">TopList</button><button data-p="test">Тестовий</button><button data-p="manual">Ручний</button><span class="mqfl" id="gflwrap"><button id="gflush" title="Прибрати проливи на всіх сторінках (за 2 хв спайкнуло від 4% щонайменше 10% монет біржі, не менше 20)">Проливи: враховано</button><button id="gflist" title="Список знайдених проливів">▾</button></span><button id="mkbtn" title="Прибрати з розрахунків монети з червоним або жовтим значком">Варни: враховано ▾</button><span id="livest2" class="livest2"></span><button id="faqbtn" title="Що означають значки й кольори">FAQ</button><select id="theme" title="Вигляд сайту"><option value="mt">Вигляд: MT</option><option value="mtd">Вигляд: MT темний</option><option value="dark">Вигляд: темний</option><option value="black">Вигляд: чорний</option><option value="light">Вигляд: світлий</option></select></nav>
+<nav id="pages"><button data-p="table">Моя таблиця</button><button data-p="toplist">TopList</button><button data-p="test">Тестовий</button><button data-p="manual">Ручний</button><span class="mqfl" id="gflwrap"><button id="gflush" title="Прибрати проливи на всіх сторінках (за 2 хв спайкнуло від 4% щонайменше 10% монет біржі, не менше 20)">Проливи: враховано</button><button id="gflist" title="Список знайдених проливів">▾</button></span><button id="mkbtn" title="Прибрати з розрахунків монети з червоним або жовтим значком">Варни: враховано ▾</button><button id="ipbtn" title="Прибрати монети, які часто ходили лише короткий період (inplay-сесія), а після нього майже не ходять">Inplay: враховано ▾</button><span id="livest2" class="livest2"></span><button id="faqbtn" title="Що означають значки й кольори">FAQ</button><select id="theme" title="Вигляд сайту"><option value="mt">Вигляд: MT</option><option value="mtd">Вигляд: MT темний</option><option value="dark">Вигляд: темний</option><option value="black">Вигляд: чорний</option><option value="light">Вигляд: світлий</option></select></nav>
 <nav id="tabs"></nav>
 <main>
   <div id="empty">Завантажую таблицю... Якщо дані не з'явились, натисни «Оновити зараз» або відкрий xlsx вручну.</div>
@@ -660,7 +671,8 @@ document.querySelectorAll('#pages button[data-p]').forEach(b=>b.onclick=()=>{ if
 addEventListener('hashchange',show); show();})();
 </script>
 <script src="marks.js?v=20261218e"></script>
-<script src="app.js?v=20261218c"></script>
+<script src="inplay.js?v=20261218a"></script>
+<script src="app.js?v=20261218d"></script>
 <script src="manual.js?v=20261217e"></script>
 <script src="faq.js?v=20261218a"></script>
 </body>
