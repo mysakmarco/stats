@@ -149,8 +149,7 @@ const DEF={
   spike:{Events:4,_other:0.5}
 };
 const SET_FIELDS=[
-  ['dateFrom','Дані з дати','text'],['cutFrom','Вирізати шматок: від','text'],['cutTo','Вирізати шматок: до','text'],
-  ['exclude','Виключені монети (через кому)','text'],
+  // «Дані з дати», «Вирізати шматок», «Виключені монети» прибрано з панелі; діють збережені значення (за замовчуванням — DEF)
   ['negT','Колонка «мінус»: відкат менше, %','number'],
   ['g0T','Колонка «≥»: відкат від, %','number'],
   ['good','Колонка «добрі»: відкат від, % (також для E і Long/Short %)','number'],
@@ -942,7 +941,7 @@ document.getElementById('gflush').onclick=toggleFlush;
 document.getElementById('gflist').onclick=e=>{ e.stopPropagation(); if(typeof manFlushMenu==='function') manFlushMenu(e.currentTarget); };
 function buildSettings(){
   const box=document.getElementById('settings');
-  const GR=[['Дані',['dateFrom','cutFrom','cutTo','exclude']],['Пороги колонок',['negT','g0T','good','g35T','g50T']],['E (умовне)',['k','m']]];
+  const GR=[['Пороги колонок',['negT','g0T','good','g35T','g50T']],['E (умовне)',['k','m']]];
   const F=new Map(SET_FIELDS.map(f=>[f[0],f]));
   const row=k=>{ const f=F.get(k); if(!f) return ''; const [,t,ty]=f; const lbl=t;
     return `<tr><td>${esc(lbl)}</td><td class="v"><input data-k="${k}" type="${ty}" ${ty==='number'?'step="any"':''} value="${esc(S[k])}"></td></tr>`; };
