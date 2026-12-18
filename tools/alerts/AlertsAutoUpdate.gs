@@ -337,11 +337,14 @@ function postJson_(url, body) {
   if (r.getResponseCode() !== 200) throw new Error('HTTP ' + r.getResponseCode());
   return JSON.parse(r.getContentText());
 }
+// «дд.мм.рррр гг:хх:сс» у часовому поясі таблиці → мс. Utilities.parseDate надто повільний на десятках тисяч рядків,
+// тож рахуємо самі, зі зсувом пояса на зараз (біля переходу на літній/зимовий час можлива похибка 1 год).
+let TZ_OFF_ = null;
 function toMs_(v, tz) {
   if (v instanceof Date) return v.getTime();
   const s = String(v || '').trim(); if (!s) return 0;
   const m = /^(\d{1,2})\.(\d{1,2})\.(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/.exec(s);
   if (!m) { const t = Date.parse(s); return isNaN(t) ? 0 : t; }
-  const p = n => String(n).padStart(2, '0');
-  return Utilities.parseDate(`${m[3]}-${p(m[2])}-${p(m[1])} ${p(m[4] || 0)}:${p(m[5] || 0)}:${p(m[6] || 0)}`, tz, 'yyyy-MM-dd HH:mm:ss').getTime();
+  if (TZ_OFF_ === null) { const z = Utilities.formatDate(new Date(), tz, 'Z'); TZ_OFF_ = (z[0] === '-' ? -1 : 1) * (+z.slice(1, 3) * 60 + +z.slice(3, 5)) * 60000; }
+  return Date.UTC(+m[3], +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0)) - TZ_OFF_;
 }
