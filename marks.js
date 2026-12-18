@@ -95,7 +95,8 @@ const marksHtml=coin=>coinMarks(coin).map(([c,t])=>`<span class="mk ${c}" role="
     const rest=t.replace(/^[^:]*:\s*/,'').replace(/\s*·\s*позначка 2 тижні$/,'');
     if(!tip){ tip=document.createElement('div'); tip.id='mktip'; document.body.appendChild(tip); }
     const c=el.classList.contains('r')?'r':'y';
-    tip.className=c; tip.innerHTML=`<div class="mkt-h"><span class="mk ${c}">${mkSvg(c)}</span>${esc(k[1])}</div>`+(rest&&rest!==t?`<div class="mkt-d">${esc(rest)}</div>`:'')+(k[2]?`<div class="mkt-n">${esc(k[2])}</div>`:'');
+    const exn=typeof EXCH!=='undefined'?((typeof EXN!=='undefined'&&EXN[EXCH])||EXCH):'';
+    tip.className=c; tip.innerHTML=`<div class="mkt-h"><span class="mk ${c}">${mkSvg(c)}</span>${esc(k[1])}${exn?`<span class="mkt-ex">${esc(exn)}</span>`:''}</div>`+(rest&&rest!==t?`<div class="mkt-d">${esc(rest)}</div>`:'')+(k[2]?`<div class="mkt-n">${esc(k[2])}</div>`:'');
     tip.style.display='block';
     const r=el.getBoundingClientRect(), w=tip.offsetWidth, h=tip.offsetHeight;
     let x=r.left+r.width/2-w/2, y=r.bottom+8; if(y+h>innerHeight-6) y=r.top-h-8;
@@ -125,7 +126,8 @@ function mkMenu(anchor){
     toast(mkHideSet().any?'Монети з вибраними значками прибрано':'Монети зі значками знову враховано'); };
   setTimeout(()=>document.addEventListener('mousedown',function f(e){ if(!m.contains(e.target)&&e.target.id!=='mkbtn'&&!e.target.closest('#mkbtn')){ m.remove(); document.removeEventListener('mousedown',f); } }),0);
 }
-const marksLine=coin=>coinMarks(coin).map(([c,t])=>`<span class="mkl"><span class="mk ${c}">${mkSvg(c)}</span>${esc(t)}</span>`).join('');
+const mkExName=()=>typeof EXCH!=='undefined'?((typeof EXN!=='undefined'&&EXN[EXCH])||EXCH):'';
+const marksLine=coin=>coinMarks(coin).map(([c,t])=>`<span class="mkl"><span class="mk ${c}">${mkSvg(c)}</span>${esc(t)}${mkExName()?' · '+esc(mkExName()):''}</span>`).join('');
 function marksNote(){ const X=MKS[typeof EXCH!=='undefined'?EXCH:'']||{};
   return `<br><span class="mk y">${mkSvg('y')}</span> зміна плеча (2 тижні) · <span class="mk r">${mkSvg('r')}</span> делістинг (від оголошення) або лістинг / релістинг (2 тижні)`+
     (X.st==='err'?` · <span class="neg">біржа не віддала дати контрактів${X.m?', показано збережені від '+mkD(X.t):', червоних значків немає'}</span>`:''); }
