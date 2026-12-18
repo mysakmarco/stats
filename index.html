@@ -151,8 +151,8 @@ summary{cursor:pointer;font-weight:600}
 #mktip.y{border-left-color:#ffcc1a}
 #mktip .mkt-h{font-weight:700;font-size:13px;display:flex;align-items:center;gap:6px 10px}
 #mktip .mkt-h .mk{margin:0}
-#mktip .mkt-ex{margin-left:auto;display:inline-flex;align-items:center;gap:7px;padding:4px 11px 4px 7px;border-radius:999px;font-size:13px;font-weight:600;white-space:nowrap;border:1px solid var(--ex,var(--acc));color:var(--ex,var(--acc));background:color-mix(in srgb,var(--ex,var(--acc)) 15%,var(--panel2));box-shadow:0 0 0 1px var(--ex,var(--acc)) inset,0 0 14px -3px color-mix(in srgb,var(--ex,var(--acc)) 60%,transparent)}
-#mktip .mkt-ex img{width:18px;height:18px;border-radius:6px;flex:none}
+#mktip .mkt-ex{margin-left:auto;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:4px 12px;line-height:18px;border-radius:999px;font-size:13px;font-weight:600;white-space:nowrap;border:1px solid var(--ex,var(--acc));color:var(--ex,var(--acc));background:color-mix(in srgb,var(--ex,var(--acc)) 15%,var(--panel2));box-shadow:0 0 0 1px var(--ex,var(--acc)) inset,0 0 14px -3px color-mix(in srgb,var(--ex,var(--acc)) 60%,transparent)}
+#mktip .mkt-ex img{width:18px;height:18px;border-radius:6px;flex:none;display:block;margin-left:-3px}
 :root[data-theme=light] #mktip .mkt-ex{color:var(--text)}
 #mktip .mkt-d{margin-top:3px;font-family:var(--mono);font-size:12px}
 #mktip .mkt-n{margin-top:4px;color:var(--muted)}
@@ -679,7 +679,7 @@ function show(){let p=location.hash.slice(1); if(!P.includes(p)){ try{p=localSto
 document.querySelectorAll('#pages button[data-p]').forEach(b=>b.onclick=()=>{ if(location.hash!=='#'+b.dataset.p) location.hash=b.dataset.p; else show(); window.scrollTo(0,0); });
 addEventListener('hashchange',show); show();})();
 </script>
-<script src="marks.js?v=20261218e"></script>
+<script src="marks.js?v=20261218f"></script>
 <script src="inplay.js?v=20261218a"></script>
 <script src="app.js?v=20261218e"></script>
 <script src="manual.js?v=20261217e"></script>
