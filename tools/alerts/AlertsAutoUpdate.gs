@@ -144,11 +144,10 @@ function levChanges_(sh, ex, tz, now, win, found) {
   }
   return n;
 }
+// потрібен розширений сервіс «Google Sheets API» (Сервіси → + → Google Sheets API)
 function values_(range) {
-  const url = 'https://sheets.googleapis.com/v4/spreadsheets/' + SS_ID + '/values/' + encodeURIComponent(range) + '?valueRenderOption=FORMATTED_VALUE&majorDimension=ROWS';
-  const r = UrlFetchApp.fetch(url, { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
-  if (r.getResponseCode() !== 200) throw new Error('Sheets API HTTP ' + r.getResponseCode() + ' ' + r.getContentText().slice(0, 120));
-  return JSON.parse(r.getContentText()).values || [];
+  const r = Sheets.Spreadsheets.Values.get(SS_ID, range, { valueRenderOption: 'FORMATTED_VALUE', majorDimension: 'ROWS' });
+  return r.values || [];
 }
 function testApi() { const t = Date.now(); const r = values_('Binance!A2:D25001'); console.log(r.length + ' рядків, перший ' + JSON.stringify(r[0]) + ', останній ' + JSON.stringify(r[r.length - 1]) + ', ' + (Date.now() - t) + ' ms'); }
 const fx_ = v => String(Math.round(v * 100) / 100);
