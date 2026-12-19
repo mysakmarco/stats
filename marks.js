@@ -110,8 +110,10 @@ function mkHideSet(){ const H=(typeof S!=='undefined'&&S&&S.mkHide)||{}; return 
 function mkHidden(coin,memo){ const H=mkHideSet(); if(!H.any) return false; let v=memo&&memo.get(coin);
   if(v===undefined){ const m=coinMarks(coin); v=(H.r&&m.some(x=>x[0]==='r'))||(H.y&&m.some(x=>x[0]==='y')); if(memo) memo.set(coin,v); } return v; }
 function mkPaintBtn(){ const b=document.getElementById('mkbtn'); if(!b) return; const H=mkHideSet();
-  b.classList.toggle('on',H.any);
-  b.textContent=H.any?'Warn: on ▾':'Warn: off ▾'; }
+  // обидва значки прибрано — зелена; лише один — жовта (частково); жодного — червона
+  b.classList.toggle('on',H.any); b.classList.toggle('part',H.any&&!(H.r&&H.y));
+  b.textContent=H.any?(H.r&&H.y?'Warn: on ▾':H.r?'Warn: red ▾':'Warn: yellow ▾'):'Warn: off ▾';
+  b.title=H.any?(H.r&&H.y?'Прибрано монети з червоним і жовтим значком':H.r?'Прибрано лише монети з червоним значком':'Прибрано лише монети з жовтим значком'):'Прибрати з розрахунків монети з червоним або жовтим значком'; }
 function mkMenu(anchor){
   let m=document.getElementById('mkmenu'); if(m){ m.remove(); return; }
   const H=mkHideSet();

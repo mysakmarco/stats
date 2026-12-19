@@ -518,6 +518,8 @@ body.rowresizing{cursor:row-resize;user-select:none}
 #pages :is(#gflush,#mkbtn,#ipbtn).on,#pages #gflwrap:has(#gflush.on) #gflist{border-color:var(--good);color:var(--good);background:color-mix(in srgb,var(--good) 12%,transparent)}
 #pages :is(#gflush,#mkbtn,#ipbtn).on:hover,#pages #gflwrap:has(#gflush.on) #gflist:hover{color:var(--good);background:color-mix(in srgb,var(--good) 22%,transparent)}
 :root[data-theme=light] #pages :is(#gflush,#mkbtn,#ipbtn).on,:root[data-theme=light] #pages #gflwrap:has(#gflush.on) #gflist{border-color:var(--good);color:var(--good)}
+#pages #mkbtn.on.part{border-color:#ffcc1a;color:#ffcc1a;background:color-mix(in srgb,#ffcc1a 10%,transparent)}
+#pages #mkbtn.on.part:hover{color:#ffcc1a;background:color-mix(in srgb,#ffcc1a 20%,transparent)}
 </style>
 </head>
 <body>
@@ -683,7 +685,7 @@ function show(){let p=location.hash.slice(1); if(!P.includes(p)){ try{p=localSto
 document.querySelectorAll('#pages button[data-p]').forEach(b=>b.onclick=()=>{ if(location.hash!=='#'+b.dataset.p) location.hash=b.dataset.p; else show(); window.scrollTo(0,0); });
 addEventListener('hashchange',show); show();})();
 </script>
-<script src="marks.js?v=20261220d"></script>
+<script src="marks.js?v=20261220f"></script>
 <script src="inplay.js?v=20261220c"></script>
 <script src="app.js?v=20261220e"></script>
 <script src="manual.js?v=20261217e"></script>
