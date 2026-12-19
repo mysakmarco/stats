@@ -156,9 +156,10 @@ summary{cursor:pointer;font-weight:600}
 :root[data-theme=light] #mktip .mkt-ex{color:var(--text)}
 #mktip .mkt-d{margin-top:3px;font-family:var(--mono);font-size:12px}
 #mktip .mkt-n{margin-top:4px;color:var(--muted)}
-#pages #mkbtn{white-space:nowrap;flex-shrink:0;margin-left:8px;font-weight:700;font-size:12.5px;padding:6px 12px;border:1px solid #ffcc1a;color:#ffcc1a;background:color-mix(in srgb,#ffcc1a 10%,transparent);display:inline-flex;align-items:center;gap:2px}
-#pages #mkbtn:hover{background:color-mix(in srgb,#ffcc1a 20%,transparent);color:#ffcc1a}
-#pages #mkbtn.on{background:#e5383b;border-color:#e5383b;color:#fff}
+#pages #mkbtn{white-space:nowrap;flex-shrink:0;margin-left:8px;font-weight:600;font-size:12.5px;padding:6px 12px;border:1px solid var(--line);color:var(--muted);background:transparent;display:inline-flex;align-items:center;gap:2px}
+#pages #mkbtn:hover{border-color:#ffcc1a;color:#ffcc1a;background:color-mix(in srgb,#ffcc1a 8%,transparent)}
+#pages #mkbtn.on{font-weight:700;border-color:#ffcc1a;color:#ffcc1a;background:color-mix(in srgb,#ffcc1a 10%,transparent)}
+#pages #mkbtn.on:hover{background:color-mix(in srgb,#ffcc1a 20%,transparent)}
 #mkbtn .mk{margin-left:4px;width:1.1em;height:1em}
 #mkbtn .mki{margin-right:6px}
 #mkbtn .mkc{display:inline-flex;gap:3px;margin-left:7px;padding:2px 5px;border-radius:4px;background:#17130a}
@@ -547,7 +548,7 @@ body.rowresizing{cursor:row-resize;user-select:none}
   Google сам оновлює опубліковану версію при змінах (із затримкою до ~5 хв). Увага: опубліковане посилання може відкрити будь-хто, у кого воно є.
   У розширенні можна спершу спробувати звичайне посилання на таблицю (з адресного рядка): якщо ти увійшов у Google в цьому Chrome і маєш доступ, воно може завантажитись без публікації.</div>
 </div>
-<nav id="pages"><button data-p="table">Моя таблиця</button><button data-p="toplist">TopList</button><button data-p="test">Тестовий</button><button data-p="manual">Ручний</button><span class="mqfl" id="gflwrap"><button id="gflush" title="Прибрати проливи на всіх сторінках (за 2 хв спайкнуло від 4% щонайменше 10% монет біржі, не менше 20)">Проливи: враховано</button><button id="gflist" title="Список знайдених проливів">▾</button></span><button id="mkbtn" title="Прибрати з розрахунків монети з червоним або жовтим значком">Варни: враховано ▾</button><button id="ipbtn" title="Прибрати монети, які часто ходили лише короткий період (inplay-сесія), а після нього майже не ходять">Inplay: враховано ▾</button><span id="livest2" class="livest2"></span><button id="faqbtn" title="Довідка по сайту">FAQ</button><select id="theme" title="Вигляд сайту"><option value="mt">Вигляд: MT</option><option value="mtd">Вигляд: MT темний</option><option value="dark">Вигляд: темний</option><option value="black">Вигляд: чорний</option><option value="light">Вигляд: світлий</option></select></nav>
+<nav id="pages"><button data-p="table">Моя таблиця</button><button data-p="toplist">TopList</button><button data-p="test">Тестовий</button><button data-p="manual">Ручний</button><span class="mqfl" id="gflwrap"><button id="gflush" title="Прибрати проливи на всіх сторінках (за 2 хв спайкнуло від 4% щонайменше 10% монет біржі, не менше 20)">Проливи: враховано</button><button id="gflist" title="Список знайдених проливів">▾</button></span><button id="mkbtn" title="Прибрати з розрахунків монети з червоним або жовтим значком">Прибрати варни ▾</button><button id="ipbtn" title="Прибрати монети, які часто ходили лише короткий період (inplay-сесія), а після нього майже не ходять">Inplay: враховано ▾</button><span id="livest2" class="livest2"></span><button id="faqbtn" title="Довідка по сайту">FAQ</button><select id="theme" title="Вигляд сайту"><option value="mt">Вигляд: MT</option><option value="mtd">Вигляд: MT темний</option><option value="dark">Вигляд: темний</option><option value="black">Вигляд: чорний</option><option value="light">Вигляд: світлий</option></select></nav>
 <nav id="tabs"></nav>
 <main>
   <div id="empty">Завантажую таблицю... Якщо дані не з'явились, натисни «Оновити зараз» або відкрий xlsx вручну.</div>
@@ -683,7 +684,7 @@ function show(){let p=location.hash.slice(1); if(!P.includes(p)){ try{p=localSto
 document.querySelectorAll('#pages button[data-p]').forEach(b=>b.onclick=()=>{ if(location.hash!=='#'+b.dataset.p) location.hash=b.dataset.p; else show(); window.scrollTo(0,0); });
 addEventListener('hashchange',show); show();})();
 </script>
-<script src="marks.js?v=20261218f"></script>
+<script src="marks.js?v=20261220a"></script>
 <script src="inplay.js?v=20261218a"></script>
 <script src="app.js?v=20261219c"></script>
 <script src="manual.js?v=20261217e"></script>
