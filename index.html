@@ -203,6 +203,10 @@ summary{cursor:pointer;font-weight:600}
 .faq .faqt th,.faq .faqt td{text-align:left!important}
 .faq .faqt td.r{color:#e5484d;font-weight:600}
 .faq .faqt td.y{color:#d4a000;font-weight:600}
+.faq details{border-top:1px solid var(--line);padding:2px 0}
+.faq details>summary{cursor:pointer;font-weight:600;font-size:15px;padding:8px 0;list-style-position:inside}
+.faq details[open]>summary{margin-bottom:2px}
+.faq details>*:last-child{margin-bottom:10px}
 #modal .box:has(.evtw){width:fit-content;min-width:min(860px,100%);max-width:min(1500px,100%)}
 #cmsum th{cursor:default}
 #mbox .mbar{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:8px 18px;max-width:none}
@@ -543,7 +547,7 @@ body.rowresizing{cursor:row-resize;user-select:none}
   Google сам оновлює опубліковану версію при змінах (із затримкою до ~5 хв). Увага: опубліковане посилання може відкрити будь-хто, у кого воно є.
   У розширенні можна спершу спробувати звичайне посилання на таблицю (з адресного рядка): якщо ти увійшов у Google в цьому Chrome і маєш доступ, воно може завантажитись без публікації.</div>
 </div>
-<nav id="pages"><button data-p="table">Моя таблиця</button><button data-p="toplist">TopList</button><button data-p="test">Тестовий</button><button data-p="manual">Ручний</button><span class="mqfl" id="gflwrap"><button id="gflush" title="Прибрати проливи на всіх сторінках (за 2 хв спайкнуло від 4% щонайменше 10% монет біржі, не менше 20)">Проливи: враховано</button><button id="gflist" title="Список знайдених проливів">▾</button></span><button id="mkbtn" title="Прибрати з розрахунків монети з червоним або жовтим значком">Варни: враховано ▾</button><button id="ipbtn" title="Прибрати монети, які часто ходили лише короткий період (inplay-сесія), а після нього майже не ходять">Inplay: враховано ▾</button><span id="livest2" class="livest2"></span><button id="faqbtn" title="Що означають значки й кольори">FAQ</button><select id="theme" title="Вигляд сайту"><option value="mt">Вигляд: MT</option><option value="mtd">Вигляд: MT темний</option><option value="dark">Вигляд: темний</option><option value="black">Вигляд: чорний</option><option value="light">Вигляд: світлий</option></select></nav>
+<nav id="pages"><button data-p="table">Моя таблиця</button><button data-p="toplist">TopList</button><button data-p="test">Тестовий</button><button data-p="manual">Ручний</button><span class="mqfl" id="gflwrap"><button id="gflush" title="Прибрати проливи на всіх сторінках (за 2 хв спайкнуло від 4% щонайменше 10% монет біржі, не менше 20)">Проливи: враховано</button><button id="gflist" title="Список знайдених проливів">▾</button></span><button id="mkbtn" title="Прибрати з розрахунків монети з червоним або жовтим значком">Варни: враховано ▾</button><button id="ipbtn" title="Прибрати монети, які часто ходили лише короткий період (inplay-сесія), а після нього майже не ходять">Inplay: враховано ▾</button><span id="livest2" class="livest2"></span><button id="faqbtn" title="Довідка по сайту">FAQ</button><select id="theme" title="Вигляд сайту"><option value="mt">Вигляд: MT</option><option value="mtd">Вигляд: MT темний</option><option value="dark">Вигляд: темний</option><option value="black">Вигляд: чорний</option><option value="light">Вигляд: світлий</option></select></nav>
 <nav id="tabs"></nav>
 <main>
   <div id="empty">Завантажую таблицю... Якщо дані не з'явились, натисни «Оновити зараз» або відкрий xlsx вручну.</div>
@@ -683,6 +687,6 @@ addEventListener('hashchange',show); show();})();
 <script src="inplay.js?v=20261218a"></script>
 <script src="app.js?v=20261218e"></script>
 <script src="manual.js?v=20261217e"></script>
-<script src="faq.js?v=20261218a"></script>
+<script src="faq.js?v=20261219a"></script>
 </body>
 </html>
