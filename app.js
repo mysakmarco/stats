@@ -210,6 +210,7 @@ function makeCols(nx){
 // байтів і той самий ASCII-хвіст; якщо кандидатів кілька — обираємо за найчастішим плечем.
 function fixCoins(coins,C,L,levs){
   const R='\ufffd'; if(!coins.some(c=>c.includes(R))) return;
+  const FIXC_KNOWN={'\ufffd\ufffd\ufffd\ufffd\ufffd\ufffdUSDT':'\u9f99\u867eUSDT'}; // 6 байтів: 龙虾 чи 牛来 → 龙虾 (07–22.10.2026)
   const u8len=s=>{ let n=0; for(const ch of s){ const k=ch.codePointAt(0); n+=k<128?1:k<2048?2:k<65536?3:4; } return n; };
   const skel=s=>s.replace(/[^\x00-\x7f]/g,''); // ASCII-частина (USDT тощо)
   const bytes=s=>u8len(s.replace(/[\x00-\x7f]/g,'')); // байти не-ASCII частини
@@ -220,6 +221,8 @@ function fixCoins(coins,C,L,levs){
     const n=(c.match(/\ufffd/g)||[]).length, sk=c.replace(/\ufffd/g,'');
     let cand=good.filter(j=>bytes(coins[j])===n&&skel(coins[j])===sk);
     if(cand.length>1){ const lv=topLev(i); const same=cand.filter(j=>topLev(j)===lv); if(same.length) cand=same; }
+    // неоднозначні випадки, звірені вручну зі свічками Binance (спайки збігаються за часом і розміром)
+    if(cand.length>1){ const k=FIXC_KNOWN[c]; const j=k&&cand.find(j=>coins[j]===k); if(j!=null) cand=[j]; }
     if(cand.length===1) coins[i]=coins[cand[0]]; });
 }
 function colsBuffers(C){ return [C.t.buffer,C.sp.buffer,C.rb.buffer,C.c.buffer,C.s.buffer,C.l.buffer,...C.x.map(a=>a.buffer)]; }
