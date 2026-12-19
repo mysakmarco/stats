@@ -351,12 +351,14 @@ function compute(){
   const c=cleaned(TAB); const all=c.ev;
   if(!all.length) return {err:'Після очистки немає подій'};
   const last=all.reduce((m,e)=>e.t>m?e.t:m,-Infinity);
-  const days=+S.days||0, from=days>0?last-days*DAY:-Infinity;
+  // свій період з календаря (S.pcal) має пріоритет над кнопками днів
+  const cal=pcalOn()?S.pcal:null; let days=cal?0:(+S.days||0), from=days>0?last-days*DAY:-Infinity, to=Infinity;
+  if(cal){ from=manK(cal.from)??-Infinity; to=cal.to?manK(cal.to)+60000:Infinity; if(to<from){ const x=from; from=to-60000; to=x+60000; } }
   const smin=+(S.spike[TAB]??spikeDef(TAB)), smax=+(S['smax_'+TAB]||0);
   const q=(document.getElementById('coinq').value||'').trim().toUpperCase();
   const levSel=((S.lev||{})[TAB]||[]).map(String); const levSet=new Set(levSel);
-  const ev=all.filter(e=>e.t>=from && e.sp>=smin && (!(smax>0)||e.sp<smax) && (S.side==='all'||e.side===S.side) && (!levSet.size||levSet.has(String(e.lev))));
-  return {c,last,from,days,smin,smax,ev,q,flOut:c.rmFl||0};
+  const ev=all.filter(e=>e.t>=from && e.t<to && e.sp>=smin && (!(smax>0)||e.sp<smax) && (S.side==='all'||e.side===S.side) && (!levSet.size||levSet.has(String(e.lev))));
+  return {c,last,from,to,cal,days,smin,smax,ev,q,flOut:c.rmFl||0};
 }
 
 // рядок монети для головної таблиці й вікна монети: es — події монети, spanDays — довжина періоду в добах
@@ -409,11 +411,11 @@ function render(){
   mkLoad();
   const R=compute(); if(R.err){ LAST=null; document.getElementById('sum').textContent=R.err; for(const id of ['cards','coins','market','lists']) document.getElementById(id).innerHTML=''; document.getElementById('coinnote').textContent=''; return; }
   LAST=R;
-  const {ev,last,from,days,smin,smax,c}=R; const n=ev.length;
+  const {ev,last,from,to,cal,days,smin,smax,c}=R; const n=ev.length;
   const first=ev.length?ev.reduce((m,e)=>e.t<m?e.t:m,Infinity):last;
   const coinsAll=new Map(); for(const e of ev){ (coinsAll.get(e.coin)||coinsAll.set(e.coin,[]).get(e.coin)).push(e); }
   const minN=Math.max(1,+S.minN||1);
-  let rows=[]; let skC=0,skE=0; const spanDays=days>0?days:Math.max((last-first)/DAY,1/24);
+  let rows=[]; let skC=0,skE=0; const spanDays=days>0?days:cal?Math.max((Math.min(to,last)-(Number.isFinite(from)?from:first))/DAY,1/24):Math.max((last-first)/DAY,1/24);
   for(const [coin,es] of coinsAll){
     if(es.length<minN){skC++;skE+=es.length;continue;}
     rows.push(coinRow(coin,es,spanDays));
@@ -424,7 +426,7 @@ function render(){
   // підсумок
   const spikeTxt=(smax>0?`${smin}–${smax}%`:`від ${smin}%`).replace(/\./g,',');
   document.getElementById('sum').innerHTML=
-    `<b>${esc(TAB)}</b> · спайки <b>${spikeTxt}</b> · ${days>0?`<b>${days} дн.</b>: ${fDT(from)} — ${fDT(last)}`:`<b>весь період</b>: ${n?fDT(first):'—'} — ${fDT(last)}`}`+
+    `<b>${esc(TAB)}</b> · спайки <b>${spikeTxt}</b> · ${cal?`<b>свій період</b>: ${manKUA(cal.from)} — ${cal.to?manKUA(cal.to):'…'}`:days>0?`<b>${days} дн.</b>: ${fDT(from)} — ${fDT(last)}`:`<b>весь період</b>: ${n?fDT(first):'—'} — ${fDT(last)}`}`+
     ` · відлік від останньої події у файлі${S.noflush?` · <b>без проливів</b> (прибрано ${R.flOut} под.)`:''}${S.side!=='all'?` · сторона <b>${S.side}</b>`:''}${((S.lev||{})[TAB]||[]).length?` · плече <b>${(S.lev[TAB]).map(x=>x+'x').join(', ')}</b>`:''}<br>`+
     `<span class="note">Очистка: дані з ${esc(S.dateFrom)}; вирізано ${c.rmCut} подій (${esc(S.cutFrom)} — ${esc(S.cutTo)}); виключено ${c.rmEx} рядків монет (${esc(S.exclude)}); старіших за дату — ${c.rmOld}; нерозпізнаних — ${c.bad}${S.noflush?`; проливи — ${c.rmFl||0}`:''}${c.rmMk?`; монети зі значками — ${c.rmMk}`:''}${c.rmIp?`; inplay-монети — ${c.ipN} (${c.rmIp} под.)`:''}.</span>`;
   // таблиця монет
@@ -1431,13 +1433,18 @@ function periodSeg(cur,span,btnAttr,inpAttr){
   return `<span class="seg">${opts.map(v=>`<button ${btnAttr(v)} class="${v===cur?'on':''}"${v?'':` title="весь період: ${span} дн."`}>${v?v+'д':'Все'}</button>`).join('')}</span>`+
     `<input type="number" min="1" step="1" ${inpAttr} class="pcust${custom?' on':''}" placeholder="свої" value="${custom?cur:''}" title="свій період у днях"><span class="muted">дн.</span>`;
 }
+const pcalOn=()=>!!(S.pcal&&S.pcal.per==='custom'&&S.pcal.from);
+const PCAL_SVG='<svg viewBox="0 0 16 16" width="14" height="14"><rect x="2" y="3" width="12" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" stroke="currentColor" stroke-width="1.4"/></svg>';
 function syncSlider(){
   const box=document.getElementById('pbox'); if(!box) return;
-  const span=tabSpanDays(), cur=periodCur(S.days,span);
-  box.innerHTML=periodSeg(cur,span,v=>`data-d="${v}"`,'id="pdays"');
-  box.querySelectorAll('button').forEach(b=>b.onclick=()=>{ S.days=+b.dataset.d; saveSettings(); syncSlider(); render(); });
+  const span=tabSpanDays(), on=pcalOn(), cur=on?-1:periodCur(S.days,span);
+  box.innerHTML=periodSeg(cur,span,v=>`data-d="${v}"`,'id="pdays"')+
+    `<button class="mqdt pcal ${on?'set':''}" title="Свій період у календарі (клік по кнопці днів — скинути)">${on?manKUA(S.pcal.from)+' — '+(S.pcal.to?manKUA(S.pcal.to):'…'):'<span class="ph">з дати — по дату</span>'}${PCAL_SVG}</button>`;
+  box.querySelector('.pcal').onclick=e=>{ e.stopPropagation(); if(!S.pcal) S.pcal={per:'all',from:'',to:''};
+    manCal({q:()=>S.pcal,changed:()=>{ saveSettings(); syncSlider(); render(); },bar:()=>syncSlider()},e.currentTarget); };
+  box.querySelectorAll('button[data-d]').forEach(b=>b.onclick=()=>{ S.days=+b.dataset.d; S.pcal=null; saveSettings(); syncSlider(); render(); });
   const inp=box.querySelector('#pdays');
-  inp.oninput=()=>later(()=>{ const v=parseInt(inp.value,10); if(v>=1){ S.days=v; saveSettings(); render(); box.querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.d===periodCur(v,span))); inp.classList.toggle('on',!PDAYS.includes(v)); } });
+  inp.oninput=()=>later(()=>{ const v=parseInt(inp.value,10); if(v>=1){ S.days=v; if(pcalOn()){ S.pcal=null; saveSettings(); render(); syncSlider(); return; } saveSettings(); render(); box.querySelectorAll('button[data-d]').forEach(b=>b.classList.toggle('on',+b.dataset.d===periodCur(v,span))); inp.classList.toggle('on',!PDAYS.includes(v)); } });
   inp.onchange=()=>syncSlider();
 }
 document.getElementById('minn').oninput=e=>later(()=>{const v=parseInt(e.target.value,10); if(v>=1){S.minN=v;saveSettings();render();}});
