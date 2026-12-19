@@ -509,15 +509,15 @@ body.rowresizing{cursor:row-resize;user-select:none}
 :root[data-theme=mtd] #exbar,:root[data-theme=mtd] #tabs{background:var(--panel)}
 :root[data-theme=mtd] #pages button{font-weight:700}
 :root[data-theme=mtd] .card .l,:root[data-theme=mtd] .grp>label{letter-spacing:0}
-/* перемикачі Проливи / Варни / Inplay: вимкнено (монети враховано) — червоні, увімкнено (прибрано) — жовті */
+/* перемикачі Проливи / Варни / Inplay: вимкнено (монети враховано) — червоні, увімкнено (прибрано) — зелені */
 #pages :is(#gflush,#gflist,#mkbtn,#ipbtn){white-space:nowrap;flex-shrink:0;font-weight:700;font-size:12.5px;padding:6px 12px;border:1px solid var(--bad);color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,transparent)}
 #pages #gflist{padding:6px 9px}
 #pages :is(#mkbtn,#ipbtn){margin-left:8px}
 #pages #mkbtn{display:inline-flex;align-items:center;gap:2px}
 #pages :is(#gflush,#gflist,#mkbtn,#ipbtn):hover{color:var(--bad);background:color-mix(in srgb,var(--bad) 20%,transparent)}
-#pages :is(#gflush,#mkbtn,#ipbtn).on,#pages #gflwrap:has(#gflush.on) #gflist{border-color:#ffcc1a;color:#ffcc1a;background:color-mix(in srgb,#ffcc1a 10%,transparent)}
-#pages :is(#gflush,#mkbtn,#ipbtn).on:hover,#pages #gflwrap:has(#gflush.on) #gflist:hover{color:#ffcc1a;background:color-mix(in srgb,#ffcc1a 20%,transparent)}
-:root[data-theme=light] #pages :is(#gflush,#mkbtn,#ipbtn).on,:root[data-theme=light] #pages #gflwrap:has(#gflush.on) #gflist{border-color:#a86f0c;color:#a86f0c}
+#pages :is(#gflush,#mkbtn,#ipbtn).on,#pages #gflwrap:has(#gflush.on) #gflist{border-color:var(--good);color:var(--good);background:color-mix(in srgb,var(--good) 12%,transparent)}
+#pages :is(#gflush,#mkbtn,#ipbtn).on:hover,#pages #gflwrap:has(#gflush.on) #gflist:hover{color:var(--good);background:color-mix(in srgb,var(--good) 22%,transparent)}
+:root[data-theme=light] #pages :is(#gflush,#mkbtn,#ipbtn).on,:root[data-theme=light] #pages #gflwrap:has(#gflush.on) #gflist{border-color:var(--good);color:var(--good)}
 </style>
 </head>
 <body>
