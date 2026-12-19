@@ -22,7 +22,7 @@ function ipFind(ev){
   IP_C={ref:ev,key,set:out}; return out;
 }
 function ipPaintBtn(){ const b=document.getElementById('ipbtn'); if(!b) return; const on=!!(typeof S!=='undefined'&&S&&S.noinplay);
-  b.classList.toggle('on',on); b.textContent=on?'✓ Без inplay ▾':'Inplay: враховано ▾'; }
+  b.classList.toggle('on',on); b.textContent=on?'✓ Без inplay ▾':'Прибрати inplay ▾'; }
 function ipMenu(anchor){
   let m=document.getElementById('ipmenu'); if(m){ m.remove(); return; }
   m=document.createElement('div'); m.id='ipmenu';

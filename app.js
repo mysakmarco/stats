@@ -780,7 +780,7 @@ function coinModalFill(coin,keep){
   const levSet=new Set(((S.lev||{})[TAB]||[]).map(String));
   let es=CACHE[TAB].ev.filter(e=>e.coin===coin&&(!rg||e.t>=rg[0]&&e.t<rg[1])&&!(cf!=null&&ct!=null&&e.t>=cf&&e.t<=ct)&&e.sp>=smin&&(!(smax>0)||e.sp<smax)&&(S.side==='all'||e.side===S.side)&&(!levSet.size||levSet.has(String(e.lev))));
   let flOut=0; if(MQ.noflush){ manFlushes(); const n=es.length; es=es.filter(e=>!manInFlush(e.t)); flOut=n-es.length; }
-  { const b=document.getElementById('mbflush'); b.classList.toggle('on',MQ.noflush); b.textContent=MQ.noflush?'✓ Без проливів':'Проливи: враховано'; }
+  { const b=document.getElementById('mbflush'); b.classList.toggle('on',MQ.noflush); b.textContent=MQ.noflush?'✓ Без проливів':'Прибрати проливи'; }
   const XS=xSel(), XALL=(CACHE[TAB].xcols||[]), XI=XS.map(c=>XALL.indexOf(c));
   const cols=[['t','Дата','l',e=>e.t],['side','Сторона','l',e=>e.side],['lev','Плече','',levNum],['sp','Спайк','',e=>e.sp],['rb','Відкат','',e=>e.rb],
     ...XS.map((c,i)=>['x:'+c.label,c.label,'',e=>e.x?e.x[XI[i]]:null])];
@@ -970,7 +970,7 @@ function syncControls(){
 }
 function paintFlushBtn(){ const n=typeof manFlushes==='function'?manFlushes().length:'';
   if(typeof mkPaintBtn==='function') mkPaintBtn(); if(typeof ipPaintBtn==='function') ipPaintBtn(); for(const id of ['mtflush','gflush','mqflush']){ const b=document.getElementById(id); if(!b) continue; b.classList.toggle('on',!!S.noflush);
-    b.textContent=id==='gflush'?(S.noflush?'✓ Без проливів':'Проливи: враховано'):(S.noflush?'✓ Проливи прибрано':'Прибрати проливи'); }
+    b.textContent=id==='gflush'?(S.noflush?'✓ Без проливів':'Прибрати проливи'):(S.noflush?'✓ Проливи прибрано':'Прибрати проливи'); }
   for(const id of ['gflist']){ const l=document.getElementById(id); if(l) l.textContent=n+' ▾'; } }
 // один перемикач проливів для всіх сторінок
 function toggleFlush(){ S.noflush=!S.noflush; saveSettings(); paintFlushBtn(); render(); toast(S.noflush?'Проливи прибрано на всіх сторінках':'Проливи знову враховано'); }

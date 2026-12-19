@@ -94,7 +94,6 @@ nav button.on{background:var(--bg);color:var(--text);border-color:var(--line);fo
 #pages #gflwrap{margin-left:auto}
 #pages #gflist{border-color:var(--line);color:var(--muted);padding:6px 9px;font-weight:600}
 #pages #gflush{font-weight:600;font-size:12.5px;padding:6px 12px;border-color:var(--line);color:var(--muted)}
-#pages #gflush.on{background:var(--bad);border-color:var(--bad);color:#fff}
 #pages button.on{background:var(--panel2);border-color:var(--line);color:var(--text);top:0}
 /* вкладки типів: підкреслення кольором обраної біржі */
 #tabs{gap:22px;padding:0 18px}
@@ -156,10 +155,6 @@ summary{cursor:pointer;font-weight:600}
 :root[data-theme=light] #mktip .mkt-ex{color:var(--text)}
 #mktip .mkt-d{margin-top:3px;font-family:var(--mono);font-size:12px}
 #mktip .mkt-n{margin-top:4px;color:var(--muted)}
-#pages #mkbtn{white-space:nowrap;flex-shrink:0;margin-left:8px;font-weight:600;font-size:12.5px;padding:6px 12px;border:1px solid var(--line);color:var(--muted);background:transparent;display:inline-flex;align-items:center;gap:2px}
-#pages #mkbtn:hover{border-color:#ffcc1a;color:#ffcc1a;background:color-mix(in srgb,#ffcc1a 8%,transparent)}
-#pages #mkbtn.on{font-weight:700;border-color:#ffcc1a;color:#ffcc1a;background:color-mix(in srgb,#ffcc1a 10%,transparent)}
-#pages #mkbtn.on:hover{background:color-mix(in srgb,#ffcc1a 20%,transparent)}
 #mkbtn .mk{margin-left:4px;width:1.1em;height:1em}
 #mkbtn .mki{margin-right:6px}
 #mkbtn .mkc{display:inline-flex;gap:3px;margin-left:7px;padding:2px 5px;border-radius:4px;background:#17130a}
@@ -177,9 +172,6 @@ td.fm .fmc.g{background:color-mix(in srgb,var(--good,#2fbf71) 22%,transparent)}
 td.fm .fmc.w{background:color-mix(in srgb,#ffcc1a 22%,transparent)}
 td.fm .fmc.n{background:color-mix(in srgb,var(--bad,#e5383b) 28%,transparent)}
 td.fm .fmc.old{opacity:.45}
-#pages #ipbtn{white-space:nowrap;flex-shrink:0;margin-left:8px;font-weight:700;font-size:12.5px;padding:6px 12px;border:1px solid #4aa3ff;color:#4aa3ff;background:color-mix(in srgb,#4aa3ff 10%,transparent)}
-#pages #ipbtn:hover{background:color-mix(in srgb,#4aa3ff 20%,transparent);color:#4aa3ff}
-#pages #ipbtn.on{background:#1f6fd1;border-color:#1f6fd1;color:#fff}
 #ipmenu{position:fixed;z-index:30;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px var(--shadow);padding:8px;width:340px;max-height:75vh;overflow:auto;display:flex;flex-direction:column;gap:4px;font-size:13px;text-align:left}
 #ipmenu .ft{font-weight:650;padding:2px 6px 4px}
 #ipmenu label{display:flex;align-items:center;gap:7px;padding:6px;border-radius:6px;cursor:pointer}
@@ -484,8 +476,6 @@ body.rowresizing{cursor:row-resize;user-select:none}
 :root:is([data-theme=mt],[data-theme=mtd]) #pages::before{content:"MOON STATS";font:700 12px/1 var(--mono);letter-spacing:1.5px;color:var(--mtacc);margin-right:14px;padding:4px 10px 4px 0;border-right:1px solid var(--line)}
 :root:is([data-theme=mt],[data-theme=mtd]) #pages button{border-radius:3px;padding:5px 12px;font-size:12px;text-transform:uppercase;letter-spacing:.6px;font-family:var(--mono);font-weight:600}
 :root:is([data-theme=mt],[data-theme=mtd]) #pages button.on{background:color-mix(in srgb,var(--mtacc) 12%,transparent);border-color:color-mix(in srgb,var(--mtacc) 55%,transparent);color:var(--mtacc)}
-:root:is([data-theme=mt],[data-theme=mtd]) #pages #gflush{text-transform:none;letter-spacing:0;font-family:var(--sans);font-size:12px}
-:root:is([data-theme=mt],[data-theme=mtd]) #pages #gflush.on{background:color-mix(in srgb,var(--bad) 16%,transparent);border-color:var(--bad);color:var(--bad)}
 :root:is([data-theme=mt],[data-theme=mtd]) #tabs{gap:18px;padding:0 14px;background:var(--bg)}
 :root:is([data-theme=mt],[data-theme=mtd]) #tabs button{font-size:12.5px;padding:9px 2px 7px}
 :root:is([data-theme=mt],[data-theme=mtd]) #tabs button.on{border-bottom-color:var(--mtacc);color:var(--mtacc)}
@@ -519,6 +509,15 @@ body.rowresizing{cursor:row-resize;user-select:none}
 :root[data-theme=mtd] #exbar,:root[data-theme=mtd] #tabs{background:var(--panel)}
 :root[data-theme=mtd] #pages button{font-weight:700}
 :root[data-theme=mtd] .card .l,:root[data-theme=mtd] .grp>label{letter-spacing:0}
+/* перемикачі Проливи / Варни / Inplay: вимкнено (монети враховано) — червоні, увімкнено (прибрано) — жовті */
+#pages :is(#gflush,#gflist,#mkbtn,#ipbtn){white-space:nowrap;flex-shrink:0;font-weight:700;font-size:12.5px;padding:6px 12px;border:1px solid var(--bad);color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,transparent)}
+#pages #gflist{padding:6px 9px}
+#pages :is(#mkbtn,#ipbtn){margin-left:8px}
+#pages #mkbtn{display:inline-flex;align-items:center;gap:2px}
+#pages :is(#gflush,#gflist,#mkbtn,#ipbtn):hover{color:var(--bad);background:color-mix(in srgb,var(--bad) 20%,transparent)}
+#pages :is(#gflush,#mkbtn,#ipbtn).on,#pages #gflwrap:has(#gflush.on) #gflist{border-color:#ffcc1a;color:#ffcc1a;background:color-mix(in srgb,#ffcc1a 10%,transparent)}
+#pages :is(#gflush,#mkbtn,#ipbtn).on:hover,#pages #gflwrap:has(#gflush.on) #gflist:hover{color:#ffcc1a;background:color-mix(in srgb,#ffcc1a 20%,transparent)}
+:root[data-theme=light] #pages :is(#gflush,#mkbtn,#ipbtn).on,:root[data-theme=light] #pages #gflwrap:has(#gflush.on) #gflist{border-color:#a86f0c;color:#a86f0c}
 </style>
 </head>
 <body>
@@ -548,7 +547,7 @@ body.rowresizing{cursor:row-resize;user-select:none}
   Google сам оновлює опубліковану версію при змінах (із затримкою до ~5 хв). Увага: опубліковане посилання може відкрити будь-хто, у кого воно є.
   У розширенні можна спершу спробувати звичайне посилання на таблицю (з адресного рядка): якщо ти увійшов у Google в цьому Chrome і маєш доступ, воно може завантажитись без публікації.</div>
 </div>
-<nav id="pages"><button data-p="table">Моя таблиця</button><button data-p="toplist">TopList</button><button data-p="test">Тестовий</button><button data-p="manual">Ручний</button><span class="mqfl" id="gflwrap"><button id="gflush" title="Прибрати проливи на всіх сторінках (за 2 хв спайкнуло від 4% щонайменше 10% монет біржі, не менше 20)">Проливи: враховано</button><button id="gflist" title="Список знайдених проливів">▾</button></span><button id="mkbtn" title="Прибрати з розрахунків монети з червоним або жовтим значком">Прибрати варни ▾</button><button id="ipbtn" title="Прибрати монети, які часто ходили лише короткий період (inplay-сесія), а після нього майже не ходять">Inplay: враховано ▾</button><span id="livest2" class="livest2"></span><button id="faqbtn" title="Довідка по сайту">FAQ</button><select id="theme" title="Вигляд сайту"><option value="mt">Вигляд: MT</option><option value="mtd">Вигляд: MT темний</option><option value="dark">Вигляд: темний</option><option value="black">Вигляд: чорний</option><option value="light">Вигляд: світлий</option></select></nav>
+<nav id="pages"><button data-p="table">Моя таблиця</button><button data-p="toplist">TopList</button><button data-p="test">Тестовий</button><button data-p="manual">Ручний</button><span class="mqfl" id="gflwrap"><button id="gflush" title="Прибрати проливи на всіх сторінках (за 2 хв спайкнуло від 4% щонайменше 10% монет біржі, не менше 20)">Прибрати проливи</button><button id="gflist" title="Список знайдених проливів">▾</button></span><button id="mkbtn" title="Прибрати з розрахунків монети з червоним або жовтим значком">Прибрати варни ▾</button><button id="ipbtn" title="Прибрати монети, які часто ходили лише короткий період (inplay-сесія), а після нього майже не ходять">Прибрати inplay ▾</button><span id="livest2" class="livest2"></span><button id="faqbtn" title="Довідка по сайту">FAQ</button><select id="theme" title="Вигляд сайту"><option value="mt">Вигляд: MT</option><option value="mtd">Вигляд: MT темний</option><option value="dark">Вигляд: темний</option><option value="black">Вигляд: чорний</option><option value="light">Вигляд: світлий</option></select></nav>
 <nav id="tabs"></nav>
 <main>
   <div id="empty">Завантажую таблицю... Якщо дані не з'явились, натисни «Оновити зараз» або відкрий xlsx вручну.</div>
@@ -684,9 +683,9 @@ function show(){let p=location.hash.slice(1); if(!P.includes(p)){ try{p=localSto
 document.querySelectorAll('#pages button[data-p]').forEach(b=>b.onclick=()=>{ if(location.hash!=='#'+b.dataset.p) location.hash=b.dataset.p; else show(); window.scrollTo(0,0); });
 addEventListener('hashchange',show); show();})();
 </script>
-<script src="marks.js?v=20261220a"></script>
-<script src="inplay.js?v=20261218a"></script>
-<script src="app.js?v=20261219c"></script>
+<script src="marks.js?v=20261220b"></script>
+<script src="inplay.js?v=20261220b"></script>
+<script src="app.js?v=20261220b"></script>
 <script src="manual.js?v=20261217e"></script>
 <script src="faq.js?v=20261219a"></script>
 </body>
