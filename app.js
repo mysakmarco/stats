@@ -202,8 +202,25 @@ function makeCols(nx){
   const coins=[],sides=[],levs=[],cm=new Map(),sm=new Map(),lm=new Map();
   const idx=(m,arr,v)=>{ let i=m.get(v); if(i===undefined){ i=arr.length; arr.push(v); m.set(v,i); } return i; };
   return {push(t,coin,side,lev,sp,rb,xs){ T.push(t); SP.push(sp); RB.push(rb); C.push(idx(cm,coins,coin)); SD.push(idx(sm,sides,side)); L.push(idx(lm,levs,lev)); for(let j=0;j<nx;j++) X[j].push(xs[j]==null?NaN:xs[j]); },
-    done(bad,xcols){ return {n:T.length,bad,xcols:xcols||[],t:Float64Array.from(T),sp:Float64Array.from(SP),rb:Float64Array.from(RB),
+    done(bad,xcols){ fixCoins(coins,C,L,levs); return {n:T.length,bad,xcols:xcols||[],t:Float64Array.from(T),sp:Float64Array.from(SP),rb:Float64Array.from(RB),
       c:Uint32Array.from(C),s:Uint16Array.from(SD),l:Uint16Array.from(L),coins,sides,levs,x:X.map(a=>Float64Array.from(a))}; }};
+}
+// Старі рядки таблиці (до ~22.10.2026) мають зіпсовані назви: кожен байт UTF-8 ієрогліфа став «�»
+// (币安人生USDT → 12×�+USDT). Відновлюємо за нормальною назвою з тих самих даних: та сама кількість
+// байтів і той самий ASCII-хвіст; якщо кандидатів кілька — обираємо за найчастішим плечем.
+function fixCoins(coins,C,L,levs){
+  const R='\ufffd'; if(!coins.some(c=>c.includes(R))) return;
+  const u8len=s=>{ let n=0; for(const ch of s){ const k=ch.codePointAt(0); n+=k<128?1:k<2048?2:k<65536?3:4; } return n; };
+  const skel=s=>s.replace(/[^\x00-\x7f]/g,''); // ASCII-частина (USDT тощо)
+  const bytes=s=>u8len(s.replace(/[\x00-\x7f]/g,'')); // байти не-ASCII частини
+  const lev=new Map(); if(C&&L) for(let i=0;i<C.length;i++){ let m=lev.get(C[i]); if(!m) lev.set(C[i],m=new Map()); m.set(L[i],(m.get(L[i])||0)+1); }
+  const topLev=i=>{ const m=lev.get(i); if(!m) return null; let b=null,bn=-1; for(const [k,n] of m) if(n>bn){b=k;bn=n;} return levs?levs[b]:b; };
+  const good=[]; coins.forEach((c,i)=>{ if(!c.includes(R)&&/[^\x00-\x7f]/.test(c)) good.push(i); });
+  coins.forEach((c,i)=>{ if(!c.includes(R)) return;
+    const n=(c.match(/\ufffd/g)||[]).length, sk=c.replace(/\ufffd/g,'');
+    let cand=good.filter(j=>bytes(coins[j])===n&&skel(coins[j])===sk);
+    if(cand.length>1){ const lv=topLev(i); const same=cand.filter(j=>topLev(j)===lv); if(same.length) cand=same; }
+    if(cand.length===1) coins[i]=coins[cand[0]]; });
 }
 function colsBuffers(C){ return [C.t.buffer,C.sp.buffer,C.rb.buffer,C.c.buffer,C.s.buffer,C.l.buffer,...C.x.map(a=>a.buffer)]; }
 // нормалізація сторони й плеча — як і раніше, але один раз на кожне різне значення
@@ -211,6 +228,7 @@ function normSide(raw){ let side=raw.replace(/\s+/g,''); const sl=side.toLowerCa
 function normLev(raw){ let lev=raw.trim().replace(/x$/i,''); if(!(parseFloat(lev.replace(',','.'))>0)) lev=''; return lev; }
 function memo(f){ const m=new Map(); return k=>{ let v=m.get(k); if(v===undefined){ v=f(k); m.set(k,v); } return v; }; }
 function colsToTab(C){
+  fixCoins(C.coins,C.c,C.l,C.levs);
   const cu=C.coins.map(c=>c.toUpperCase()), nx=C.x.length, ev=new Array(C.n);
   for(let i=0;i<C.n;i++){ const ci=C.c[i]; const x=new Array(nx); for(let j=0;j<nx;j++){ const v=C.x[j][i]; x[j]=v!==v?null:v; }
     ev[i]={t:C.t[i],coin:C.coins[ci],cu:cu[ci],side:C.sides[C.s[i]],lev:C.levs[C.l[i]],sp:C.sp[i],rb:C.rb[i],x}; }
@@ -1157,7 +1175,7 @@ function spikeBook(rows,sig){ return spikeBookFromCols(rowsToSpikeCols(rows),sig
 // Той самий код (функції вище) збирається в Blob-worker; якщо Worker недоступний — працює тут же.
 let WK=null, WKN=0; const WKP=new Map();
 function wkSrc(){
-  const fns=[inflateRaw,readZip,unesc,attr,openBook,parseDtFast,parseDt,parsePct,parseX,parseCsv,makeCols,colsBuffers,normSide,normLev,memo,rowsToTabCols,rowsToSpikeCols,spikeFetchText];
+  const fns=[inflateRaw,readZip,unesc,attr,openBook,parseDtFast,parseDt,parsePct,parseX,parseCsv,makeCols,fixCoins,colsBuffers,normSide,normLev,memo,rowsToTabCols,rowsToSpikeCols,spikeFetchText];
   return `"use strict";const DAY=${DAY};const ENT=${JSON.stringify(ENT)};const ATTR_RE={};const d2=${d2};const SPIKE_TABS=${JSON.stringify(SPIKE_TABS)};\n`+
     fns.map(String).join('\n')+`
 const BOOKS=new Map();
@@ -1322,6 +1340,7 @@ function decodeTab(u){
     return out; };
   const td_=raw(C.t,Int32Array), ci=raw(C.c,C.c.w===4?Uint32Array:Uint16Array), li=raw(C.l,Uint16Array), si=raw(C.s,Uint16Array);
   const sp=nums(C.sp), rb=nums(C.rb), X=H.xcols.map((_,j)=>nums(C['x'+j]));
+  fixCoins(H.coins,ci,li,H.levs);
   const cu=H.coins.map(c=>c.toUpperCase());
   const ev=new Array(H.n); let t=0;
   for(let i=0;i<H.n;i++){ t+=td_[i]; const x=new Array(X.length); for(let j=0;j<X.length;j++) x[j]=X[j][i];
