@@ -970,7 +970,7 @@ function syncControls(){
 }
 function paintFlushBtn(){ const n=typeof manFlushes==='function'?manFlushes().length:'';
   if(typeof mkPaintBtn==='function') mkPaintBtn(); if(typeof ipPaintBtn==='function') ipPaintBtn(); for(const id of ['mtflush','gflush','mqflush']){ const b=document.getElementById(id); if(!b) continue; b.classList.toggle('on',!!S.noflush);
-    b.textContent=id==='gflush'?(S.noflush?'✓ Без проливів':'Прибрати проливи'):(S.noflush?'✓ Проливи прибрано':'Прибрати проливи'); }
+    b.textContent=id==='gflush'?(S.noflush?'Flush dump: on':'Flush dump: off'):(S.noflush?'✓ Проливи прибрано':'Прибрати проливи'); }
   for(const id of ['gflist']){ const l=document.getElementById(id); if(l) l.textContent=n+' ▾'; } }
 // один перемикач проливів для всіх сторінок
 function toggleFlush(){ S.noflush=!S.noflush; saveSettings(); paintFlushBtn(); render(); toast(S.noflush?'Проливи прибрано на всіх сторінках':'Проливи знову враховано'); }
