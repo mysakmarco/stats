@@ -1,10 +1,10 @@
 {
- "at": "2026-12-21T21:24:58.179Z",
- "status": "Bitget + OKX + Gate + HTX + KuCoin + BingX + MEXC + Hyperliquid + BloFin + WOO X (не відповідає: Binance, Bybit) · 23:24 · перевірено 130, без тренду 48, помилок 2",
+ "at": "2026-12-21T21:29:55.834Z",
+ "status": "Bitget + OKX + Gate + HTX + KuCoin + BingX + MEXC + Hyperliquid + BloFin (не відповідає: WOO X, Bybit, Binance) · 23:29 · перевірено 120, без тренду 44 · нових сетапів: 1",
  "ok": true,
- "exchange": "Bitget + OKX + Gate + HTX + KuCoin + BingX + MEXC + Hyperliquid + BloFin + WOO X (не відповідає: Binance, Bybit)",
- "signals": 57,
- "enterNow": 1,
+ "exchange": "Bitget + OKX + Gate + HTX + KuCoin + BingX + MEXC + Hyperliquid + BloFin (не відповідає: WOO X, Bybit, Binance)",
+ "signals": 55,
+ "enterNow": 2,
  "diag": {
   "trad": {
    "EURUSDUSDT": "bitget",
@@ -80,14 +80,11 @@
    "blofin": [
     "XAUUSDT",
     "XAUTUSDT"
-   ],
-   "woo": [
-    "XAUTUSDT"
    ]
   }
  },
  "push": {
-  "at": "2026-12-21T21:24:58.176Z",
+  "at": "2026-12-21T21:29:55.831Z",
   "subs": 0,
   "sent": 0,
   "fail": 0,
@@ -200,13 +197,14 @@
    "TSMSTOCKUSDT|LONG|1797790500000",
    "SKHYSTOCKUSDT|SHORT|1797810300000",
    "PONSUSDT|LONG|1797821100000",
-   "STRKUSDT|LONG|1797874200000"
+   "STRKUSDT|LONG|1797874200000",
+   "SKHYSTOCKUSDT|LONG|1797879600000"
   ],
   "tested": {},
   "dead": {},
   "seen": {},
   "last": null
  },
- "trades": 127,
- "open": 1
+ "trades": 128,
+ "open": 2
 }
