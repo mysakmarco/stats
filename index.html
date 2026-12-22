@@ -120,6 +120,10 @@ th.sorted{color:var(--text)}
 td.l,th.l{text-align:left}
 tbody tr:hover{background:var(--hov)}
 tr.click{cursor:pointer}
+tr.favoff:not(.favhd)>td>b{opacity:.5}
+tr.favhd>td{color:var(--muted)!important;font-size:.88em;padding-top:12px;font-family:var(--sans)}
+.favwhy{display:inline-block;max-width:min(100%,62vw);white-space:normal;color:var(--muted);font-family:var(--sans);font-weight:400}
+.favwhy i{font-style:normal;font-size:.85em;padding:1px 7px;margin-right:6px;border:1px solid var(--line);border-radius:4px;color:var(--dim);white-space:nowrap}
 button.fav{background:none!important;border:0!important;box-shadow:none!important;padding:2px 6px 2px 0!important;margin:0;min-width:0;min-height:0;font:inherit;font-size:1.2em;line-height:1;color:var(--dim)!important;cursor:pointer;vertical-align:-.05em}
 button.fav:hover,button.fav.fs{color:#ffcc1a!important}
 :root[data-theme=light] button.fav:hover,:root[data-theme=light] button.fav.fs{color:#c98a00!important}
@@ -738,8 +742,8 @@ addEventListener('hashchange',show); show();})();
 </script>
 <script src="marks.js?v=20261220f"></script>
 <script src="inplay.js?v=20261220c"></script>
-<script src="app.js?v=20261222b"></script>
+<script src="app.js?v=20261222c"></script>
 <script src="manual.js?v=20261217e"></script>
-<script src="faq.js?v=20261222b"></script>
+<script src="faq.js?v=20261222c"></script>
 </body>
 </html>
