@@ -1,10 +1,10 @@
 {
- "at": "2026-12-22T11:12:01.113Z",
- "status": "Bitget + OKX + Gate + HTX + KuCoin + BingX + MEXC + Hyperliquid + BloFin + WOO X (не відповідає: Bybit, Binance) · 13:11 · перевірено 135, без тренду 43, помилок 6",
+ "at": "2026-12-22T11:17:01.022Z",
+ "status": "Bitget + OKX + Gate + HTX + KuCoin + BingX + MEXC + Hyperliquid + BloFin + WOO X (не відповідає: Bybit, Binance) · 13:16 · перевірено 135, без тренду 41, помилок 7 · нових сетапів: 1",
  "ok": true,
  "exchange": "Bitget + OKX + Gate + HTX + KuCoin + BingX + MEXC + Hyperliquid + BloFin + WOO X (не відповідає: Bybit, Binance)",
- "signals": 59,
- "enterNow": 0,
+ "signals": 58,
+ "enterNow": 1,
  "diag": {
   "trad": {
    "EURUSDUSDT": "bitget",
@@ -30,8 +30,8 @@
     "XAUUSDT",
     "XAUTUSDT",
     "USDJPYUSDT",
-    "GBPUSDUSDT",
     "EURUSDUSDT",
+    "GBPUSDUSDT",
     "FOXAUSDT"
    ],
    "okx": [
@@ -87,7 +87,7 @@
   }
  },
  "push": {
-  "at": "2026-12-22T11:12:01.110Z",
+  "at": "2026-12-22T11:17:01.019Z",
   "subs": 0,
   "sent": 0,
   "fail": 0,
@@ -205,13 +205,14 @@
    "MUUSDT|LONG|1797879600000",
    "ICNTUSDT|SHORT|1797909300000",
    "CRCLSTOCKUSDT|SHORT|1797908400000",
-   "VVVUSDT|LONG|1797925500000"
+   "VVVUSDT|LONG|1797925500000",
+   "EDENUSDT|SHORT|1797837300000"
   ],
   "tested": {},
   "dead": {},
   "seen": {},
   "last": null
  },
- "trades": 132,
- "open": 3
+ "trades": 133,
+ "open": 4
 }
