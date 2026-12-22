@@ -1,9 +1,9 @@
 {
- "at": "2026-12-22T12:32:04.676Z",
- "status": "Bitget + OKX + Gate + HTX + KuCoin + BingX + MEXC + Hyperliquid + BloFin + WOO X (не відповідає: Binance, Bybit) · 14:32 · перевірено 136, без тренду 34, ринок закритий 1, помилок 2",
+ "at": "2026-12-22T12:37:05.766Z",
+ "status": "Bitget + OKX + Gate + HTX + KuCoin + BingX + MEXC + Hyperliquid + BloFin + WOO X (не відповідає: Binance, Bybit) · 14:37 · перевірено 136, без тренду 34, ринок закритий 1 · нових сетапів: 1",
  "ok": true,
  "exchange": "Bitget + OKX + Gate + HTX + KuCoin + BingX + MEXC + Hyperliquid + BloFin + WOO X (не відповідає: Binance, Bybit)",
- "signals": 72,
+ "signals": 73,
  "enterNow": 1,
  "diag": {
   "trad": {
@@ -87,7 +87,7 @@
   }
  },
  "push": {
-  "at": "2026-12-22T12:32:04.673Z",
+  "at": "2026-12-22T12:37:05.763Z",
   "subs": 0,
   "sent": 0,
   "fail": 0,
@@ -206,13 +206,14 @@
    "ICNTUSDT|SHORT|1797909300000",
    "CRCLSTOCKUSDT|SHORT|1797908400000",
    "VVVUSDT|LONG|1797925500000",
-   "EDENUSDT|SHORT|1797837300000"
+   "EDENUSDT|SHORT|1797837300000",
+   "PEPEUSDT|SHORT|1797935400000"
   ],
   "tested": {},
   "dead": {},
   "seen": {},
   "last": null
  },
- "trades": 133,
- "open": 4
+ "trades": 134,
+ "open": 5
 }
