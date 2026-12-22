@@ -144,9 +144,11 @@ const fHM=t=>{const d=new Date(t);return `${pad(d.getUTCHours())}:${pad(d.getUTC
 const DEF={
   dateFrom:'2026-06-01', cutFrom:'2026-08-22 08:07:00', cutTo:'2026-08-22 08:43:59',
   exclude:'Test_Program,MITOUSDT,PTBUSDT,SGCUSDT',
-  negT:0, g0T:0, good:21, g35T:35, g50T:50, k:3, m:0.5,
+  negT:0, g0T:0, good:25, g35T:35, g50T:50, k:3, m:0.5,
   minN:5, top:20, days:10, side:'all',
-  spike:{Events:4,_other:0.5}
+  spike:{Events:4,_other:0.5},
+  // стандартний набір колонок: Плече, N, <0%, ≥0%, ≥25%, ≥35%, ≥50%, Форма, Long %, Short %
+  hideCols:['med','cv','min','e','pnl','pnla'], showCols:[]
 };
 const SET_FIELDS=[
   // «Дані з дати», «Вирізати шматок», «Виключені монети» прибрано з панелі; діють збережені значення (за замовчуванням — DEF)
