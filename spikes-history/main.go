@@ -23,8 +23,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/klauspost/compress/flate"
-	"github.com/klauspost/compress/gzip"
+	"compress/flate"
+	"compress/gzip"
 )
 
 const dayMs = 86400000

@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          set -o pipefail; mkdir -p plan; . ./job.env && go build -o spikes . && ./spikes plan $FROM $TO 14 $EX | tee plan.log && mv plan.log plan/
+          set -o pipefail; mkdir -p plan; . ./job.env && sed -i 's#"compress/#"github.com/klauspost/compress/#' main.go && go get github.com/klauspost/compress@v1.17.11 && go build -o spikes . && ./spikes plan $FROM $TO 14 $EX | tee plan.log && mv plan.log plan/
       - uses: actions/upload-artifact@v4
         with: { name: plan, path: spikes-history/plan, retention-days: 3 }
   run:
@@ -32,7 +32,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: plan, path: spikes-history/plan }
-      - run: . ./job.env && go build -o spikes . && ./spikes run ${{ matrix.shard }} $WORKERS && cat out/*.log
+      - run: . ./job.env && sed -i 's#"compress/#"github.com/klauspost/compress/#' main.go && go get github.com/klauspost/compress@v1.17.11 && go build -o spikes . && ./spikes run ${{ matrix.shard }} $WORKERS && cat out/*.log
       - uses: actions/upload-artifact@v4
         with: { name: "out-${{ matrix.shard }}", path: spikes-history/out, retention-days: 3 }
   collect:
