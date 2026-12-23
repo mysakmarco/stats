@@ -217,6 +217,15 @@ summary{cursor:pointer;font-weight:600}
 .mbar .mqrow input{width:64px}
 .evtw{max-height:max(260px,calc(100vh - 350px))}
 .evtbl thead th{z-index:1}
+#mdist{margin:4px 0 14px;max-width:1150px}
+#mdist .dsh{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+#mdist .dsh b{font-size:15px}
+#mdist details>summary{cursor:pointer;font-weight:600;padding:4px 0 8px}
+#mdist .dst{width:100%}
+#mdist .dst th,#mdist .dst td{text-align:center;padding:4px 10px}
+#mdist .dst .l{text-align:left}
+#mdist .dst tr.dsb td{background:color-mix(in srgb,var(--good) 14%,transparent);font-weight:600}
+#mdist .dsn{font-size:12px;margin-top:8px;line-height:1.45}
 #modal #mbox .evl{background:none!important;border:none;border-radius:0;min-height:0;height:auto;padding:0!important;font:inherit;color:var(--exc)!important;cursor:pointer;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--exc) 45%,transparent);text-underline-offset:3px}
 #modal #mbox .evl:hover{text-decoration-color:currentColor}
 #mantbl tbody tr.hit td{background-color:color-mix(in srgb,var(--exc) 24%,var(--panel))!important}
@@ -743,8 +752,9 @@ addEventListener('hashchange',show); show();})();
 </script>
 <script src="marks.js?v=20261220f"></script>
 <script src="inplay.js?v=20261220c"></script>
-<script src="app.js?v=20261224a"></script>
+<script src="dist.js?v=20261224b"></script>
+<script src="app.js?v=20261224b"></script>
 <script src="manual.js?v=20261224a"></script>
-<script src="faq.js?v=20261224a"></script>
+<script src="faq.js?v=20261224b"></script>
 </body>
 </html>
