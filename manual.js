@@ -87,7 +87,8 @@ function renderMan(){
   manBar(); MAN_RG=manRange(manQ()); manFlushes(); manQBar();
   const all=manAll(), C=manCur();
   if(!all.length){ box.innerHTML=''; document.getElementById('mansum').textContent='Немає подій для цієї біржі й вкладки.'; document.getElementById('manmore').textContent=''; return; }
-  const rows=all.filter(e=>manPass(e));
+  const favC=new Map(), favE=c=>{ let v=favC.get(c); if(v===undefined) favC.set(c,v=favOk(c)); return v; };
+  const rows=all.filter(e=>favE(e.coin)&&manPass(e));
   const {k,d}=C.s, ty=manType(k);
   rows.sort((a,b)=>{ const x=manRaw(k,a), y=manRaw(k,b);
     if(x==null||y==null||x===''||y==='') return (x==null||x==='')?((y==null||y==='')?0:1):-1;
@@ -101,7 +102,7 @@ function renderMan(){
   if(MAN_HIT){ const i=rows.findIndex(e=>manKey(e)===MAN_HIT); if(i>=MAN_LIMIT) MAN_LIMIT=Math.ceil((i+1)/MAN_STEP)*MAN_STEP; }
   const shown=rows.slice(0,MAN_LIMIT);
   const mkc=new Map(), mks=c=>{ let h=mkc.get(c); if(h===undefined) mkc.set(c,h=marksHtml(c)); return h; };
-  const cell={t:e=>`<td class="l mono">${manDT(e.t)}</td>`,coin:e=>`<td class="l cc" title="Клік — статистика монети, подвійний клік — лише ця монета"><b>${esc(short(e.coin))}</b>${mks(e.coin)}</td>`,lev:e=>`<td class="lv">${e.lev?esc(e.lev)+'x':'—'}</td>`,
+  const cell={t:e=>`<td class="l mono">${manDT(e.t)}</td>`,coin:e=>`<td class="l cc" title="Клік — статистика монети, подвійний клік — лише ця монета">${favStar(e.coin)}<b>${esc(short(e.coin))}</b>${mks(e.coin)}</td>`,lev:e=>`<td class="lv">${e.lev?esc(e.lev)+'x':'—'}</td>`,
     side:e=>`<td>${sideTag(e.side)}</td>`,sp:e=>`<td class="${e.sp>=15?'sp3':e.sp>=10?'sp2':e.sp>=7?'sp1':''}">${e.sp==null?'—':e.sp.toFixed(2).replace('.',',')+'%'}</td>`,rb:e=>`<td class="${e.rb<0?'neg':e.rb>=35?'pos':''}">${e.rb==null?'—':p1(e.rb)}</td>`};
   const ico=on=>on?'<svg viewBox="0 0 16 16" width="12" height="12"><path d="M2 3h12l-4.6 5.6V13l-2.8 1.4V8.6z" fill="currentColor"/></svg>'
     :'<svg viewBox="0 0 16 16" width="12" height="12"><path d="M2 4h12M4.5 8h7M7 12h2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
@@ -113,9 +114,9 @@ function renderMan(){
   let clickT=null;
   box.querySelectorAll('td.cc').forEach(td=>{ const tr=td.parentElement;
     td.onclick=()=>{ clearTimeout(clickT); clickT=setTimeout(()=>manCoinModal(tr.dataset.c),260); };
-    td.ondblclick=e=>{ e.preventDefault(); clearTimeout(clickT); const sel=getSelection&&getSelection(); if(sel) sel.removeAllRanges(); manOnlyCoin(tr.dataset.c); }; });
+    td.ondblclick=e=>{ e.preventDefault(); if(e.target.closest('.fav')) return; clearTimeout(clickT); const sel=getSelection&&getSelection(); if(sel) sel.removeAllRanges(); manOnlyCoin(tr.dataset.c); }; });
   const more=document.getElementById('manmore');
-  more.innerHTML=rows.length>MAN_LIMIT?`Показано ${shown.length} з ${rows.length}. <button id="manmore1">Показати ще ${Math.min(MAN_STEP,rows.length-MAN_LIMIT)}</button> <button id="manmoreall">Показати всі</button>`:(rows.length?`Показано всі ${rows.length}.`:'Під ці фільтри не підходить жодна подія.');
+  more.innerHTML=rows.length>MAN_LIMIT?`Показано ${shown.length} з ${rows.length}. <button id="manmore1">Показати ще ${Math.min(MAN_STEP,rows.length-MAN_LIMIT)}</button> <button id="manmoreall">Показати всі</button>`:(rows.length?`Показано всі ${rows.length}.`:(S.favOnly&&!FAV.size?favEmpty():S.favOnly?'Під ці фільтри не підходить жодна подія улюблених монет.':'Під ці фільтри не підходить жодна подія.'));
   const m1=document.getElementById('manmore1'); if(m1) m1.onclick=()=>{ MAN_LIMIT+=MAN_STEP; renderMan(); };
   const ma=document.getElementById('manmoreall'); if(ma) ma.onclick=()=>{ if(rows.length>20000) toast('Показую '+rows.length+' рядків, це може зайняти кілька секунд'); MAN_LIMIT=rows.length; renderMan(); };
   document.getElementById('mancopy').onclick=()=>copy([...new Set(rows.map(e=>e.coin))].join(','));
@@ -130,6 +131,7 @@ function manGoEvent(e){
   const key=manKey(e);
   if(!manAll().some(x=>manKey(x)===key)){ toast(S.noflush&&manInFlush(e.t)?'Ця подія в проливі, а проливи на сторінках прибрано':'Цієї події немає в «Ручному»: вона раніша за «Дані з дати»'); return; }
   document.getElementById('modal').style.display='none'; window._lastCoin=null;
+  if(S.favOnly&&!isFav(e.coin)){ S.favOnly=false; saveSettings(); favPaint(); } // інакше фільтр «Улюблені» сховав би цю подію
   MAN.view=''; MAN.f={coin:{v:[short(e.coin)]}}; MAN.q={}; MAN.s={k:'t',d:-1}; MAN_HIT=key; MAN_LIMIT=MAN_STEP; manSave();
   const go=()=>{ renderMan(); const tr=document.querySelector('#mantbl tr.hit'); if(tr) tr.scrollIntoView({block:'center'}); };
   if(location.hash==='#manual') go(); else { addEventListener('hashchange',go,{once:true}); location.hash='manual'; }
@@ -287,7 +289,7 @@ function manQBar(){
   const box=document.getElementById('manq'); if(!box) return; const q=manQ(), per=q.per||'all';
   if(box.contains(document.activeElement)&&document.activeElement.tagName==='INPUT'){ box.querySelectorAll('[data-per]').forEach(b=>b.classList.toggle('on',b.dataset.per===per)); return; }
   const cal='<svg viewBox="0 0 16 16" width="14" height="14"><rect x="2" y="3" width="12" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" stroke="currentColor" stroke-width="1.4"/></svg>';
-  box.innerHTML=`<div class="mqrow"><label>Монета</label><span class="mqwrap"><input id="mqcoin" type="text" autocomplete="off" spellcheck="false" placeholder="пошук, можна кілька через кому" value="${esc(q.coin||'')}"><div id="mqsug" role="listbox"></div></span>`+
+  box.innerHTML=`<div class="mqrow"><label>Монета</label><span class="mqwrap"><input id="mqcoin" type="text" autocomplete="off" spellcheck="false" placeholder="пошук, можна кілька через кому" value="${esc(q.coin||'')}"><div id="mqsug" role="listbox"></div></span>${favBtn()}`+
     `<label>Спайк від</label><input id="mqsmin" type="text" inputmode="decimal" placeholder="—" value="${esc(q.smin??'')}"><label>до</label><input id="mqsmax" type="text" inputmode="decimal" placeholder="∞" value="${esc(q.smax??'')}"><span class="muted">%</span>`+
     (manQOn()?'<button id="mqreset" title="Скинути монету, спайк і період">Скинути</button>':'')+`</div>`+
     `<div class="mqper">${MAN_PER.map(([v,t])=>`<button data-per="${v}" class="${per===v?'on':''}">${t}</button>`).join('')}`+
@@ -453,10 +455,11 @@ function manCoinModal(coin){
   const first=[], rep=[]; let clusters=0;
   es.forEach((e,i)=>{ const inS=i>0&&e.t-es[i-1].t<=60000; if(inS){ rep.push(e); if(!(i>1&&es[i-1].t-es[i-2].t<=60000)) clusters++; } else first.push(e); });
   const ago=now-es[n-1].t;
+  const fm=qtForm(es);
   const cards=[[manDT(es[0].t).slice(5,15),'перша подія'],[manDT(es[n-1].t).slice(5,21),'остання подія'],[ago>=0?manDur(ago)+' тому':'—','від останньої'],
     [manDur(manMed(gaps)),'типова пауза між подіями'],[manDur(maxGap),'найдовша пауза'+(maxGapAt?`<br><span class="muted">${manDT(maxGapAt[0]).slice(5,15)} → ${manDT(maxGapAt[1]).slice(5,15)}</span>`:'')],
     [`${byDay.size} з ${span}`,'днів з подіями'],[top?`${top[1]}`:'—',top?'найбільше за день · '+manDayUA(top[0]):'найактивніший день'],[(n/byDay.size).toFixed(1).replace('.',','),'подій у день, коли вони є'],
-    [clusters,'серій (спайки з інтервалом ≤ 60 с)']];
+    [clusters,'серій (спайки з інтервалом ≤ 60 с)'],[`<span class="fm" title="${fmTip(fm)}">${fmHtml(fm)}</span>`,`форма: останні ${fm.a.length} відкатів`]];
   // розподіл відкату
   const B=[['< 0%',v=>v<0,'neg'],['0–10%',v=>v>=0&&v<10,''],['10–21%',v=>v>=10&&v<21,''],['21–35%',v=>v>=21&&v<35,''],['35–50%',v=>v>=35&&v<50,'pos'],['50–75%',v=>v>=50&&v<75,'pos'],['75–100%',v=>v>=75&&v<100,'pos'],['≥ 100%',v=>v>=100,'pos']];
   const bc=B.map(([l,f,c])=>[l,es.filter(e=>e.rb!=null&&f(e.rb)).length,c]), bmax=Math.max(1,...bc.map(b=>b[1]));
@@ -478,7 +481,7 @@ function manCoinModal(coin){
   const cmp=`<div><h2>Порівняно з іншими монетами <span class="muted" style="font-weight:400;font-size:12px">ті самі фільтри</span></h2><div class="tw"><table><thead><tr><th class="l"></th><th>N</th><th>Медіана відкату</th><th>≥35%</th><th>&lt;0%</th><th>Медіана спайку</th></tr></thead><tbody>${cmpRow(esc(name),es)}${cmpRow('Інші монети ('+(byCoin.size-1)+')',others)}</tbody></table></div>`+
     `<div class="muted" style="margin-top:6px;font-size:12.5px">${place?`Місце за медіаною відкату: <b>${place}</b> з ${ranked.length} монет (з 5+ подіями).`:`Менше 5 подій — у рейтинг монет не входить (${ranked.length} монет мають 5+).`}</div></div>`;
   document.getElementById('mbox').innerHTML=
-    `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="font-size:18px">${esc(name)} · ${esc(TAB||'')} · ${n} подій</h2><button id="mclose">Закрити</button></div>`+
+    `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="font-size:18px">${favStar(coin)}${esc(name)} · ${esc(TAB||'')} · ${n} подій</h2><button id="mclose">Закрити</button></div>`+
     `<div id="mmk">${marksLine(coin)}</div>`+
     `<div class="muted" style="font-size:12.5px;margin:2px 0 10px">Рахується за фільтрами «Ручного»: ${esc(fl)}</div>`+
     `<div class="cards mcards">${cards.map(([v,l])=>`<div class="card"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('')}</div>`+

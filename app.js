@@ -358,7 +358,7 @@ const isFav=c=>FAV.has(favK(c));
 const favOk=c=>!S.favOnly||isFav(c);
 const favTip=on=>on?'Прибрати з улюблених':'Додати в улюблені';
 const favStar=c=>{ const on=isFav(c); return `<button type="button" class="fav${on?' fs':''}" data-fav="${esc(favK(c))}" aria-pressed="${on}" title="${favTip(on)}" aria-label="${favTip(on)}: ${esc(short(c))}">${on?'★':'☆'}</button>`; };
-const favBtn=()=>`<button type="button" class="favflt${S.favOnly?' on':''}" title="Показати лише монети із зірочкою (діє на «Моїй таблиці», TopList і «Тестовому»)">★ Улюблені (${FAV.size})</button>`;
+const favBtn=()=>`<button type="button" class="favflt${S.favOnly?' on':''}" title="Показати лише монети із зірочкою (діє на всіх сторінках)">★ Улюблені (${FAV.size})</button>`;
 const favEmpty=()=>S.favOnly?(FAV.size?'Жодна улюблена монета зараз не проходить за критеріями':'Улюблених ще немає. Вимкни «Улюблені» й натисни ☆ біля монети'):'';
 function favPaint(){ document.querySelectorAll('.favflt').forEach(b=>{ b.outerHTML=favBtn(); });
   document.querySelectorAll('.fav').forEach(b=>{ const on=FAV.has(b.dataset.fav); b.classList.toggle('fs',on); b.textContent=on?'★':'☆'; b.title=favTip(on); b.setAttribute('aria-pressed',on); b.setAttribute('aria-label',favTip(on)+': '+b.dataset.fav); }); }
@@ -599,7 +599,9 @@ function qtCalc(all,last){
 }
 // «Форма»: останні простріли монети у вибірці (новіші праворуч). k — скільки з останніх QT_FN відкатились ≥ QT_LO%.
 const QT_FN=3, QT_FS=5;
-const fmCell=f=>`<td class="fm" title="Останні ${f.a.length} відкатів (новіші праворуч). Добрих (≥${QT_LO}%) серед останніх ${f.n}: ${f.k}"><b class="${f.k===f.n?'pos':f.k===0?'neg':''}">${f.k}/${f.n}</b> ${f.a.map((v,i)=>`<span class="fmc ${v<0?'n':v<QT_LO?'w':'g'}${i<f.a.length-QT_FN?' old':''}">${Math.round(v)}</span>`).join('')}</td>`;
+const fmTip=f=>`Останні ${f.a.length} відкатів (новіші праворуч). Добрих (≥${QT_LO}%) серед останніх ${f.n}: ${f.k}`;
+const fmHtml=f=>`<b class="${f.k===f.n?'pos':f.k===0?'neg':''}">${f.k}/${f.n}</b> ${f.a.map((v,i)=>`<span class="fmc ${v<0?'n':v<QT_LO?'w':'g'}${i<f.a.length-QT_FN?' old':''}">${Math.round(v)}</span>`).join(' ')}`;
+const fmCell=f=>`<td class="fm" title="${fmTip(f)}">${fmHtml(f)}</td>`;
 function qtForm(es){ const a=es.slice().sort((x,y)=>x.t-y.t).slice(-QT_FS).map(e=>e.rb), l=a.slice(-QT_FN);
   return {a,k:l.filter(r=>r>=QT_LO).length,n:l.length,avg:l.reduce((s,r)=>s+r,0)/l.length}; }
 function qtControls(all){
@@ -658,24 +660,28 @@ function renderQT(all,last,keepCtl){
   document.getElementById('qttitle').textContent=`Тестовий — якість монет · ${qtPerTxt(T)} (${view.length} з ${R.rows.length} монет)`;
   document.getElementById('qt').innerHTML=`<thead><tr class="cgrp">${spans.map((g,i)=>`<th colspan="${g.n}"${i?' data-g="1"':''} class="g-${g.g}">${esc(colGroupLabel(g.g))}</th>`).join('')}</tr>`+
     `<tr>${cols.map(c=>gc(c,`<th class="${c[2]} ${QTSORT.k===c[0]?'sorted':''}" data-k="${c[0]}">${c[1]}${QTSORT.k===c[0]?(QTSORT.d<0?' ↓':' ↑'):''}</th>`)).join('')}</tr></thead><tbody>`+
-    (view.length?view.map((r,i)=>`<tr>${cols.map(c=>gc(c,cell[c[0]](r,i))).join('')}</tr>`).join(''):`<tr><td class="l" colspan="${cols.length}">${favEmpty()||'Немає монет за цими умовами'}</td></tr>`)+
+    (view.length?view.map((r,i)=>`<tr class="click" data-c="${esc(r.coin)}">${cols.map(c=>gc(c,cell[c[0]](r,i))).join('')}</tr>`).join(''):`<tr><td class="l" colspan="${cols.length}">${favEmpty()||'Немає монет за цими умовами'}</td></tr>`)+
     favOffRows({all,minN:Math.max(QT_MIN,+T.minN||0),shown:view.map(r=>r.coin),q,span:cols.length,
       tests:favTests({side:T.side,levs:(T.lev[TAB]||[]).map(String),smin:R.smin,smax:R.smax,from:R.from,to:R.to,per:'період '+qtPerTxt(T)}),
       late:coin=>{ const i=sorted.findIndex(r=>r.coin===coin); return i<0?'немає даних про відкат':`не в топ-${+T.top}: місце ${i+1} з ${sorted.length}`; }})+'</tbody>';
   document.querySelectorAll('#qt th[data-k]').forEach(th=>th.onclick=()=>{const k=th.dataset.k; if(k==='rank'||k==='lev') return; if(QTSORT.k===k) QTSORT.d=-QTSORT.d; else QTSORT={k,d:(k==='coin'||k==='cv'||k==='z0'||k==='z1')?1:-1}; renderQT(all,last,true);});
+  document.querySelectorAll('#qt tr.click').forEach(tr=>tr.onclick=()=>coinModal(tr.dataset.c,{side:T.side,levs:(T.lev[TAB]||[]).map(String),smin:R.smin,smax:R.smax}));
   document.getElementById('qtlists').innerHTML=`<div class="list"><div class="head"><span>Монети в таблиці — ${view.length}</span><span><button data-u="1">Копіювати з USDT</button> <button data-u="0">без USDT</button></span></div><pre>${esc(view.map(r=>r.coin).join(',')||'—')}</pre></div>`;
   document.querySelectorAll('#qtlists button').forEach(b=>b.onclick=()=>copy(view.map(r=>b.dataset.u==='1'?r.coin:short(r.coin)).join(',')));
-  document.getElementById('qtnote').innerHTML=`Період: ${qtPerTxt(T)} (${Number.isFinite(R.from)?fDT(R.from):'від початку даних'} — ${Number.isFinite(R.to)?fDT(R.to-60000):'зараз'}). Фільтри цієї сторінки окремі від «Моєї таблиці». Подій: ${R.n0}; монет з менш ніж ${QT_MIN} подіями (без балу): ${R.few}.<br>`+
+  document.getElementById('qtnote').innerHTML=`Період: ${qtPerTxt(T)} (${Number.isFinite(R.from)?fDT(R.from):'від початку даних'} — ${Number.isFinite(R.to)?fDT(R.to-60000):'зараз'}). Фільтри цієї сторінки окремі від «Моєї таблиці». Клік по монеті — детальна статистика. Подій: ${R.n0}; монет з менш ніж ${QT_MIN} подіями (без балу): ${R.few}.<br>`+
     `Бал 0–100 — місце монети за Q серед монет вкладки (100 — найкраща). Q = (Σ U + ${QT_K}·U₀) / (n + ${QT_K}); U = (V + (R − ${QT_LO})/${QT_HI-QT_LO}) / 2. V: мінус → −3; 0–${QT_LO}% → −1 (погано); ${QT_LO}–${QT_HI}% → плавно від 0 до +1 (${QT_LO}% — лише мінімум); від ${QT_HI}% → +1. R — відкат у межах −50…60%. «&lt;${QT_LO}%» включає і мінуси; «${QT_OK}–${QT_TOP-1}%» — від ${QT_OK}% до ${QT_TOP}% (не включно). U₀ — середнє U всіх подій: монети з малою кількістю подій підтягуються до нього.<br>`+
     `«Форма» — останні ${QT_FS} відкатів монети у вибірці (новіші праворуч, ${QT_FN} останні яскравіші): зелений ≥${QT_LO}%, жовтий 0–${QT_LO}%, червоний — мінус. Число — скільки з останніх ${QT_FN} добрі. У бал не входить: це окрема колонка для порівняння, бо даних для надійної перевірки поки мало.`;
 }
 
 // ================= TopList (profit / hypLoss) =================
 // Окремі параметри (S.tl), не залежать від фільтрів сторінки. Діє лише очистка (виключені монети, дата «з», вирізаний шматок).
-const TLDEF={smin:4,smax:0,days:14,side:'all',lev:{},minN:1,top:0,q:'',bigSpike:6,dedupMin:15,win:30,minCount:3,orSpike:6,minRatio:1.2,lossFloor:2};
+const TLDEF={smin:4,smax:0,days:14,cal:null,side:'all',lev:{},minN:1,top:0,q:'',bigSpike:6,dedupMin:15,win:30,minCount:3,orSpike:6,minRatio:1.2,lossFloor:2};
 let TLC=TLDEF;
 function tlS(){ if(!S.tl||typeof S.tl!=='object') S.tl={}; for(const k in TLDEF) if(!(k in S.tl)) S.tl[k]=structuredClone(TLDEF[k]); TLC=S.tl; return TLC; }
 let TLARGS=null;
+const tlCalOn=T=>!!(T.cal&&T.cal.per==='custom'&&T.cal.from);
+const tlCalTxt=T=>tlCalOn(T)?qtKUA(T.cal.from)+' — '+(T.cal.to?qtKUA(T.cal.to):'…'):'<span class="ph">з дати — по дату</span>';
+const TL_CAL={q:()=>{ const T=tlS(); if(!T.cal) T.cal={per:'all',from:'',to:''}; return T.cal; },changed:()=>tlSave(),bar:()=>{ if(TLARGS) renderTL(...TLARGS); }};
 function tlSave(){ saveSettings(); if(TLARGS) renderTL(...TLARGS); }
 let tlDeb; function tlLater(){ clearTimeout(tlDeb); tlDeb=setTimeout(()=>{ saveSettings(); if(TLARGS) renderTL(...TLARGS,true); },250); }
 function tlControls(all){
@@ -687,11 +693,12 @@ function tlControls(all){
   const num=(k,w,step)=>`<input type="number" data-n="${k}" value="${(k==='smax'||k==='orSpike')?(+T[k]>0?T[k]:''):T[k]}" step="${step||'any'}" min="0" style="width:${w||64}px"${k==='smax'?' placeholder="∞"':k==='orSpike'?' placeholder="вимк."':''}>`;
   // повзунок періоду (як угорі сторінки): 1…N днів, крайнє праве = «Все»
   let mn=Infinity,mx=-Infinity; for(const e of all){ if(e.t<mn) mn=e.t; if(e.t>mx) mx=e.t; }
-  const span=all.length?Math.max(1,Math.ceil((mx-mn)/DAY)):60, tlCur=periodCur(T.days,span);
+  const span=all.length?Math.max(1,Math.ceil((mx-mn)/DAY)):60, tlCur=tlCalOn(T)?-1:periodCur(T.days,span);
   box.innerHTML=
    `<div class="ctl-row"><div class="ctl-sec">Дані</div>`+
     `<div class="grp"><label>Спайк</label><span class="muted">від</span>${num('smin',64,0.5)}<span class="muted">до</span>${num('smax',64,0.5)}<span class="muted">%</span></div>`+
-    `<div class="grp"><label>Період</label>${periodSeg(tlCur,span,v=>`data-a="d:${v}"`,'data-n="days"')}</div></div>`+
+    `<div class="grp"><label>Період</label>${periodSeg(tlCur,span,v=>`data-a="d:${v}"`,'data-n="days"')}`+
+    `<button class="mqdt ${tlCalOn(T)?'set':''}" title="Свій період у календарі (клік по кнопці днів — скинути)">${tlCalTxt(T)}${PCAL_SVG}</button></div></div>`+
    `<div class="ctl-row"><div class="ctl-sec">Фільтри</div>`+
     `<div class="grp"><label>Сторона</label>${SIDES.map(([v,t])=>btn(T.side===v,t,'s:'+v)).join('')}</div>`+
     `<div class="grp"><label>Плече</label>${btn(!sel.size,'Всі','l:')}${levs.map(k=>btn(sel.has(k),k+'x','l:'+k,'подій за весь файл: '+cnt.get(k)+' · можна вибрати кілька')).join('')}</div></div>`+
@@ -711,7 +718,7 @@ function tlControls(all){
   box.querySelectorAll('button[data-a]').forEach(b=>b.onclick=()=>{
     if(document.activeElement&&document.activeElement.blur) document.activeElement.blur();
     const T=tlS(); const [a,v]=b.dataset.a.split(/:(.*)/s);
-    if(a==='d') T.days=+v; else if(a==='s') T.side=v; else if(a==='t') T.top=+v;
+    if(a==='d'){ T.days=+v; T.cal=null; } else if(a==='s') T.side=v; else if(a==='t') T.top=+v;
     else if(a==='l'){ T.lev=T.lev||{}; if(!v) T.lev[TAB]=[]; else { const s2=new Set(sel); s2.has(v)?s2.delete(v):s2.add(v); T.lev[TAB]=[...s2]; } }
     else if(a==='reset'){ S.tl=structuredClone(TLDEF); }
     else if(a==='save'){ const nm=(box.querySelector('.tlpname').value||'').trim()||('Конфіг '+((S.tlPresets||[]).length+1));
@@ -720,18 +727,20 @@ function tlControls(all){
     else if(a==='x'){ (S.tlPresets||[]).splice(+v,1); }
     tlSave();
   });
+  const calB=box.querySelector('.mqdt'); calB.onclick=ev=>{ ev.stopPropagation(); if(typeof manCal==='function') manCal(TL_CAL,calB); };
   box.querySelectorAll('input[data-n]').forEach(inp=>inp.oninput=()=>{
     const T=tlS(), k=inp.dataset.n;
     if(k==='q') T.q=inp.value;
-    else { const f=parseFloat(String(inp.value).replace(',','.')); if(k==='smax'||k==='orSpike') T[k]=Number.isFinite(f)?f:0; else if(Number.isFinite(f)) T[k]=f; else return; }
+    else { const f=parseFloat(String(inp.value).replace(',','.')); if(k==='smax'||k==='orSpike') T[k]=Number.isFinite(f)?f:0; else if(Number.isFinite(f)) T[k]=f; else return;
+      if(k==='days'&&T.cal){ T.cal=null; calB.classList.remove('set'); calB.innerHTML=tlCalTxt(T)+PCAL_SVG; } }
     tlLater();
   });
 }
 let TLSORT={k:'ratio',d:-1};
 function tlCalc(all,last){
-  const T=TLC, from=+T.days>0?last-T.days*DAY:-Infinity;
+  const T=TLC, rg=tlCalOn(T)&&typeof manRange==='function'?manRange(T.cal):null, from=rg?rg[0]:+T.days>0?last-T.days*DAY:-Infinity, to=rg?rg[1]:Infinity;
   const levSet=new Set(((T.lev||{})[TAB]||[]).map(String));
-  const ev=all.filter(e=>e.t>=from&&e.sp>=+T.smin&&(!(+T.smax>0)||e.sp<+T.smax)&&(e.side==='Long'||e.side==='Short')&&(T.side==='all'||e.side===T.side)&&(!levSet.size||levSet.has(String(e.lev||'?')))).sort((a,b)=>a.t-b.t);
+  const ev=all.filter(e=>e.t>=from&&e.t<to&&e.sp>=+T.smin&&(!(+T.smax>0)||e.sp<+T.smax)&&(e.side==='Long'||e.side==='Short')&&(T.side==='all'||e.side===T.side)&&(!levSet.size||levSet.has(String(e.lev||'?')))).sort((a,b)=>a.t-b.t);
   const lastKept=new Map(), groups=new Map(); let dup=0;
   for(const e of ev){
     const key=e.coin+'|'+e.side;
@@ -745,16 +754,16 @@ function tlCalc(all,last){
     if(e.sp<5) hl=e.rb>=50?0:1.5;
     else if(e.sp<6) hl=1.75;
     else hl=Math.max(0,Math.min(e.sp-4,liq));
-    const g=groups.get(key)||groups.set(key,{coin:e.coin,side:e.side,count:0,wins:0,profit:0,hl:0,maxSp:0,noLev:0}).get(key);
-    g.count++; if(isWin) g.wins++; g.profit+=profit; g.hl+=hl; if(e.sp>g.maxSp) g.maxSp=e.sp; if(!(lev>0)) g.noLev++;
+    const g=groups.get(key)||groups.set(key,{coin:e.coin,side:e.side,count:0,wins:0,profit:0,hl:0,maxSp:0,noLev:0,es:[]}).get(key);
+    g.count++; g.es.push(e); if(isWin) g.wins++; g.profit+=profit; g.hl+=hl; if(e.sp>g.maxSp) g.maxSp=e.sp; if(!(lev>0)) g.noLev++;
   }
   const rows=[...groups.values()].map(g=>{
     const hlUsed=g.hl<TLC.lossFloor?TLC.lossFloor:g.hl;
     const ratio=g.profit/hlUsed;
     const ok=(g.count>=TLC.minCount||(+TLC.orSpike>0&&g.count>=1&&g.maxSp>+TLC.orSpike))&&ratio>=TLC.minRatio&&g.count>=Math.max(1,+T.minN||1);
-    return Object.assign(g,{hlUsed,ratio,ok});
+    return Object.assign(g,{hlUsed,ratio,ok,m:metrics(g.es.map(e=>e.rb)),fm:qtForm(g.es),lev:[...new Set(g.es.map(e=>e.lev).filter(Boolean))].sort((a,b)=>(+a||1e9)-(+b||1e9)).join(', ')});
   });
-  return {rows,used:ev.length-dup,dup,from,last};
+  return {rows,used:ev.length-dup,dup,from,to,last};
 }
 function renderTL(all,last,keepCtl){
   TLARGS=[all,last]; tlS(); const ae=document.activeElement, box=document.getElementById('tlctl');
@@ -762,21 +771,25 @@ function renderTL(all,last,keepCtl){
   const T=TLC; const R=tlCalc(all,last);
   const showAll=document.getElementById('tlall').checked;
   const q=(T.q||'').trim().toUpperCase();
-  const kf={coin:r=>r.coin,side:r=>r.side,count:r=>r.count,wins:r=>r.wins/r.count,maxSp:r=>r.maxSp,profit:r=>r.profit,hl:r=>r.hlUsed,ratio:r=>r.ratio,ok:r=>r.ok?1:0}[TLSORT.k];
+  // спільні колонки — ті самі, що й у «Моїй таблиці» (видимість — кнопка ⚙)
+  const mc=new Map(mainCols().map(c=>[c[0],c])), own=k=>{ const c=mc.get(k); return colVis(c)?[[k,c[1],c[2]||'']]:[]; };
+  if(['neg','g0','g19','g35','g50','fm'].includes(TLSORT.k)&&!colVis(mc.get(TLSORT.k))||TLSORT.k==='ok'&&!showAll) TLSORT={k:'ratio',d:-1};
+  const kf={coin:r=>r.coin,side:r=>r.side,count:r=>r.count,wins:r=>r.wins/r.count,maxSp:r=>r.maxSp,profit:r=>r.profit,hl:r=>r.hlUsed,ratio:r=>r.ratio,ok:r=>r.ok?1:0,neg:r=>r.m.neg/r.m.n,g0:r=>r.m.g0/r.m.n,g19:r=>r.m.g19/r.m.n,g35:r=>r.m.g35/r.m.n,g50:r=>r.m.g50/r.m.n,fm:r=>r.fm.k/r.fm.n*1000+r.fm.avg}[TLSORT.k];
   const sorted=R.rows.filter(r=>(showAll||r.ok)&&favOk(r.coin)&&(!q||r.coin.toUpperCase().includes(q)))
     .sort((a,b)=>{const x=kf(a),y=kf(b); return (x<y?-1:x>y?1:0)*TLSORT.d || b.ratio-a.ratio;});
   const topN=+T.top>0?+T.top:0; const view=topN?sorted.slice(0,topN):sorted;
   const okN=R.rows.filter(r=>r.ok).length;
   document.getElementById('tltitle').textContent=`TopList (profit / hypLoss) — показано ${view.length}${topN&&sorted.length>topN?' (топ '+topN+')':''}; пройшли ${okN} з ${R.rows.length} пар монета+сторона`;
   const f2=x=>x.toFixed(2).replace('.',',');
-  const cols=[['#','#',''],['coin','Монета','l'],['side','Сторона','l'],['count','Угод',''],['wins','Win ≥'+TLC.win+'%',''],['maxSp','Max спайк',''],['profit','Σ profit',''],['hl','Σ hypLoss',''],['ratio','Ratio','']].concat(showAll?[['ok','Пройшла','l']]:[]);
+  const cols=[['#','#',''],['coin','Монета','l'],['side','Сторона','l'],...own('lev'),['count','Угод',''],['wins','Win ≥'+TLC.win+'%',''],['maxSp','Max спайк',''],['profit','Σ profit',''],['hl','Σ hypLoss',''],['ratio','Ratio',''],...['neg','g0','g19','g35','g50','fm'].flatMap(own)].concat(showAll?[['ok','Пройшла','l']]:[]);
   const cell={'#':(r,i)=>i+1,coin:r=>`${favStar(r.coin)}<b>${esc(short(r.coin))}</b>${marksHtml(r.coin)}`,side:r=>sideTag(r.side),count:r=>r.count,wins:r=>`${Math.round(100*r.wins/r.count)}% (${r.wins})`,maxSp:r=>p1(r.maxSp),
     profit:r=>f2(r.profit),hl:r=>r.hl<TLC.lossFloor?`<span title="фактично ${f2(r.hl)}, підставлено ${TLC.lossFloor}">${f2(r.hlUsed)}*</span>`:f2(r.hlUsed),
-    ratio:r=>`<span class="${r.ratio>=TLC.minRatio?'pos':'neg'}">${f2(r.ratio)}</span>`,ok:r=>r.ok?'<span class="st top">так</span>':'<span class="st bl">ні</span>'};
+    ratio:r=>`<span class="${r.ratio>=TLC.minRatio?'pos':'neg'}">${f2(r.ratio)}</span>`,ok:r=>r.ok?'<span class="st top">так</span>':'<span class="st bl">ні</span>',lev:r=>esc(r.lev)};
+  const full={neg:r=>hcell(r.m.neg,r.m.n,r.m.neg?'neg':'',true),g0:r=>hcell(r.m.g0,r.m.n),g19:r=>hcell(r.m.g19,r.m.n),g35:r=>hcell(r.m.g35,r.m.n),g50:r=>hcell(r.m.g50,r.m.n),fm:r=>fmCell(r.fm)};
   document.getElementById('tl').innerHTML=`<thead><tr>${cols.map(([k,t,cl])=>`<th class="${cl} ${TLSORT.k===k?'sorted':''}" data-k="${k}">${t}${TLSORT.k===k?(TLSORT.d<0?' ↓':' ↑'):''}</th>`).join('')}</tr></thead><tbody>`+
-    (view.length?view.map((r,i)=>`<tr${r.ok?'':' style="opacity:.6"'}>${cols.map(([k,,cl])=>`<td class="${cl}">${cell[k](r,i)}</td>`).join('')}</tr>`).join(''):`<tr><td class="l" colspan="${cols.length}">${favEmpty()||'Немає монет, що проходять умови'}</td></tr>`)+
+    (view.length?view.map((r,i)=>`<tr class="click" data-c="${esc(r.coin)}" data-s="${r.side}"${r.ok?'':' style="opacity:.6"'}>${cols.map(([k,,cl])=>full[k]?full[k](r):`<td class="${cl}">${cell[k](r,i)}</td>`).join('')}</tr>`).join(''):`<tr><td class="l" colspan="${cols.length}">${favEmpty()||'Немає монет, що проходять умови'}</td></tr>`)+
     favOffRows({all,minN:1,shown:view.map(r=>r.coin),q,span:cols.length,
-      tests:favTests({side:T.side,levs:((T.lev||{})[TAB]||[]).map(String),smin:+T.smin,smax:+T.smax,from:R.from,to:Infinity,per:`за ${+T.days} дн.`}),
+      tests:favTests({side:T.side,levs:((T.lev||{})[TAB]||[]).map(String),smin:+T.smin,smax:+T.smax,from:R.from,to:R.to,per:tlCalOn(T)?'свій період':`за ${+T.days} дн.`}),
       late:coin=>{ const i=sorted.findIndex(r=>r.coin===coin); if(i>=0) return `не в топ-${topN}: місце ${i+1} з ${sorted.length}`;
         const need=Math.max(1,+T.minN||1);
         return R.rows.filter(r=>r.coin===coin).map(r=>{ const w=[]; const byN=r.count>=TLC.minCount, bySp=+TLC.orSpike>0&&r.maxSp>+TLC.orSpike;
@@ -784,14 +797,15 @@ function renderTL(all,last,keepCtl){
           if(r.count<need) w.push(`угод ${r.count}, «Мін. подій» ${need}`);
           if(!(r.ratio>=TLC.minRatio)) w.push(`ratio ${f2(r.ratio)}, треба від ${f2(+TLC.minRatio)}`);
           return r.side+': '+w.join(', '); }).join(' · ')||'не пройшла правила'; }})+'</tbody>';
-  document.querySelectorAll('#tl th').forEach(th=>th.onclick=()=>{const k=th.dataset.k; if(k==='#') return; if(TLSORT.k===k) TLSORT.d=-TLSORT.d; else TLSORT={k,d:(k==='coin'||k==='side')?1:-1}; renderTL(all,last,true);});
+  document.querySelectorAll('#tl th').forEach(th=>th.onclick=()=>{const k=th.dataset.k; if(k==='#'||k==='lev') return; if(TLSORT.k===k) TLSORT.d=-TLSORT.d; else TLSORT={k,d:(k==='coin'||k==='side'||k==='neg')?1:-1}; renderTL(all,last,true);});
+  document.querySelectorAll('#tl tr.click').forEach(tr=>tr.onclick=()=>coinModal(tr.dataset.c,{side:tr.dataset.s||T.side,levs:((T.lev||{})[TAB]||[]).map(String),smin:+T.smin,smax:+T.smax||0}));
   // списки для бота
   const pick=s=>view.filter(r=>r.ok&&r.side===s).sort((a,b)=>b.ratio-a.ratio);
   const LL=[['Long',pick('Long')],['Short',pick('Short')]];
   document.getElementById('tllists').innerHTML=LL.map(([t,a],i)=>`<div class="list"><div class="head"><span class="st ${t==='Long'?'lg':'sh'}">TopList ${t} — ${a.length}</span><span><button data-i="${i}" data-u="1">Копіювати з USDT</button> <button data-i="${i}" data-u="0">без USDT</button></span></div><pre>${esc(a.length?a.map(r=>r.coin).join(','):'—')}</pre></div>`).join('');
   document.querySelectorAll('#tllists button').forEach(b=>b.onclick=()=>{const a=LL[+b.dataset.i][1]; copy(a.map(r=>b.dataset.u==='1'?r.coin:short(r.coin)).join(','));});
   const noLev=R.rows.reduce((s,r)=>s+r.noLev,0);
-  document.getElementById('tlnote').innerHTML=`Параметри цієї таблиці окремі від фільтрів сторінки (зберігаються в браузері). Період: ${+T.days>0?T.days+' дн. ('+fDT(R.from)+' — '+fDT(R.last)+')':'весь період'}, відлік від останньої події у файлі. `+
+  document.getElementById('tlnote').innerHTML=`Параметри цієї таблиці окремі від фільтрів сторінки (зберігаються в браузері). Період: ${tlCalOn(T)?'свій, '+tlCalTxt(T)+'. ':(+T.days>0?T.days+' дн. ('+fDT(R.from)+' — '+fDT(R.last)+')':'весь період')+', відлік від останньої події у файлі. '}Клік по монеті — детальна статистика. `+
     `Подій взято: ${R.used}; пропущено як дублі (спайк &lt; ${TLC.bigSpike}%, та сама монета й сторона ближче ${TLC.dedupMin} хв до попередньої взятої): ${R.dup}${R.other?`; без сторони Long/Short: ${R.other}`:''}.`+
     (+T.smin<4?` <span class="warn">Спайк від ${T.smin}% — нижче 4%, для таких подій hypLoss рахується як для 4–5%.</span>`:'')+`<br>`+
     `profit = відкат ≥ ${TLC.win}% ? спайк × відкат/100 : 0. hypLoss: 4–5% → відкат ≥ 50% ? 0 : 1,5; 5–6% → 1,75; ≥6% → min(спайк − 4, 100/плече). Σ hypLoss &lt; ${TLC.lossFloor} → ${TLC.lossFloor} (позначено *). `+
@@ -800,7 +814,7 @@ function renderTL(all,last,keepCtl){
 }
 document.getElementById('tlall').onchange=()=>{ if(TLARGS) renderTL(...TLARGS,true); };
 document.getElementById('tlcopy').onclick=()=>{
-  const ths=[...document.querySelectorAll('#tl thead th')].map(th=>th.textContent.replace(/[↓↑]/g,'').trim());
+  const ths=[...document.querySelectorAll('#tl thead th[data-k]')].map(th=>th.textContent.replace(/[↓↑]/g,'').trim());
   const trs=[...document.querySelectorAll('#tl tbody tr:not(.favoff)')];
   copy('| '+ths.join(' | ')+' |\n|'+ths.map(()=>'---').join('|')+'|\n'+trs.map(tr=>'| '+[...tr.children].map(td=>td.textContent.trim().replace(/^[★☆]/,'')).join(' | ')+' |').join('\n'));
 };
@@ -817,11 +831,12 @@ const levNum=e=>{ const v=parseFloat(String(e.lev??'').replace(',','.')); return
 // фільтри вікна: період, спайк від/до і «без проливів». При відкритті монети — весь час, решта зі сторінки
 let MQ=null;
 const mqNum=v=>{ const x=parseFloat(String(v??'').replace(/\s/g,'').replace(',','.')); return Number.isFinite(x)?x:null; };
-function coinModal(coin){
+// src — фільтри сторінки, з якої відкрито: {side,levs,smin,smax}; без нього — «Моя таблиця»
+function coinModal(coin,src){
   const md=document.getElementById('modal'), box=document.getElementById('mbox');
   // оновлення даних при відкритому вікні: фільтри, поле вводу й місце прокрутки не чіпаємо
   if(MQ&&md.style.display==='flex'&&window._lastCoin===coin&&box.querySelector('.evtw')){ coinModalFill(coin,box.querySelector('.evtw').scrollTop); return; }
-  const init=()=>({per:'all',from:'',to:'',smin:String(LAST.smin).replace('.',','),smax:LAST.smax>0?String(LAST.smax).replace('.',','):'',noflush:!!S.noflush});
+  const init=()=>({per:'all',from:'',to:'',smin:String(src?src.smin:LAST.smin).replace('.',','),smax:(src?src.smax:LAST.smax)>0?String(src?src.smax:LAST.smax).replace('.',','):'',noflush:!!S.noflush,src});
   MQ=init(); window._lastCoin=coin;
   box.innerHTML=
     `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px"><h2 id="mttl" style="font-size:18px;margin:0"></h2><button id="mclose">Закрити</button></div>`+
@@ -853,8 +868,8 @@ function coinModalFill(coin,keep){
   const box=document.getElementById('mbox'), smin=mqNum(MQ.smin)??0, smax=mqNum(MQ.smax)??0, rg=manRange(MQ);
   // сторона і плече — як на сторінці; період, спайк і проливи — свої
   const cf=parseDt(S.cutFrom), ct=parseDt(S.cutTo);
-  const levSet=new Set(((S.lev||{})[TAB]||[]).map(String));
-  let es=CACHE[TAB].ev.filter(e=>e.coin===coin&&(!rg||e.t>=rg[0]&&e.t<rg[1])&&!(cf!=null&&ct!=null&&e.t>=cf&&e.t<=ct)&&e.sp>=smin&&(!(smax>0)||e.sp<smax)&&(S.side==='all'||e.side===S.side)&&(!levSet.size||levSet.has(String(e.lev))));
+  const side=MQ.src?MQ.src.side:S.side, levSet=new Set((MQ.src?MQ.src.levs:((S.lev||{})[TAB]||[])).map(String));
+  let es=CACHE[TAB].ev.filter(e=>e.coin===coin&&(!rg||e.t>=rg[0]&&e.t<rg[1])&&!(cf!=null&&ct!=null&&e.t>=cf&&e.t<=ct)&&e.sp>=smin&&(!(smax>0)||e.sp<smax)&&(side==='all'||e.side===side)&&(!levSet.size||levSet.has(String(e.lev))));
   let flOut=0; if(MQ.noflush){ manFlushes(); const n=es.length; es=es.filter(e=>!manInFlush(e.t)); flOut=n-es.length; }
   { const b=document.getElementById('mbflush'); b.classList.toggle('on',MQ.noflush); b.textContent=MQ.noflush?'✓ Без проливів':'Прибрати проливи'; }
   const XS=xSel(), XALL=(CACHE[TAB].xcols||[]), XI=XS.map(c=>XALL.indexOf(c));
@@ -874,7 +889,7 @@ function coinModalFill(coin,keep){
     tw.querySelectorAll('.evl').forEach(b=>b.onclick=()=>manGoEvent(rows[+b.dataset.i]));
   };
   const pl={all:'весь час',today:'сьогодні',yesterday:'вчора','7d':'7 днів','30d':'30 днів'}[MQ.per]||manKUA(MQ.from)+' — '+(MQ.to?manKUA(MQ.to):'…');
-  const flt=[`спайки ${(smax>0?`${smin}–${smax}%`:`від ${smin}%`).replace(/\./g,',')}`,S.side!=='all'?S.side:'',levSet.size?'плече '+[...levSet].map(x=>x+'x').join(', '):'',pl,MQ.noflush?'без проливів':''].filter(Boolean).join(' · ');
+  const flt=[`спайки ${(smax>0?`${smin}–${smax}%`:`від ${smin}%`).replace(/\./g,',')}`,side!=='all'?side:'',levSet.size?'плече '+[...levSet].map(x=>x+'x').join(', '):'',pl,MQ.noflush?'без проливів':''].filter(Boolean).join(' · ');
   document.getElementById('mttl').innerHTML=`${esc(coin)} · ${esc(TAB)} · ${esc(flt)} <span class="muted" style="font-weight:400;font-size:13px">подій: ${es.length}${flOut?` · прибрано ${flOut}`:''}</span>`;
   document.getElementById('mmk').innerHTML=marksLine(coin);
   // той самий рядок, що й у головній таблиці (ті самі видимі колонки)
