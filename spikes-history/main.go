@@ -7,8 +7,6 @@ package main
 import (
 	"bufio"
 	"bytes"
-	"compress/flate"
-	"compress/gzip"
 	"encoding/binary"
 	"encoding/json"
 	"errors"
@@ -24,6 +22,9 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/klauspost/compress/flate"
+	"github.com/klauspost/compress/gzip"
 )
 
 const dayMs = 86400000
@@ -71,8 +72,14 @@ var hc = &http.Client{Timeout: 40 * time.Minute, Transport: &http.Transport{MaxI
 
 var errMissing = errors.New("missing")
 
+// не частіше 45 запитів/с до OKX: при більшому темпі їхній сервер відмовляє (403)
+var okxTick = time.NewTicker(time.Second / 45)
+
 func open(method, u string) (*http.Response, error) {
 	for a := 0; ; a++ {
+		if strings.Contains(u, "static.okx.com") {
+			<-okxTick.C
+		}
 		req, _ := http.NewRequest(method, u, nil)
 		req.Header.Set("Accept-Encoding", "identity")
 		r, e := hc.Do(req)
@@ -90,7 +97,11 @@ func open(method, u string) (*http.Response, error) {
 		if a >= 6 {
 			return nil, e
 		}
-		time.Sleep(time.Duration(a+1) * 2 * time.Second)
+		w := time.Duration(a+1) * 2 * time.Second
+		if strings.Contains(e.Error(), "HTTP 403") || strings.Contains(e.Error(), "HTTP 429") {
+			w *= 15
+		}
+		time.Sleep(w)
 	}
 }
 func size(u string) int64 {
@@ -313,10 +324,22 @@ func plan(from, to int64, shards int, want map[string]bool) {
 	}
 	if want["okx"] { // архіви OKX: доба UTC+8, місячні файли теж
 		const st = "https://static.okx.com/cdn/okex/traderecords/trades/"
-		pool(len(qs), 90, func(i int) {
-			id, m := qs[i].b+"-USDT-SWAP", qs[i].m
+		mu1 := func(b, k string) string {
+			return st + "monthly/" + strings.ReplaceAll(k, "-", "") + "/" + b + "-USDT-SWAP-trades-" + k + ".zip"
+		}
+		oms := months(from, to+dayMs)
+		alive := aliveNames(bases, oms, "okx", func(b string, m mon) int64 { return size(mu1(b, m.k)) })
+		fmt.Println("okx: монет знайдено", len(alive))
+		var oq []q
+		for _, b := range alive {
+			for _, m := range oms {
+				oq = append(oq, q{b, m})
+			}
+		}
+		pool(len(oq), 60, func(i int) {
+			id, m := oq[i].b+"-USDT-SWAP", oq[i].m
 			if m.full {
-				u := st + "monthly/" + strings.ReplaceAll(m.k, "-", "") + "/" + id + "-trades-" + m.k + ".zip"
+				u := mu1(oq[i].b, m.k)
 				if z := size(u); z > 0 {
 					add(Task{"okx", id, []string{u}, z})
 					return
@@ -331,8 +354,6 @@ func plan(from, to int64, shards int, want map[string]bool) {
 				if z := size(u); z > 0 {
 					t.U = append(t.U, u)
 					t.Sz += z
-				} else if len(t.U) == 0 && d > m.days[0]+dayMs*2 && d < m.days[len(m.days)-1] {
-					continue
 				}
 			}
 			add(t)
@@ -347,23 +368,32 @@ func plan(from, to int64, shards int, want map[string]bool) {
 			}
 		})
 	}
-	if want["bitget"] { // архів починається у квітні 2024; пробуємо 3 дні місяця, щоб знати, чи монета жива
-		pool(len(qs), 60, func(i int) {
-			id, m := qs[i].b+"USDT", qs[i].m
-			if m.k < "2024-01" {
-				return
-			}
+	if want["bitget"] { // архів починається у квітні 2024, доба UTC+8
+		bms := months(max(from, pd("2024-04-01")), max(to+dayMs, pd("2024-04-02")))
+		probe := func(b string, m mon) (z int64) {
 			n := len(m.days)
-			var z int64
 			for _, j := range []int{n - 1, n / 2, 0} {
-				if z = size(bgURL(id, m.days[j], 1)); z > 0 {
-					break
+				if z = size(bgURL(b+"USDT", m.days[j], 1)); z > 0 {
+					return
 				}
 			}
+			return
+		}
+		alive := aliveNames(bases, bms, "bitget", func(b string, m mon) int64 { return size(bgURL(b+"USDT", m.days[0], 1)) })
+		fmt.Println("bitget: монет знайдено", len(alive))
+		var bq []q
+		for _, b := range alive {
+			for _, m := range bms {
+				bq = append(bq, q{b, m})
+			}
+		}
+		pool(len(bq), 60, func(i int) {
+			id, m := bq[i].b+"USDT", bq[i].m
+			z := probe(bq[i].b, m)
 			if z == 0 {
 				return
 			}
-			t := Task{Ex: "bitget", ID: id, Sz: z * int64(n) * 3 / 2}
+			t := Task{Ex: "bitget", ID: id, Sz: z * int64(len(m.days)) * 3 / 2}
 			for _, d := range m.days {
 				t.U = append(t.U, ymd(d))
 			}
@@ -410,6 +440,37 @@ func plan(from, to int64, shards int, want map[string]bool) {
 	os.MkdirAll("plan", 0755)
 	b, _ := json.Marshal(p)
 	os.WriteFile("plan/tasks.json", b, 0644)
+}
+
+// назви, які хоч раз є в архіві (кожен 2-й місяць) або торгуються зараз
+func aliveNames(bases []string, ms []mon, ex string, f func(string, mon) int64) (out []string) {
+	set := map[string]bool{}
+	for id := range types.Ids[ex] {
+		set[baseOf(ex, id)] = true
+	}
+	var mu sync.Mutex
+	pool(len(bases), 40, func(i int) {
+		b := bases[i]
+		mu.Lock()
+		k := set[b]
+		mu.Unlock()
+		if k {
+			return
+		}
+		for j := len(ms) - 1; j >= 0; j -= 2 {
+			if f(b, ms[j]) > 0 {
+				mu.Lock()
+				set[b] = true
+				mu.Unlock()
+				return
+			}
+		}
+	})
+	for b := range set {
+		out = append(out, b)
+	}
+	sort.Strings(out)
+	return
 }
 
 func bgURL(id string, d int64, n int) string {
@@ -680,6 +741,12 @@ func run(shard, workers int) {
 	}()
 	pool(len(ts), workers, func(i int) {
 		t := ts[i]
+		if time.Since(t0) > 325*time.Minute {
+			mu.Lock()
+			failed = append(failed, "ЧАС "+t.Ex+" "+t.ID+" "+t.U[0])
+			mu.Unlock()
+			return
+		}
 		o, e := runTask(t, p.From, p.To, st[t.Ex])
 		mu.Lock()
 		defer mu.Unlock()
