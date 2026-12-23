@@ -1,0 +1,49 @@
+name: spike-history
+# Історія спайків з публічних архівів бірж. Параметри: spikes-history/job.env.
+# Результат — один коміт у гілці spike-probe.
+on:
+  push:
+    branches: [spike-history]
+    paths: ["spikes-history/job.env"]
+permissions:
+  contents: write
+concurrency:
+  group: spike-history
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults: { run: { working-directory: spikes-history } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          . ./job.env && go build -o spikes . && ./spikes plan $FROM $TO 10 $EX | tee plan.log && mv plan.log plan/
+      - uses: actions/upload-artifact@v4
+        with: { name: plan, path: spikes-history/plan, retention-days: 3 }
+  run:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix: { shard: [0,1,2,3,4,5,6,7,8,9] }
+    defaults: { run: { working-directory: spikes-history } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: plan, path: spikes-history/plan }
+      - run: . ./job.env && go build -o spikes . && ./spikes run ${{ matrix.shard }} $WORKERS && cat out/*.log
+      - uses: actions/upload-artifact@v4
+        with: { name: "out-${{ matrix.shard }}", path: spikes-history/out, retention-days: 3 }
+  collect:
+    needs: run
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: all }
+      - run: |
+          mkdir p && find all -name '*.csv.gz' -exec cp {} p/ \; ; find all -name '*.log' -exec cp {} p/ \;
+          cd p && ls -la && git init -q -b spike-probe
+          git config user.name moonstats-bot && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -qm "spike history result" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:spike-probe
