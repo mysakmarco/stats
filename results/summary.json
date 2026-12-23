@@ -1,0 +1,671 @@
+{
+ "generated": "2026-12-23T23:06:13.891Z",
+ "synthetic": false,
+ "from": "2026-06-01",
+ "to": "2026-12-14",
+ "runtimeSec": 858,
+ "setups": 904,
+ "byStatus": {
+  "loss": 542,
+  "win": 219,
+  "expired": 117,
+  "nofill": 26
+ },
+ "limit": {
+  "n": 761,
+  "win": 219,
+  "wr": 28.8,
+  "avgR": -0.039,
+  "totR": -29.8
+ },
+ "limit5m": {
+  "n": 756,
+  "win": 218,
+  "wr": 28.8,
+  "avgR": -0.037,
+  "totR": -28
+ },
+ "market": {
+  "n": 904,
+  "wr": 34.3,
+  "avgR": -0.004,
+  "totR": -3.6
+ },
+ "kz": {
+  "in": {
+   "n": 200,
+   "win": 61,
+   "wr": 30.5,
+   "avgR": 0.008,
+   "totR": 1.6
+  },
+  "out": {
+   "n": 561,
+   "win": 158,
+   "wr": 28.2,
+   "avgR": -0.056,
+   "totR": -31.3
+  }
+ },
+ "ambiguous": 2,
+ "notes": [
+  "Монети з Binance futures (або OKX), не з тих бірж, що в live-журналі",
+  "Список монет фіксований, а live бере топ-30 за обсягом на момент скану",
+  "Скан двічі на 15m свічку (+5 і +10 хв), live — кожні 5 хв",
+  "tick оцінений з точності цін у CSV"
+ ],
+ "coins": {
+  "BTCUSDT": {
+   "src": "Binance",
+   "dec": 1,
+   "bars15": 34176,
+   "scans": 22912,
+   "flatSkip": 14912,
+   "signals": 18,
+   "sec": 1.1
+  },
+  "ETHUSDT": {
+   "src": "Binance",
+   "dec": 2,
+   "bars15": 34176,
+   "scans": 23712,
+   "flatSkip": 14112,
+   "signals": 18,
+   "sec": 8.6
+  },
+  "SOLUSDT": {
+   "src": "Binance",
+   "dec": 3,
+   "bars15": 34176,
+   "scans": 23680,
+   "flatSkip": 14144,
+   "signals": 13,
+   "sec": 7.6
+  },
+  "XRPUSDT": {
+   "src": "Binance",
+   "dec": 4,
+   "bars15": 34176,
+   "scans": 25792,
+   "flatSkip": 12032,
+   "signals": 10,
+   "sec": 9.1
+  },
+  "DOGEUSDT": {
+   "src": "Binance",
+   "dec": 5,
+   "bars15": 34176,
+   "scans": 24032,
+   "flatSkip": 13792,
+   "signals": 17,
+   "sec": 8.8
+  },
+  "BNBUSDT": {
+   "src": "Binance",
+   "dec": 2,
+   "bars15": 34176,
+   "scans": 22976,
+   "flatSkip": 14848,
+   "signals": 14,
+   "sec": 8.4
+  },
+  "ADAUSDT": {
+   "src": "Binance",
+   "dec": 4,
+   "bars15": 34176,
+   "scans": 22880,
+   "flatSkip": 14944,
+   "signals": 11,
+   "sec": 9
+  },
+  "LINKUSDT": {
+   "src": "Binance",
+   "dec": 3,
+   "bars15": 34176,
+   "scans": 24576,
+   "flatSkip": 13248,
+   "signals": 14,
+   "sec": 9.1
+  },
+  "AVAXUSDT": {
+   "src": "Binance",
+   "dec": 3,
+   "bars15": 34176,
+   "scans": 23968,
+   "flatSkip": 13856,
+   "signals": 17,
+   "sec": 8.8
+  },
+  "SUIUSDT": {
+   "src": "Binance",
+   "dec": 4,
+   "bars15": 34176,
+   "scans": 24672,
+   "flatSkip": 13152,
+   "signals": 13,
+   "sec": 9.1
+  },
+  "LTCUSDT": {
+   "src": "Binance",
+   "dec": 2,
+   "bars15": 34176,
+   "scans": 25888,
+   "flatSkip": 11936,
+   "signals": 11,
+   "sec": 8.2
+  },
+  "BCHUSDT": {
+   "src": "Binance",
+   "dec": 2,
+   "bars15": 34176,
+   "scans": 23424,
+   "flatSkip": 14400,
+   "signals": 18,
+   "sec": 7
+  },
+  "DOTUSDT": {
+   "src": "Binance",
+   "dec": 6,
+   "bars15": 34176,
+   "scans": 23520,
+   "flatSkip": 14304,
+   "signals": 19,
+   "sec": 8.1
+  },
+  "NEARUSDT": {
+   "src": "Binance",
+   "dec": 3,
+   "bars15": 34176,
+   "scans": 25920,
+   "flatSkip": 11904,
+   "signals": 14,
+   "sec": 8.7
+  },
+  "AAVEUSDT": {
+   "src": "Binance",
+   "dec": 2,
+   "bars15": 34176,
+   "scans": 25664,
+   "flatSkip": 12160,
+   "signals": 20,
+   "sec": 8.1
+  },
+  "UNIUSDT": {
+   "src": "Binance",
+   "dec": 3,
+   "bars15": 34176,
+   "scans": 25728,
+   "flatSkip": 12096,
+   "signals": 7,
+   "sec": 8.2
+  },
+  "ARBUSDT": {
+   "src": "Binance",
+   "dec": 5,
+   "bars15": 34176,
+   "scans": 24096,
+   "flatSkip": 13728,
+   "signals": 16,
+   "sec": 8.8
+  },
+  "OPUSDT": {
+   "src": "Binance",
+   "dec": 5,
+   "bars15": 34176,
+   "scans": 24960,
+   "flatSkip": 12864,
+   "signals": 14,
+   "sec": 8.9
+  },
+  "APTUSDT": {
+   "src": "Binance",
+   "dec": 4,
+   "bars15": 34176,
+   "scans": 27072,
+   "flatSkip": 10752,
+   "signals": 11,
+   "sec": 8.6
+  },
+  "TIAUSDT": {
+   "src": "Binance",
+   "dec": 4,
+   "bars15": 34176,
+   "scans": 24352,
+   "flatSkip": 13472,
+   "signals": 12,
+   "sec": 9.2
+  },
+  "INJUSDT": {
+   "src": "Binance",
+   "dec": 3,
+   "bars15": 34176,
+   "scans": 24832,
+   "flatSkip": 12992,
+   "signals": 8,
+   "sec": 7.9
+  },
+  "ENAUSDT": {
+   "src": "Binance",
+   "dec": 5,
+   "bars15": 34176,
+   "scans": 25216,
+   "flatSkip": 12608,
+   "signals": 14,
+   "sec": 9.2
+  },
+  "WLDUSDT": {
+   "src": "Binance",
+   "dec": 4,
+   "bars15": 34176,
+   "scans": 25504,
+   "flatSkip": 12320,
+   "signals": 15,
+   "sec": 8.2
+  },
+  "TAOUSDT": {
+   "src": "Binance",
+   "dec": 2,
+   "bars15": 34176,
+   "scans": 24320,
+   "flatSkip": 13504,
+   "signals": 13,
+   "sec": 6.9
+  },
+  "FETUSDT": {
+   "src": "Binance",
+   "dec": 4,
+   "bars15": 34176,
+   "scans": 24992,
+   "flatSkip": 12832,
+   "signals": 9,
+   "sec": 8.6
+  },
+  "1000PEPEUSDT": {
+   "src": "Binance",
+   "dec": 7,
+   "bars15": 34176,
+   "scans": 26624,
+   "flatSkip": 11200,
+   "signals": 17,
+   "sec": 9.6
+  },
+  "WIFUSDT": {
+   "src": "Binance",
+   "dec": 4,
+   "bars15": 34176,
+   "scans": 23552,
+   "flatSkip": 14272,
+   "signals": 20,
+   "sec": 8.1
+  },
+  "ONDOUSDT": {
+   "src": "Binance",
+   "dec": 4,
+   "bars15": 34176,
+   "scans": 23296,
+   "flatSkip": 14528,
+   "signals": 12,
+   "sec": 9
+  },
+  "TRXUSDT": {
+   "src": "Binance",
+   "dec": 5,
+   "bars15": 34176,
+   "scans": 24640,
+   "flatSkip": 13184,
+   "signals": 12,
+   "sec": 8.5
+  },
+  "HBARUSDT": {
+   "src": "Binance",
+   "dec": 5,
+   "bars15": 34176,
+   "scans": 25248,
+   "flatSkip": 12576,
+   "signals": 16,
+   "sec": 8.3
+  },
+  "FILUSDT": {
+   "src": "Binance",
+   "dec": 6,
+   "bars15": 34176,
+   "scans": 25120,
+   "flatSkip": 12704,
+   "signals": 13,
+   "sec": 8.4
+  },
+  "CRVUSDT": {
+   "src": "Binance",
+   "dec": 6,
+   "bars15": 34176,
+   "scans": 24416,
+   "flatSkip": 13408,
+   "signals": 13,
+   "sec": 8.2
+  },
+  "LDOUSDT": {
+   "src": "Binance",
+   "dec": 4,
+   "bars15": 34176,
+   "scans": 23264,
+   "flatSkip": 14560,
+   "signals": 9,
+   "sec": 9
+  },
+  "SEIUSDT": {
+   "src": "Binance",
+   "dec": 5,
+   "bars15": 34176,
+   "scans": 24896,
+   "flatSkip": 12928,
+   "signals": 16,
+   "sec": 8.6
+  },
+  "ZECUSDT": {
+   "src": "Binance",
+   "dec": 2,
+   "bars15": 34176,
+   "scans": 25312,
+   "flatSkip": 12512,
+   "signals": 15,
+   "sec": 9.8
+  },
+  "XMRUSDT": {
+   "src": "Binance",
+   "dec": 2,
+   "bars15": 34176,
+   "scans": 25824,
+   "flatSkip": 12000,
+   "signals": 15,
+   "sec": 8.6
+  },
+  "ETCUSDT": {
+   "src": "Binance",
+   "dec": 3,
+   "bars15": 34176,
+   "scans": 23744,
+   "flatSkip": 14080,
+   "signals": 8,
+   "sec": 8.3
+  },
+  "ATOMUSDT": {
+   "src": "Binance",
+   "dec": 3,
+   "bars15": 34176,
+   "scans": 25312,
+   "flatSkip": 12512,
+   "signals": 6,
+   "sec": 8.6
+  },
+  "PENGUUSDT": {
+   "src": "Binance",
+   "dec": 6,
+   "bars15": 34176,
+   "scans": 24544,
+   "flatSkip": 13280,
+   "signals": 18,
+   "sec": 9
+  },
+  "HYPEUSDT": {
+   "src": "Binance",
+   "dec": 3,
+   "bars15": 34176,
+   "scans": 22432,
+   "flatSkip": 15392,
+   "signals": 12,
+   "sec": 8.8
+  },
+  "AKEUSDT": {
+   "src": "Binance",
+   "dec": 7,
+   "bars15": 34176,
+   "scans": 25152,
+   "flatSkip": 12672,
+   "signals": 15,
+   "sec": 8.9
+  },
+  "ALGOUSDT": {
+   "src": "Binance",
+   "dec": 5,
+   "bars15": 34176,
+   "scans": 25792,
+   "flatSkip": 12032,
+   "signals": 11,
+   "sec": 9.1
+  },
+  "ALLOUSDT": {
+   "src": "Binance",
+   "dec": 5,
+   "bars15": 34176,
+   "scans": 25408,
+   "flatSkip": 12416,
+   "signals": 16,
+   "sec": 7.8
+  },
+  "ANTUSDT": {
+   "src": "Binance",
+   "dec": 2,
+   "bars15": 3414,
+   "scans": 2560,
+   "flatSkip": 704,
+   "signals": 1,
+   "sec": 17.6
+  },
+  "BARDUSDT": {
+   "src": "Binance",
+   "dec": 5,
+   "bars15": 34174,
+   "scans": 23454,
+   "flatSkip": 14366,
+   "signals": 12,
+   "sec": 7.6
+  },
+  "BIGTIMEUSDT": {
+   "src": "Binance",
+   "dec": 6,
+   "bars15": 34175,
+   "scans": 25248,
+   "flatSkip": 12576,
+   "signals": 10,
+   "sec": 8.5
+  },
+  "BZUSDT": {
+   "src": "Binance",
+   "dec": 2,
+   "bars15": 25499,
+   "scans": 25472,
+   "flatSkip": 12352,
+   "signals": 11,
+   "sec": 11
+  },
+  "EDENUSDT": {
+   "src": "Binance",
+   "dec": 5,
+   "bars15": 34176,
+   "scans": 22944,
+   "flatSkip": 14880,
+   "signals": 18,
+   "sec": 7.6
+  },
+  "FHEUSDT": {
+   "src": "Binance",
+   "dec": 5,
+   "bars15": 34175,
+   "scans": 24606,
+   "flatSkip": 13216,
+   "signals": 15,
+   "sec": 9
+  },
+  "GRAMUSDT": {
+   "src": "Binance",
+   "dec": 4,
+   "bars15": 16672,
+   "scans": 18240,
+   "flatSkip": 11520,
+   "signals": 9,
+   "sec": 13.9
+  },
+  "HUSDT": {
+   "src": "Binance",
+   "dec": 6,
+   "bars15": 34176,
+   "scans": 24416,
+   "flatSkip": 13408,
+   "signals": 8,
+   "sec": 8.9
+  },
+  "INTWUSDT": {
+   "src": "Binance",
+   "dec": 3,
+   "bars15": 15690,
+   "scans": 18930,
+   "flatSkip": 7290,
+   "signals": 9,
+   "sec": 14.8
+  },
+  "IOSTUSDT": {
+   "src": "Binance",
+   "dec": 7,
+   "bars15": 34175,
+   "scans": 24926,
+   "flatSkip": 12896,
+   "signals": 13,
+   "sec": 8.7
+  },
+  "KORUUSDT": {
+   "src": "Binance",
+   "dec": 3,
+   "bars15": 17569,
+   "scans": 20414,
+   "flatSkip": 11188,
+   "signals": 7,
+   "sec": 12.9
+  },
+  "LITUSDT": {
+   "src": "Binance",
+   "dec": 4,
+   "bars15": 34176,
+   "scans": 25824,
+   "flatSkip": 12000,
+   "signals": 19,
+   "sec": 7.6
+  },
+  "MONUSDT": {
+   "src": "Binance",
+   "dec": 6,
+   "bars15": 34173,
+   "scans": 23454,
+   "flatSkip": 14364,
+   "signals": 16,
+   "sec": 7.6
+  },
+  "NIGHTUSDT": {
+   "src": "Binance",
+   "dec": 5,
+   "bars15": 34176,
+   "scans": 24448,
+   "flatSkip": 13376,
+   "signals": 11,
+   "sec": 7.8
+  },
+  "PEPEUSDT": {
+   "src": "OKX",
+   "dec": 10,
+   "bars15": 32266,
+   "scans": 25856,
+   "flatSkip": 11968,
+   "signals": 16,
+   "sec": 259.8
+  },
+  "POWERUSDT": {
+   "src": "Binance",
+   "dec": 5,
+   "bars15": 34176,
+   "scans": 23968,
+   "flatSkip": 13856,
+   "signals": 5,
+   "sec": 6.1
+  },
+  "PUMPUSDT": {
+   "src": "Binance",
+   "dec": 6,
+   "bars15": 34176,
+   "scans": 24352,
+   "flatSkip": 13472,
+   "signals": 16,
+   "sec": 8.3
+  },
+  "QNTUSDT": {
+   "src": "Binance",
+   "dec": 2,
+   "bars15": 34175,
+   "scans": 25824,
+   "flatSkip": 11998,
+   "signals": 19,
+   "sec": 8.3
+  },
+  "RAVEUSDT": {
+   "src": "Binance",
+   "dec": 5,
+   "bars15": 34176,
+   "scans": 25696,
+   "flatSkip": 12128,
+   "signals": 21,
+   "sec": 7.2
+  },
+  "SNXXUSDT": {
+   "src": "Binance",
+   "dec": 3,
+   "bars15": 15964,
+   "scans": 18906,
+   "flatSkip": 9488,
+   "signals": 10,
+   "sec": 13.7
+  },
+  "SOMIUSDT": {
+   "src": "Binance",
+   "dec": 4,
+   "bars15": 34170,
+   "scans": 23642,
+   "flatSkip": 14172,
+   "signals": 12,
+   "sec": 8.6
+  },
+  "TWTUSDT": {
+   "src": "Binance",
+   "dec": 4,
+   "bars15": 34165,
+   "scans": 24334,
+   "flatSkip": 13470,
+   "signals": 13,
+   "sec": 8.6
+  },
+  "USELESSUSDT": {
+   "src": "Binance",
+   "dec": 5,
+   "bars15": 34176,
+   "scans": 25632,
+   "flatSkip": 12192,
+   "signals": 11,
+   "sec": 9.1
+  },
+  "VVVUSDT": {
+   "src": "Binance",
+   "dec": 3,
+   "bars15": 34176,
+   "scans": 21856,
+   "flatSkip": 15968,
+   "signals": 15,
+   "sec": 8.1
+  },
+  "WLFIUSDT": {
+   "src": "Binance",
+   "dec": 6,
+   "bars15": 34176,
+   "scans": 20960,
+   "flatSkip": 16864,
+   "signals": 17,
+   "sec": 8.5
+  }
+ }
+}
