@@ -1,81 +1,102 @@
-// Moon Stats: дистанції лімітів — власний розрахунок кожної монети (вікно монети і колонка «Дист.»).
-// Модель: ліміт на d% від ціни до спайка спрацьовує, якщо спайк ≥ d+0,05%; вихід забирає 70% руху відкату; витрати 0,17%; без стопа.
-// Повтори тієї самої монети й сторони з паузою до 60 с — одна серія: одне спрацювання на серію. Проливи не рахуються.
-// Спайк Long у сканері рахується від дна, тому переводимо: S/(1+S/100).
-const DS={take:.7,cost:.17,over:.05,gap:60000,K:300,minFill:5,maxSp:60,skipR:25};
-const DS_BIG=[[4],[5],[6],[7],[8],[10],[12],[13],[4.5,8,13],[6,10,14],[8,12],[8,12,16],[10,15]];
-const DS_SMALL=[[.6],[.8],[1],[1.2],[1.35],[1.5],[2],[2.5],[3],[4]];
-const dsName=L=>L.map(x=>String(x).replace('.',',')).join('/')+'%';
+// Moon Stats: 3 зони лімітів — власний розрахунок кожної монети (вікно монети і колонка «Зони»).
+// Зона 1: 4–7%, найменша сума; зона 2: 8–11%, середня; зона 3: 11–15%, найбільша.
+// Ліміт на d% від ціни до спайка спрацьовує, якщо спайк ≥ d+0,05%. Усе, що спрацювало, закривається разом:
+// вихід забирає 70% руху від піка відкату до середньої ціни входу; витрати 0,17%; без стопа.
+// Повтори тієї самої монети й сторони з паузою до 60 с — одна серія, одне спрацювання. Проливи не рахуються.
+// Серія береться в розрахунок, лише якщо попередній відкат монети ≥ 25% — після слабкого відкату не ставимо.
+// Спайк Long у таблиці рахується від дна, тому переводимо: S/(1+S/100).
+const DS={take:.7,cost:.17,over:.05,gap:60000,K:300,minOwn:5,maxSp:60,skipR:25,sum:[100,200,300]};
+const DS_Z=[[4,4.5,5,5.5,6,6.5,7],[8,8.5,9,9.5,10,10.5,11],[11,11.5,12,13,14,15]];
+const DS_SETS=[]; for(const a of DS_Z[0]) for(const b of DS_Z[1]) for(const c of DS_Z[2]) if(c-b>=2) DS_SETS.push([a,b,c]);
+const dsN=x=>String(x).replace('.',',');
 const dsSp=e=>e.side==='Long'?e.sp/(1+e.sp/100):e.sp;
-// серії: масиви подій [спайк, відкат, час] однієї монети й сторони
+// серії за часом; pr — відкат попередньої серії монети (будь-яка сторона), null — її ще не було
 function dsEpisodes(ev){
   const by=new Map(), out=[];
   for(const e of ev){ if(!(e.sp>0&&e.sp<DS.maxSp)||(e.side!=='Long'&&e.side!=='Short')) continue; const k=e.coin+'|'+e.side; let a=by.get(k); if(!a) by.set(k,a=[]); a.push(e); }
   for(const a of by.values()){ a.sort((x,y)=>x.t-y.t); let cur=null,last=-Infinity;
-    for(const e of a){ if(!cur||e.t-last>DS.gap){ cur={coin:e.coin,side:e.side,t:e.t,h:[]}; out.push(cur); } cur.h.push([dsSp(e),e.rb]); last=e.t; } }
+    for(const e of a){ if(!cur||e.t-last>DS.gap){ cur={coin:e.coin,side:e.side,t:e.t,h:[],pr:null}; out.push(cur); } cur.h.push([dsSp(e),e.rb]); last=e.t; } }
+  out.sort((a,b)=>a.t-b.t); const prev=new Map();
+  for(const p of out){ const v=prev.get(p.coin); if(v!==undefined) p.pr=v; prev.set(p.coin,p.h[p.h.length-1][1]); }
   return out;
 }
-// результат однієї серії для набору лімітів, % від усього капіталу набору; null — жоден ліміт не спрацював
-function dsPnl(ep,L){
+// серія × набір: {usd, cap, legs:[% по кожній зоні або null]}; null — не дійшло навіть до зони 1
+function dsHit(ep,L,W){
   for(const [s,r] of ep.h){ if(s<L[0]+DS.over) continue;
-    let n=0,sum=0; for(const d of L) if(s>=d+DS.over){ n++; sum+=d; }
-    const best=sum/n-s*(1-r/100); return ((best>0?best*DS.take:best)-DS.cost)*n/L.length; }
+    let w=0,a=0; for(let i=0;i<3;i++) if(s>=L[i]+DS.over){ w+=W[i]; a+=W[i]*L[i]; }
+    const end=s*(1-r/100), b=a/w-end, exit=b>0?end+b*(1-DS.take):end;
+    let usd=0; const legs=L.map((d,i)=>{ if(s<d+DS.over) return null; const g=d-exit-DS.cost; usd+=W[i]*g/100; return g; });
+    return {usd,cap:w,legs}; }
   return null;
 }
-function dsStat(eps,L){ let n=0,sum=0,win=0,min=Infinity; for(const ep of eps){ const v=dsPnl(ep,L); if(v===null) continue; n++; sum+=v; if(v>0) win++; if(v<min) min=v; }
-  return {L,eps:eps.length,n,sum,win,min:n?min:null,avg:n?sum/n:null,per:eps.length?sum/eps.length:0}; }
-// ринок: середнє на серію для кожного набору — опора для монет, де своїх спайків мало
-const dsMarket=(eps,sets)=>sets.map(L=>dsStat(eps,L));
-function dsCoin(eps,mkt){
-  const N=eps.length, rows=mkt.map(m=>{ const s=dsStat(eps,m.L); s.mkt=m; s.score=(s.sum+DS.K*m.per)/(N+DS.K); return s; });
-  let best=null,own=null; for(const r of rows){ r.ok=r.score>0&&(r.mkt.per>0||r.n>=DS.minFill); if(r.ok&&(!best||r.score>best.score)) best=r; if(r.n>=DS.minFill&&(!own||r.per>own.per)) own=r; }
-  return {N,rows,best,own:own&&own.avg>0?own:null,ownAny:own};
+// те саме, лише сума в $ — без зайвих об'єктів, бо рахується мільйони разів
+function dsUsd(ep,L,W){
+  const h=ep.h, o=DS.over; for(let j=0;j<h.length;j++){ const s=h[j][0]; if(s<L[0]+o) continue;
+    let w=W[0],a=W[0]*L[0]; if(s>=L[1]+o){ w+=W[1]; a+=W[1]*L[1]; if(s>=L[2]+o){ w+=W[2]; a+=W[2]*L[2]; } }
+    const b=a/w-s*(1-h[j][1]/100); return w*((b>0?b*DS.take:b)-DS.cost)/100; }
+  return 0;
 }
-// ---------- дані вкладки: ринок рахується один раз, поки не зміняться дані, проливи чи фільтри ----------
-let DSC={key:'',ref:null}, DSUI={side:'',open:true};
-const dsSets=tab=>tab==='Events'?DS_BIG:DS_SMALL;
+function dsStat(eps,L,W){
+  const z=L.map(()=>({n:0,win:0,sum:0,usd:0})); let n=0,win=0,usd=0,cap=0,min=0;
+  for(const ep of eps){ const h=dsHit(ep,L,W); if(!h) continue; n++; usd+=h.usd; cap+=h.cap; if(h.usd>0) win++; if(h.usd<min) min=h.usd;
+    h.legs.forEach((g,i)=>{ if(g===null) return; z[i].n++; z[i].sum+=g; z[i].usd+=W[i]*g/100; if(g>0) z[i].win++; }); }
+  return {L,eps:eps.length,n,win,usd,cap,min,z,pct:cap?usd/cap*100:null};
+}
+const dsMarket=(eps,W)=>DS_SETS.map(L=>{ let s=0; for(const p of eps) s+=dsUsd(p,L,W); return {L,per:eps.length?s/eps.length:0}; });
+// вибір відстаней: історія монети, зважена з ринком (K серій ринку)
+function dsPick(eps,mkt,W){ let b=null; for(const m of mkt){ let s=0; for(const p of eps) s+=dsUsd(p,m.L,W); const v=(s+DS.K*m.per)/(eps.length+DS.K); if(!b||v>b.v) b={L:m.L,v}; } return b&&b.L; }
+// ---------- дані вкладки: ринок рахується один раз, поки не зміняться дані, проливи, суми чи період ----------
+let DSC={key:'',ref:null}, DSUI={side:'all',open:false};
+const DS_KEY='moonstats_zones';
+let DSW=(()=>{ try{ const a=JSON.parse(localStorage.getItem(DS_KEY)||'null'); if(Array.isArray(a)&&a.length===3&&a.every(x=>x>0)) return a; }catch(e){} return DS.sum.slice(); })();
+const dsOn=()=>TAB==='Events';
 function dsData(rg){
-  const ref=CACHE[TAB], fl=manFlushes(), key=[TAB,EXCH,S.cutFrom,S.cutTo,S.exclude,rg?rg.join('-'):'all',fl.length,fl.length?fl[0].a+'-'+fl[fl.length-1].b:''].join('|');
+  const ref=CACHE[TAB], fl=manFlushes(), key=[TAB,EXCH,S.cutFrom,S.cutTo,S.exclude,DSW.join('/'),rg?rg.join('-'):'all',fl.length,fl.length?fl[0].a+'-'+fl[fl.length-1].b:''].join('|');
   if(DSC.ref===ref&&DSC.key===key) return DSC;
   const cf=parseDt(S.cutFrom), ct=parseDt(S.cutTo), ex=new Set(S.exclude.split(',').map(x=>x.trim().toUpperCase()).filter(Boolean).flatMap(x=>[x,x+'USDT']));
-  const ev=ref.ev.filter(e=>!(rg&&!(e.t>=rg[0]&&e.t<rg[1]))&&!(cf!=null&&ct!=null&&e.t>=cf&&e.t<=ct)&&!manInFlush(e.t)&&!ex.has(e.cu));
-  const eps=dsEpisodes(ev), sets=dsSets(TAB), by=new Map(), last=new Map();
+  const ev=ref.ev.filter(e=>!(cf!=null&&ct!=null&&e.t>=cf&&e.t<=ct)&&!manInFlush(e.t)&&!ex.has(e.cu));
+  const all=dsEpisodes(ev), eps=all.filter(p=>p.pr>=DS.skipR&&(!rg||p.t>=rg[0]&&p.t<rg[1])), by=new Map(), last=new Map();
   for(const p of eps){ let a=by.get(p.coin); if(!a) by.set(p.coin,a=[]); a.push(p); }
   for(const e of ev){ const l=last.get(e.coin); if(!l||e.t>l.t) last.set(e.coin,e); }
   const sd=x=>x==='all'?eps:eps.filter(p=>p.side===x);
-  let mn=Infinity,mx=-Infinity; for(const e of ev){ if(e.t<mn) mn=e.t; if(e.t>mx) mx=e.t; }
-  DSC={key,ref,by,last,weeks:Math.max((mx-mn)/(7*DAY),1/7),mkt:{},coin:new Map(),
-    market(x){ return this.mkt[x]||(this.mkt[x]=dsMarket(sd(x),sets)); },
-    get(coin,x){ const k=coin+'|'+x; let r=this.coin.get(k); if(!r){ const a=by.get(coin)||[]; r=dsCoin(x==='all'?a:a.filter(p=>p.side===x),this.market(x)); this.coin.set(k,r); } return r; }};
+  DSC={key,ref,last,mkt:{},coin:new Map(),
+    market(x){ return this.mkt[x]||(this.mkt[x]=dsMarket(sd(x),DSW)); },
+    get(coin,x){ const k=coin+'|'+x; let r=this.coin.get(k); if(!r){ const a=(by.get(coin)||[]).filter(p=>x==='all'||p.side===x), L=dsPick(a,this.market(x),DSW); r=dsStat(a,L,DSW); this.coin.set(k,r); r.src=a; } return r; }};
   return DSC;
 }
-// колонка «Дист.»: завжди вся історія вкладки, сторона — як на сторінці
-function dsRow(coin){ return dsData(null).get(coin,S.side); }
-const dsSg=v=>v==null?'—':(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(2).replace('.',',')+'%';
-const dsCls=v=>v==null?'':v<0?'neg':'pos';
-function dsCell(coin){ const r=dsRow(coin), b=r.best;
-  if(!b) return `<td class="muted" title="Жодна дистанція не дає плюса">—</td>`;
-  return `<td title="Своя історія на цій дистанції: ${b.n} спрац.${b.n?', середнє '+dsSg(b.avg):''}. Клік по монеті — весь розрахунок">${dsName(b.L)}<span class="ct"> (${b.n})</span></td>`; }
-const dsKey=coin=>{ const b=dsRow(coin).best; return b?b.L[0]+b.L.length/100:-1; };
+const ds$=v=>(v>0?'+':v<0?'−':'')+'$'+(Math.abs(v)>=100?Math.abs(v).toFixed(0):Math.abs(v).toFixed(2).replace('.',','));
+const dsP=v=>v==null?'—':(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(2).replace('.',',')+'%';
+const dsC=v=>v>0?'pos':v<0?'neg':'';
+const dsRaz=n=>{ const a=n%10,b=n%100; return n+' '+(a>1&&a<5&&(b<12||b>14)?'рази':a===1&&b!==11?'раз':'разів'); };
+// колонка «Зони»: уся історія вкладки, сторона — як на сторінці
+const dsSide=()=>S.side==='Long'||S.side==='Short'?S.side:'all';
+function dsCell(coin){ if(!dsOn()) return '<td class="muted">—</td>';
+  const r=dsData(null).get(coin,dsSide());
+  return `<td title="Зона 1 / 2 / 3, % від ціни. За історією монети: ${r.n?dsRaz(r.n)+' спрацювало, '+Math.round(100*r.win/r.n)+'% у плюс, разом '+ds$(r.usd):'ще не спрацьовувало'}">${r.L.map(dsN).join(' / ')}${r.n?` <span class="ct ${dsC(r.usd)}">${ds$(r.usd)}</span>`:''}</td>`; }
+const dsKey=coin=>{ if(!dsOn()) return 0; const r=dsData(null).get(coin,dsSide()); return r.n?r.usd:-1e9; };
 // блок у вікні монети
 function dsFill(coin){
   const box=document.getElementById('mdist'); if(!box) return;
-  const D=dsData(manRange(MQ)), x=DSUI.side||'all', r=D.get(coin,x), big=TAB==='Events';
-  const lad=r.rows.filter(q=>q.L.length>1&&q.ok).reduce((a,q)=>!a||q.score>a.score?q:a,null), l=D.last.get(coin);
-  const own=q=>q.n?`своїх спрацювань ${q.n}, середнє ${dsSg(q.avg)}`:'своїх спрацювань ще не було';
-  const card=(v,t,sub,cls)=>`<div class="card"><div class="v ${cls||''}">${v}</div><div class="l">${t}<br><span class="muted">${sub}</span></div></div>`;
-  const cards=[ r.best?card(dsName(r.best.L),'рекомендована дистанція',own(r.best)):card('не ставити','рекомендована дистанція','жодна дистанція не дає плюса','neg') ];
-  if(big) cards.push(lad?card(dsName(lad.L),'найкраща драбинка, обсяги порівну',own(lad)):card('—','драбинка','жодна не дає плюса','muted'));
-  cards.push(r.own?card(dsName(r.own.L),'найкраще лише за своєю історією',`${own(r.own)}${r.own.n<20?' · мало даних':''}`):card('—','найкраще лише за своєю історією',r.ownAny?'усі дистанції в мінусі':`менше ${DS.minFill} спрацювань`,'muted'));
-  if(l&&big){ const bad=l.rb<DS.skipR, s=dsSp(l);
-    cards.push(card(bad?'пропустити':'можна',`останній відкат ${p1(l.rb)}`,`${bad?'менше':'не менше'} ${DS.skipR}% · ${fDT(l.t)}`,bad?'neg':'pos'));
-    cards.push(card(p1(s),`ліміт після такого спайка, ${l.side}`,'від поточної ціни, тримати до 60 с')); }
-  const f=q=>`<tr class="${q===r.best?'dsb':''}"><td class="l">${dsName(q.L)}</td><td>${q.n}</td><td>${(q.n/D.weeks).toFixed(q.n/D.weeks<1?2:1).replace('.',',')}</td><td class="${dsCls(q.avg)}">${dsSg(q.avg)}</td><td>${q.n?Math.round(100*q.win/q.n)+'%':'—'}</td><td class="${dsCls(q.min)}">${dsSg(q.min)}</td><td data-g="1" class="${dsCls(q.mkt.avg)}">${dsSg(q.mkt.avg)}</td></tr>`;
-  box.innerHTML=`<div class="dsh"><b>Дистанція лімітів</b><span class="seg">${[['all','Разом'],['Long','Long'],['Short','Short']].map(([v,t])=>`<button data-ds="${v}" class="${v===x?'on':''}">${t}</button>`).join('')}</span><span class="muted">серій спайків: ${r.N}</span></div>`+
-    `<div class="cards mcards">${cards.join('')}</div>`+
-    `<details ${DSUI.open?'open':''}><summary>Усі дистанції</summary><div class="tw"><table class="dst"><thead><tr><th class="l">Ліміти</th><th>Спрацювань</th><th>На тиждень</th><th>Середнє</th><th>У плюс</th><th>Найгірша</th><th data-g="1">Ринок, середнє</th></tr></thead><tbody>${r.rows.map(f).join('')}</tbody></table></div></details>`+
-    `<div class="muted dsn">Період — з вікна, проливи прибрано завжди, фільтри спайка й плеча тут не діють. Середнє — % від усього обсягу лімітів після витрат ${String(DS.cost).replace('.',',')}%. Рекомендація зважує історію монети з ринком. Повільні проходи ціни крізь ліміт у даних не видно, тож реальний результат буде нижчим.${EXCH==='binance'&&big?'':' Модель перевірено лише на Binance Events.'}</div>`;
+  if(!dsOn()){ box.innerHTML=''; return; }
+  const D=dsData(manRange(MQ)), x=DSUI.side, r=D.get(coin,x), l=D.last.get(coin);
+  const bad=l&&l.rb<DS.skipR;
+  const NM=['найменша сума','середня сума','найбільша сума'];
+  const zone=(z,i)=>`<div class="zc z${i+1}"><div class="zh">Зона ${i+1} <span class="muted">${dsN(DS_Z[i][0])}–${dsN(DS_Z[i][DS_Z[i].length-1])}%</span></div>`+
+    `<div class="zd">${dsN(r.L[i])}%</div><label class="zs">$<input type="text" inputmode="decimal" data-zi="${i}" value="${dsN(DSW[i])}" title="Сума ліміту в цій зоні"> <span class="muted">${NM[i]}</span></label>`+
+    `<div class="zr">${z.n?`спрацювала ${dsRaz(z.n)}<br><b>${Math.round(100*z.win/z.n)}%</b> у плюс, разом <b class="${dsC(z.usd)}">${ds$(z.usd)}</b>`:'на цій монеті ще не спрацьовувала'}${z.n<DS.minOwn?'<br><span class="muted">мало даних, відстань — за ринком</span>':''}</div></div>`;
+  // що було б, якби в одній зоні стояти на іншій відстані, а дві інші лишити
+  const alt=i=>`<div><div class="zh">Зона ${i+1}</div>${DS_Z[i].filter(d=>i===1?r.L[2]-d>=2:i===2?d-r.L[1]>=2:true).map(d=>{ const L=r.L.slice(); L[i]=d; const q=dsStat(r.src,L,DSW), on=d===r.L[i];
+    return `<div class="za${on?' on':''}"><span>${dsN(d)}%</span><span class="muted">${dsRaz(q.z[i].n)}</span><span class="${dsC(q.usd)}">${ds$(q.usd)}</span></div>`; }).join('')}</div>`;
+  box.innerHTML=`<div class="dsh"><b>Куди ставити ліміти</b><span class="seg">${[['all','Обидві сторони'],['Long','Long'],['Short','Short']].map(([v,t])=>`<button data-ds="${v}" class="${v===x?'on':''}">${t}</button>`).join('')}</span></div>`+
+    (l?`<div class="dst ${bad?'bad':'ok'}"><b>${bad?'Зараз краще пропустити':'Можна ставити'}</b> — останній відкат ${p1(l.rb)}, ${bad?'а треба від':'це не менше'} ${DS.skipR}% <span class="muted">(${fDT(l.t)})</span></div>`:'')+
+    `<div class="zg">${r.z.map(zone).join('')}</div>`+
+    `<div class="zt">${r.n?`Усі зони разом: <b>${dsRaz(r.n)}</b> спрацювало, <b>${Math.round(100*r.win/r.n)}%</b> у плюс, підсумок <b class="${dsC(r.usd)}">${ds$(r.usd)}</b> (${dsP(r.pct)} на вкладене), найгірша угода ${ds$(r.min)}`:'За цей період монета не доходила до зони 1.'}</div>`+
+    `<details ${DSUI.open?'open':''}><summary>Порівняти інші відстані</summary><div class="muted dsn">Підсумок усіх трьох зон, якщо змінити відстань лише в одній. Це минуле монети: вибір лише за ним далі працював гірше, тому відстань зважена з ринком.</div><div class="zg zalt">${[0,1,2].map(alt).join('')}</div></details>`+
+    `<div class="muted dsn">Вихід на 70% відкату, витрати 0,17%, без стопа. Враховано лише спайки після відкату від ${DS.skipR}%, без проливів. Повільні проходи ціни крізь ліміт у даних не видно, тому реальний результат буде нижчим.${EXCH==='binance'?'':' Модель перевірено лише на Binance.'}</div>`;
   box.querySelectorAll('[data-ds]').forEach(b=>b.onclick=()=>{ DSUI.side=b.dataset.ds; dsFill(coin); });
+  box.querySelectorAll('[data-zi]').forEach(inp=>inp.onchange=()=>{ const v=mqNum(inp.value); if(!(v>0)){ inp.value=dsN(DSW[+inp.dataset.zi]); return; }
+    DSW=DSW.slice(); DSW[+inp.dataset.zi]=v; try{ localStorage.setItem(DS_KEY,JSON.stringify(DSW)); }catch(e){}
+    if(!(DSW[0]<DSW[1]&&DSW[1]<DSW[2])) toast('Суми мають рости від зони 1 до зони 3'); render(); dsFill(coin); });
   box.querySelector('details').ontoggle=e=>{ DSUI.open=e.target.open; };
 }
-if(typeof module!=='undefined') module.exports={DS,DS_BIG,DS_SMALL,dsEpisodes,dsPnl,dsStat,dsMarket,dsCoin,dsName};
+if(typeof module!=='undefined') module.exports={DS,DS_Z,DS_SETS,dsEpisodes,dsHit,dsUsd,dsStat,dsMarket,dsPick};

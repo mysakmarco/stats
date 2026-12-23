@@ -217,15 +217,29 @@ summary{cursor:pointer;font-weight:600}
 .mbar .mqrow input{width:64px}
 .evtw{max-height:max(260px,calc(100vh - 350px))}
 .evtbl thead th{z-index:1}
+#coins td .ct.pos,#cmsum td .ct.pos{color:var(--good)}#coins td .ct.neg,#cmsum td .ct.neg{color:var(--bad)}
 #mdist{margin:4px 0 14px;max-width:1150px}
-#mdist .dsh{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
-#mdist .dsh b{font-size:15px}
-#mdist details>summary{cursor:pointer;font-weight:600;padding:4px 0 8px}
-#mdist .dst{width:100%}
-#mdist .dst th,#mdist .dst td{text-align:center;padding:4px 10px}
-#mdist .dst .l{text-align:left}
-#mdist .dst tr.dsb td{background:color-mix(in srgb,var(--good) 14%,transparent);font-weight:600}
+#mdist .dsh{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:8px}
+#mdist .dsh b{font-size:16px}
+#mdist .dst{padding:8px 12px;border-left:3px solid var(--good);background:color-mix(in srgb,var(--good) 10%,transparent);margin-bottom:10px}
+#mdist .dst.bad{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,transparent)}
+#mdist .dst.ok b{color:var(--good)}#mdist .dst.bad b{color:var(--bad)}
+#mdist .zg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+#mdist .zc{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 14px}
+#mdist .zc.z2{border-color:color-mix(in srgb,var(--exc) 45%,var(--line))}
+#mdist .zc.z3{border-color:var(--exc)}
+#mdist .zh{font-weight:600;font-size:13px}
+#mdist .zd{font-size:28px;font-weight:700;line-height:1.25}
+#mdist .zs{display:block;font-size:14px;margin:2px 0 8px}
+#mdist .zs input{width:72px}
+#mdist .zr{font-size:13px;line-height:1.5}
+#mdist .zt{margin:12px 0;font-size:14px;line-height:1.5}
+#mdist details>summary{cursor:pointer;font-weight:600;padding:4px 0 6px}
+#mdist .zalt{margin-top:8px}
+#mdist .za{display:grid;grid-template-columns:3.6em 1fr auto;gap:8px;padding:3px 6px;font-size:13px}
+#mdist .za.on{background:color-mix(in srgb,var(--exc) 16%,transparent);font-weight:600}
 #mdist .dsn{font-size:12px;margin-top:8px;line-height:1.45}
+@media (max-width:600px){#mdist .zg:not(.zalt){grid-template-columns:1fr}#mdist .zc{display:grid;grid-template-columns:auto 1fr;gap:0 14px;align-items:center}#mdist .zc .zr{grid-column:1/-1}#mdist .zc .zh{grid-column:1/-1}#mdist .zs{margin:0}#mdist .zalt{gap:6px}#mdist .za{grid-template-columns:1fr auto;padding:3px 2px;font-size:12px}#mdist .za .muted{display:none}}
 #modal #mbox .evl{background:none!important;border:none;border-radius:0;min-height:0;height:auto;padding:0!important;font:inherit;color:var(--exc)!important;cursor:pointer;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--exc) 45%,transparent);text-underline-offset:3px}
 #modal #mbox .evl:hover{text-decoration-color:currentColor}
 #mantbl tbody tr.hit td{background-color:color-mix(in srgb,var(--exc) 24%,var(--panel))!important}
@@ -752,9 +766,9 @@ addEventListener('hashchange',show); show();})();
 </script>
 <script src="marks.js?v=20261220f"></script>
 <script src="inplay.js?v=20261220c"></script>
-<script src="dist.js?v=20261224b"></script>
-<script src="app.js?v=20261224b"></script>
+<script src="dist.js?v=20261224c"></script>
+<script src="app.js?v=20261224c"></script>
 <script src="manual.js?v=20261224a"></script>
-<script src="faq.js?v=20261224b"></script>
+<script src="faq.js?v=20261224c"></script>
 </body>
 </html>
