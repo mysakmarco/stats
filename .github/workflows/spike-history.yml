@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          . ./job.env && go build -o spikes . && ./spikes plan $FROM $TO 10 $EX | tee plan.log && mv plan.log plan/
+          set -o pipefail; mkdir -p plan; . ./job.env && go build -o spikes . && ./spikes plan $FROM $TO 10 $EX | tee plan.log && mv plan.log plan/
       - uses: actions/upload-artifact@v4
         with: { name: plan, path: spikes-history/plan, retention-days: 3 }
   run:
@@ -37,7 +37,7 @@ jobs:
         with: { name: "out-${{ matrix.shard }}", path: spikes-history/out, retention-days: 3 }
   collect:
     needs: run
-    if: always()
+    if: ${{ !cancelled() && needs.run.result != 'skipped' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4

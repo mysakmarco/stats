@@ -280,16 +280,16 @@ func plan(from, to int64, shards int, want map[string]bool) {
 			put(baseOf(ex, id))
 		}
 	}
-	for off := 0; want["gate"]; off += 1000 {
+	for off := 0; want["gate"]; off += 100 {
 		var cs []struct{ Name string }
-		if json.Unmarshal([]byte(body(fmt.Sprintf("https://api.gateio.ws/api/v4/futures/usdt/contracts_all?limit=1000&offset=%d", off))), &cs) != nil || len(cs) == 0 {
+		if json.Unmarshal([]byte(body(fmt.Sprintf("https://api.gateio.ws/api/v4/futures/usdt/contracts_all?limit=100&offset=%d", off))), &cs) != nil || len(cs) == 0 {
 			break
 		}
 		n := len(set)
 		for _, c := range cs {
 			put(strings.TrimSuffix(c.Name, "_USDT"))
 		}
-		if len(cs) < 1000 || (n == len(set) && off > 0) {
+		if len(cs) < 100 || (n == len(set) && off > 5000) {
 			break
 		}
 	}
@@ -638,7 +638,7 @@ func runTask(t Task, from, to int64, st *stat) ([]det, error) {
 }
 
 // Bitget в архіві округлює час до секунди; мілісекунди беремо з номера угоди (id >> 22 = мс від епохи Bitget)
-var bgEpoch int64 = 1435725160720
+var bgEpoch int64 = 1435725920677
 
 func bgTime(id, ts int64) int64 {
 	if bgEpoch == 0 {
