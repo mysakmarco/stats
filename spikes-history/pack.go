@@ -143,7 +143,7 @@ func pack(in, site, xl string) {
 			}
 		}
 	}
-	j, _ := json.Marshal(map[string]any{"v": 1, "ex": idx, "note": map[string]string{"bitget": "Архів Bitget починається з квітня 2024", "gate": "Архів Gate до кінця жовтня 2026"}})
+	j, _ := json.Marshal(map[string]any{"v": 1, "ex": idx, "note": map[string]string{"bitget": "з 17.04.2024 (раніше Bitget архіву не дає)"}})
 	os.WriteFile(site+"/index.json", j, 0644)
 	if xl != "-" {
 		os.MkdirAll(xl, 0755)
