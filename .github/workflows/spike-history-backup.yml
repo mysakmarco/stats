@@ -1,0 +1,18 @@
+name: spike-history-backup
+# Звіряє старі рядки MoonSpikeStats з архівом і зберігає їх копію в backup/ перед чисткою таблиці
+on: { push: { branches: [spike-history], paths: ["spikes-history/backup.env"] } }
+permissions: { contents: write }
+concurrency: { group: spike-history-append }
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: spike-history }
+      - working-directory: spikes-history
+        run: . ./backup.env; python3 backup.py $DATE $EX
+      - run: |
+          git config user.name moonstats-bot && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add backup && git diff --cached --quiet && exit 0
+          git commit -qm "Копія старих рядків MoonSpikeStats перед чисткою" && git push -q origin HEAD:spike-history
