@@ -70,7 +70,7 @@ function mkTab(){
     for(const [c,a] of by){ a.sort((x,y)=>x[0]-y[0]); for(let i=a.length-1;i>0;i--) if(a[i][1]!==a[i-1][1]){ T.lev.set(c,{t:a[i][0],a:a[i-1][1],b:a[i][1]}); break; } }
     MK_EV.set(C.ev,T); }
   const X=MKS[EXCH];
-  if(X&&X.m&&T.m!==X.m){ T.m=X.m; let n=0,k=0; for(const c of T.first.keys()) if(/USD[TC]$/i.test(c)){ n++; if(mkFind(X.m,c)) k++; } T.ok=n>0&&k/n>=0.7&&Object.keys(X.m).length>=50; }
+  if(X&&X.m&&T.m!==X.m){ T.m=X.m; let n=0,k=0; for(const c of T.first.keys()) if(/USD[TC]$/i.test(c)){ n++; if(mkFind(X.m,c)) k++; } T.ok=n>0&&(k/n>=0.7||k>=60)&&Object.keys(X.m).length>=50; } // в «Весь час» багато монет уже знято, тому частка буває меншою
   return T; }
 const mkD=t=>new Date(t).toLocaleString('uk-UA',{timeZone:'Europe/Kyiv',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}).replace(',','');
 // [[колір, текст]] для монети
@@ -106,10 +106,23 @@ const marksHtml=coin=>coinMarks(coin).map(([c,t])=>`<span class="mk ${c}" role="
   document.addEventListener('scroll',()=>{ if(tip) tip.style.display='none'; },true);
 })();
 // ---- «Варни»: прибрати з розрахунків монети з червоним і/або жовтим значком (S.mkHide = {r,y}, на всіх сторінках)
-function mkHideSet(){ const H=(typeof S!=='undefined'&&S&&S.mkHide)||{}; return {r:!!H.r,y:!!H.y,any:!!(H.r||H.y)}; }
+// g (S.hideGone, кнопка «Delist») — монети, яких біржа зараз не торгує
+function mkHideSet(){ const H=(typeof S!=='undefined'&&S&&S.mkHide)||{}, g=!!(typeof S!=='undefined'&&S&&S.hideGone); return {r:!!H.r,y:!!H.y,g,any:!!(H.r||H.y||g)}; }
+// чи зник контракт монети з біржі; поки список контрактів не завантажився — нікого не ховаємо
+function mkGone(coin){
+  const X=MKS[typeof EXCH!=='undefined'?EXCH:'']; if(!X||!X.m) return false;
+  if(X.nm!==X.m){ X.nm=X.m; X.size=Object.keys(X.m).length; } if(X.size<50) return false;
+  if(!/USD[TC]$/i.test(coin)||coin.includes('\ufffd')) return false;
+  const now=Date.now();
+  if(EXCH==='hyperliquid'){ const r=mkFind(X.m,coin)||X.m[mkSym(coin).replace(/^1000/,'K').replace(/USD[TC]$/,'')]; return mkOff(r,now); } // тут біржа лишає зняті монети в списку, а акції — в окремому
+  const r=mkFind(X.m,coin); return !r||mkOff(r,now); }
+function mkGoneBtn(){ const b=document.getElementById('gonebtn'); if(!b) return; const on=mkHideSet().g; let X={}, n='біржа'; try{ X=MKS[EXCH]||{}; n=mkExName()||n; }catch(e){} // під час завантаження сторінки біржу ще не вибрано
+  b.classList.toggle('on',on); b.textContent='Delist: '+(on?'on':'off');
+  b.title=(on?'Прибрано монети, яких '+n+' зараз не торгує':'Прибрати монети, яких '+n+' зараз не торгує. Діє на всіх сторінках')+(X.st==='err'&&!X.m?'. Біржа не віддала список контрактів, тому поки нічого не прибирається':''); }
+function mkGoneToggle(){ S.hideGone=!S.hideGone; saveSettings(); mkGoneBtn(); render(); toast(S.hideGone?'Монети, яких немає на біржі, прибрано':'Монети, яких немає на біржі, знову враховано'); }
 function mkHidden(coin,memo){ const H=mkHideSet(); if(!H.any) return false; let v=memo&&memo.get(coin);
-  if(v===undefined){ const m=coinMarks(coin); v=(H.r&&m.some(x=>x[0]==='r'))||(H.y&&m.some(x=>x[0]==='y')); if(memo) memo.set(coin,v); } return v; }
-function mkPaintBtn(){ const b=document.getElementById('mkbtn'); if(!b) return; const H=mkHideSet();
+  if(v===undefined){ const m=coinMarks(coin); v=(H.g&&mkGone(coin))||(H.r&&m.some(x=>x[0]==='r'))||(H.y&&m.some(x=>x[0]==='y')); if(memo) memo.set(coin,v); } return v; }
+function mkPaintBtn(){ mkGoneBtn(); const b=document.getElementById('mkbtn'); if(!b) return; const H=mkHideSet(); H.any=H.r||H.y;
   // обидва значки прибрано — зелена; лише один — жовта (частково); жодного — червона
   b.classList.toggle('on',H.any); b.classList.toggle('part',H.any&&!(H.r&&H.y));
   b.textContent=H.any?(H.r&&H.y?'Warn: on ▾':H.r?'Warn: red ▾':'Warn: yellow ▾'):'Warn: off ▾';
@@ -125,7 +138,7 @@ function mkMenu(anchor){
   document.body.appendChild(m);
   const r=anchor.getBoundingClientRect(); m.style.top=(r.bottom+6)+'px'; m.style.left=Math.max(6,Math.min(r.left,innerWidth-m.offsetWidth-6))+'px';
   m.onchange=e=>{ const k=e.target.dataset.k; if(!k) return; S.mkHide=Object.assign({},S.mkHide||{},{[k]:e.target.checked}); saveSettings(); mkPaintBtn(); render();
-    toast(mkHideSet().any?'Монети з вибраними значками прибрано':'Монети зі значками знову враховано'); };
+    toast(mkHideSet().r||mkHideSet().y?'Монети з вибраними значками прибрано':'Монети зі значками знову враховано'); };
   setTimeout(()=>document.addEventListener('mousedown',function f(e){ if(!m.contains(e.target)&&e.target.id!=='mkbtn'&&!e.target.closest('#mkbtn')){ m.remove(); document.removeEventListener('mousedown',f); } }),0);
 }
 const mkExName=()=>typeof EXCH!=='undefined'?((typeof EXN!=='undefined'&&EXN[EXCH])||EXCH):'';

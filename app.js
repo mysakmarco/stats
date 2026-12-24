@@ -1091,6 +1091,7 @@ function paintFlushBtn(){ const n=typeof manFlushes==='function'?manFlushes().le
 function toggleFlush(){ S.noflush=!S.noflush; saveSettings(); paintFlushBtn(); render(); toast(S.noflush?'Проливи прибрано на всіх сторінках':'Проливи знову враховано'); }
 document.getElementById('gflush').onclick=toggleFlush;
 { const b=document.getElementById('mkbtn'); if(b){ b.onclick=e=>{ e.stopPropagation(); mkMenu(b); }; mkPaintBtn(); } }
+{ const b=document.getElementById('gonebtn'); if(b) b.onclick=mkGoneToggle; }
 { const b=document.getElementById('ipbtn'); if(b){ b.onclick=e=>{ e.stopPropagation(); ipMenu(b); }; ipPaintBtn(); } }
 document.getElementById('gflist').onclick=e=>{ e.stopPropagation(); if(typeof manFlushMenu==='function') manFlushMenu(e.currentTarget); };
 function buildSettings(){
