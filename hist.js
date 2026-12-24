@@ -38,7 +38,7 @@ function histEv(C){
 const histYears=ex=>Object.keys(histOf(ex)).sort((a,b)=>b-a);
 const histHas=ex=>histYears(ex).length>0;
 // до якого моменту дотягнувся архів біржі: свіжіші події беремо з таблиці
-function histEnd(ex){ let m=0; const H=histOf(ex); for(const y in H) for(const t in H[y]) m=Math.max(m,H[y][t].to*1000); return m; }
+function histEnd(ex){ let m=(HIDX.end&&HIDX.end[ex]||0)*1000; const H=histOf(ex); for(const y in H) for(const t in H[y]) m=Math.max(m,H[y][t].to*1000); return m; }
 async function histBase(ex,name){
   const H=histOf(ex), ys=histYears(ex).filter(y=>H[y][name]);
   const parts=await Promise.all(ys.map(async y=>histEv(await histFile(ex,y,name,H[y][name]))));
