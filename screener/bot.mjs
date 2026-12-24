@@ -117,11 +117,14 @@ async function pushAll(pp) {
   const hh = t => { try { return new Intl.DateTimeFormat("uk-UA", {timeZone: "Europe/Kyiv", hour: "2-digit", minute: "2-digit", hour12: false}).format(new Date(t)); }
     catch (e) { const d = new Date(t + 2 * 3600e3); return String(d.getUTCHours()).padStart(2, "0") + ":" + String(d.getUTCMinutes()).padStart(2, "0"); } };
   const topic = id => crypto.createHash("sha256").update(id).digest("base64url").slice(0, 22);
-  const one = (j, en) => {
+  const one = (j, en, pr = {}) => {
     const F = v => PX(v, j.dec), end = winEnd(j), ph = phase(j, now), em = j.dir === "LONG" ? "🟢" : "🔴";
     const title = `${em} ${nice(j.symbol)} ${j.dir} · ${en ? "enter now" : "вхід зараз"}`;
-    let body = `${en ? "Entry" : "Вхід"} ${F(j.entry)} · SL ${F(j.sl)} · TP ${F(j.tp)} · RR ${(+j.rr).toFixed(1)}\n`;
-    body += ph === "mkt"
+    const mk = (pr.en || "market") === "market" && j.p0 != null, px = j.lp ?? j.p0;
+    let body = mk
+      ? `${en ? "Market now" : "По ринку зараз"} ~${F(px)} · SL ${F(j.sl)} · TP ${F(j.tp)} · RR ${rrAt(j, px).toFixed(1)}\n`
+      : `${en ? "Entry" : "Вхід"} ${F(j.entry)} · SL ${F(j.sl)} · TP ${F(j.tp)} · RR ${(+j.rr).toFixed(1)}\n`;
+    body += ph === "mkt" && !mk
       ? (en ? `Limit already filled: market entry still OK until ${hh(end)} (RR ${rrAt(j, j.lp).toFixed(1)} from price)` : `Ліміт уже налився: по ринку ще можна до ${hh(end)} (RR ${rrAt(j, j.lp).toFixed(1)} від ціни)`)
       : (en ? `Valid until ${hh(end)}` : `Діє до ${hh(end)}`);
     body += ` · ${en ? "grade" : "клас"} ${j.tier}${j.src ? " · " + j.src : ""}`;
@@ -147,7 +150,7 @@ async function pushAll(pp) {
       msgs.push({title: en ? `🟢 ${mine.length} new setups` : `🟢 Нових сетапів: ${mine.length}`,
         body: mine.map(j => `${nice(j.symbol)} ${j.dir} · RR ${(+j.rr).toFixed(1)} · ${j.tier}`).join("\n"),
         tag: "many-" + now, url: "./", ttl: Math.max(120, Math.round((end - now) / 1000))});
-    } else mine.forEach(j => msgs.push(one(j, en)));
+    } else mine.forEach(j => msgs.push(one(j, en, pr)));
     for (const m of msgs) {
       let st = 0;
       try { st = await send(key, o.sub, m, {ttl: m.ttl, topic: topic(m.tag), fetchFn: realFetch}); } catch (e) { st = 0; }
