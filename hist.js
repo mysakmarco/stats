@@ -2,18 +2,10 @@
 // Файли готує spikes-history (гілка spike-history): угоди з публічних архівів бірж, та сама формула, що й у колектора.
 // index.json: {ex:{рік:{вкладка:{n,b,h}}}, note:{ex:'...'}}; файл — gzip: u32 довжина заголовка, JSON, колонки.
 const HIST_BASE='https://raw.githubusercontent.com/mysakmarco/stats/spike-history/data/';
-let HY=0, HIDX=null, HSAVE=null; // HY: 1 = весь час, 0 = останні 90 днів з таблиці
+// Сайт завжди показує всю історію. HY=0 лише як запасний варіант: архів не завантажився — самі дані з таблиці.
+let HY=0, HIDX=null; const HFAIL={};
 const histOf=ex=>(HIDX&&HIDX.ex&&HIDX.ex[ex])||{};
-// у режимі «Весь час» показуємо весь період і не вирізаємо дані до S.dateFrom; у браузері зберігаються звичайні налаштування
-function histOverride(on){
-  const T=tlS();
-  if(on&&!HSAVE){ HSAVE={days:S.days,pcal:S.pcal,dateFrom:S.dateFrom,td:T.days,tc:T.cal}; S.days=0; S.pcal=null; S.dateFrom=''; T.days=0; T.cal=null; }
-  else if(!on&&HSAVE){ S.days=HSAVE.days; S.pcal=HSAVE.pcal; S.dateFrom=HSAVE.dateFrom; T.days=HSAVE.td; T.cal=HSAVE.tc; HSAVE=null; }
-}
-function histSettings(s){ // що зберігати в браузері
-  if(!HSAVE) return s;
-  return Object.assign({},s,{days:HSAVE.days,pcal:HSAVE.pcal,dateFrom:HSAVE.dateFrom,tl:Object.assign({},s.tl,{days:HSAVE.td,cal:HSAVE.tc})});
-}
+const histUse=ex=>histHas(ex)&&!HFAIL[ex]?1:0;
 function histDecode(u8){
   const hl=new DataView(u8.buffer,u8.byteOffset).getUint32(0,true), H=JSON.parse(new TextDecoder().decode(u8.subarray(4,4+hl))), n=H.n;
   let o=u8.byteOffset+4+hl; const col=(T,m)=>{ const b=n*T.BYTES_PER_ELEMENT*m; const a=new T(u8.buffer.slice(o,o+b)); o+=b; return a; };
@@ -51,19 +43,26 @@ async function histLoad(MY){
   setLive('завантажую всю історію...');
   MY.base={}; MY.total=0; for(const y in H) for(const t in H[y]) MY.total+=H[y][t].n;
   const book={server:true,hist:true,spike:true,sig:'hist',sheets:names.map(name=>({name})),loadTab:async n=>{ if(!MY.base[n]) MY.base[n]=await histBase(MY.ex,n); return histTab(MY,n); }};
+  // свіжі події з минулого відкриття (кеш браузера), поки таблиця качається
+  try{ const s=await snapLoad(snapKey(MY.ex,'spike',VAULT.urls.spike)); if(s&&SRC===MY&&!MY.live) histFresh(MY,s.tabs,s.meta.sig); }catch(e){}
+  await book.loadTab(names.includes(TAB)?TAB:names[0]); // не завантажилось — помилка одразу, setExchange покаже дані з таблиці
+  if(SRC!==MY) return;
   await useBook(book,EXN[MY.ex]+' · весь час');
   if(SRC===MY){ startLive(); histLive(MY); }
+}
+function histFresh(MY,cols,sig){
+  MY.sig=sig; const end=histEnd(MY.ex); MY.live={}; MY.nl=0;
+  for(const [n] of SPIKE_TABS){ const C=cols[n]; if(!C) continue; const ev=histEv(C).filter(e=>e.t>end); if(ev.length){ MY.live[n]=ev; MY.nl+=ev.length; } }
 }
 // свіжі події з таблиці, яких ще немає в архіві; оновлюються, як і звичайні дані
 async function histLive(MY){
   if(MY.busy) return; MY.busy=true;
   const tot=k=>(MY.total+k).toLocaleString('uk-UA')+' спайків';
-  setLive('весь час · '+tot(0)+' · додаю свіжі...');
+  setLive('весь час · '+tot(MY.nl||0)+' · оновлюю свіжі...');
   try{
     const R=await spikeCols(spikeCsvUrl(VAULT.urls.spike,MY.ex),MY.sig);
     if(SRC!==MY) return;
-    if(!R.same){ MY.sig=R.sig; const end=histEnd(MY.ex); MY.live={}; MY.nl=0;
-      for(const [n] of SPIKE_TABS){ const C=R.cols[n]; if(!C) continue; const ev=histEv(C).filter(e=>e.t>end); if(ev.length){ MY.live[n]=ev; MY.nl+=ev.length; } }
+    if(!R.same){ histFresh(MY,R.cols,R.sig); snapSave(snapKey(MY.ex,'spike',VAULT.urls.spike),{sig:R.sig,name:EXN[MY.ex]+' · MoonSpikeStats'},R.cols);
       for(const n of Object.keys(CACHE)) if(MY.base[n]) CACHE[n]=histTab(MY,n);
       render(); if(document.getElementById('modal').style.display==='flex'&&window._lastCoin) coinModal(window._lastCoin); }
     setLive('весь час · '+tot(MY.nl||0)+' · оновлено о '+hm());
@@ -71,14 +70,11 @@ async function histLive(MY){
   finally{ MY.busy=false; }
 }
 function histPaint(){
-  const box=document.getElementById('yrbar'); if(!box) return;
-  box.style.display=HIDX?'':'none'; if(!HIDX) return;
-  const any=histHas(EXCH);
-  box.innerHTML='<span class="muted">Дані</span><button data-y="0" class="'+(HY?'':'on')+'" title="Дані з таблиці, оновлюються">Останні 90 днів</button>'+
-    `<button data-y="1" class="${HY?'on':''}" ${any?'title="Уся історія разом зі свіжими даними; потрібний відрізок обери в полі «Період»"':'disabled'}>Весь час</button>`+
-    `<span class="yrnote">${any?esc((HIDX.note||{})[EXCH]||'з 30.12.2022'):'Для '+EXN[EXCH]+' біржа не викладає безкоштовного архіву угод'}</span>`;
-  box.querySelectorAll('button').forEach(b=>b.onclick=()=>{ const y=+b.dataset.y; if(y===HY) return; HY=y; histOverride(!!HY); setExchange(EXCH,true); });
+  const box=document.getElementById('yrbar'); if(!box) return; box.style.display='';
+  box.innerHTML='<span class="muted">Дані</span>'+(HY?`<span class="yrall" title="Уся історія разом зі свіжими даними; потрібний відрізок обери в полі «Період»">Весь час</span><span class="yrnote">${esc((HIDX.note||{})[EXCH]||'з 30.12.2022')}</span>`:
+    `<span class="yrnote">${HIDX===null?'завантажую...':'Архів не завантажився, показано лише останні дні з таблиці. Онови сторінку, щоб спробувати ще раз.'}</span>`);
 }
 async function histInit(){
-  try{ const r=await fetch(HIST_BASE+'index.json?_t='+Math.floor(Date.now()/600000)); if(!r.ok) return; HIDX=await r.json(); histPaint(); }catch(e){ console.warn('Moon Stats: архів недоступний',e); }
+  try{ const r=await fetch(HIST_BASE+'index.json?_t='+Math.floor(Date.now()/600000),{signal:AbortSignal.timeout(15000)}); if(!r.ok) throw new Error('HTTP '+r.status); HIDX=await r.json(); }
+  catch(e){ HIDX={}; console.warn('Moon Stats: архів недоступний',e); }
 }

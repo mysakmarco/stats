@@ -142,7 +142,7 @@ const fHM=t=>{const d=new Date(t);return `${pad(d.getUTCHours())}:${pad(d.getUTC
 
 // ================= Налаштування =================
 const DEF={
-  dateFrom:'2026-06-01', cutFrom:'2026-08-22 08:07:00', cutTo:'2026-08-22 08:43:59',
+  dateFrom:'', cutFrom:'2026-08-22 08:07:00', cutTo:'2026-08-22 08:43:59',
   exclude:'Test_Program,MITOUSDT,PTBUSDT,SGCUSDT',
   negT:0, g0T:0, good:25, g35T:35, g50T:50, k:3, m:0.5,
   minN:5, top:20, days:10, side:'all',
@@ -163,8 +163,8 @@ const SET_FIELDS=[
 const nf=x=>String(+x||0).replace('.',',');
 const lNeg=()=>'<'+nf(S.negT)+'%', lG0=()=>'≥'+nf(S.g0T)+'%', lGood=()=>'≥'+nf(S.good)+'%', lG35=()=>'≥'+nf(S.g35T)+'%', lG50=()=>'≥'+nf(S.g50T)+'%';
 let S=structuredClone(DEF);
-function loadSettings(){ try{ const s=VAULT.settings||null; if(s) return Object.assign(structuredClone(DEF),s,{spike:Object.assign({},DEF.spike,s.spike||{})}); }catch(e){} return structuredClone(DEF); }
-function saveSettings(){ VAULT.settings=typeof histSettings==='function'?histSettings(S):S; persist(); }
+function loadSettings(){ try{ const s=VAULT.settings||null; if(s) return Object.assign(structuredClone(DEF),s,s.dateFrom==='2026-06-01'?{dateFrom:''}:{},{spike:Object.assign({},DEF.spike,s.spike||{})}); }catch(e){} return structuredClone(DEF); }
+function saveSettings(){ VAULT.settings=S; persist(); }
 
 // ================= Стан =================
 let BOOK=null, FILE='', TAB=null, TABS=[], CACHE={}, sortKey='n', sortDir=-1;
@@ -871,7 +871,7 @@ function coinModal(coin,src){
   const g=id=>document.getElementById(id), fill=()=>coinModalFill(coin,0);
   const cal={q:()=>MQ,changed:()=>{ bar(); fill(); },bar:()=>bar()};
   const bar=()=>{ const cu=MQ.per==='custom'&&MQ.from;
-    g('mbper').innerHTML=[['all','Весь час'],['today','Сьогодні'],['yesterday','Вчора'],['7d','7 днів'],['30d','30 днів']].map(([v,t])=>`<button data-per="${v}" class="${MQ.per===v?'on':''}">${t}</button>`).join('')+
+    g('mbper').innerHTML=MAN_PER.map(([v,t,f])=>`<button data-per="${v}" class="${MQ.per===v?'on':''}" title="${v==='all'?'Весь час':'Останні '+f}">${t}</button>`).join('')+
       `<span class="mqsep"></span><button class="mqdt ${cu?'set':''}" title="Вибрати дати в календарі">${cu?manKUA(MQ.from)+' — '+(MQ.to?manKUA(MQ.to):'…'):'<span class="ph">з дати — по дату</span>'}</button>`;
     g('mbper').querySelectorAll('[data-per]').forEach(b=>b.onclick=()=>{ MQ.per=b.dataset.per; MQ.from=MQ.to=''; bar(); fill(); });
     g('mbper').querySelector('.mqdt').onclick=e=>{ e.stopPropagation(); manCal(cal,e.currentTarget); }; };
@@ -911,7 +911,7 @@ function coinModalFill(coin,keep){
     tw.querySelectorAll('th').forEach(th=>th.onclick=()=>{ const ck=th.dataset.k; EVSORT=ck===k?{k:ck,d:-d}:{k:ck,d:ck==='side'?1:-1}; draw(0); });
     tw.querySelectorAll('.evl').forEach(b=>b.onclick=()=>manGoEvent(rows[+b.dataset.i]));
   };
-  const pl={all:'весь час',today:'сьогодні',yesterday:'вчора','7d':'7 днів','30d':'30 днів'}[MQ.per]||manKUA(MQ.from)+' — '+(MQ.to?manKUA(MQ.to):'…');
+  const pl=(MAN_PER.find(p=>p[0]===MQ.per)||[])[2]||manKUA(MQ.from)+' — '+(MQ.to?manKUA(MQ.to):'…');
   const flt=[`спайки ${(smax>0?`${smin}–${smax}%`:`від ${smin}%`).replace(/\./g,',')}`,side!=='all'?side:'',levSet.size?'плече '+[...levSet].map(x=>x+'x').join(', '):'',pl,MQ.noflush?'без проливів':''].filter(Boolean).join(' · ');
   document.getElementById('mttl').innerHTML=`${esc(coin)} · ${esc(TAB)} · ${esc(flt)} <span class="muted" style="font-weight:400;font-size:13px">подій: ${es.length}${flOut?` · прибрано ${flOut}`:''}</span>`;
   document.getElementById('mmk').innerHTML=marksLine(coin); dsFill(coin);
@@ -1543,7 +1543,7 @@ function tabSpanDays(){ const c=CACHE[TAB]; if(!c||!c.ev.length) return 60; let 
 const DTICKS=[1,3,7,10,14,21,30,45,60,90];
 function dTicks(span){ return DTICKS.filter(d=>d<span).concat([span+1]); } // span+1 = «Все»
 // період: кнопки-пресети + «свої N дн.» (замість повзунка). Кнопки, довші за наявні дані, не показуються.
-const PDAYS=[1,3,7,10,14,30,60,180,365];
+const PDAYS=[1,3,7,10,14,30,60,90,180,365];
 const periodCur=(d,span)=>(+d>0&&+d<=span)?+d:0;
 function periodSeg(cur,span,btnAttr,inpAttr){
   const opts=PDAYS.filter(v=>v<span).concat([0]), custom=cur>0&&!opts.includes(cur);
@@ -1585,9 +1585,9 @@ function paintEx(){ document.querySelectorAll('#exbar button').forEach(b=>{ cons
 function setExchange(ex,first){
   if(!EXN[ex]) return; const changed=ex!==EXCH; EXCH=ex; paintEx();
   try{ localStorage.setItem('moonstats_ex',ex); }catch(e){}
-  // на біржі без архіву повертаємось до останніх 90 днів
-  if(HY&&!histHas(ex)){ HY=0; histOverride(false); }
+  HY=histUse(ex);
   histPaint();
+  if(HIDX===null) return; // список архіву ще качається, після нього start() відкриє біржу
   if(!KEY) return;
   if(changed||first){
     stopLive(); BOOK=null; CACHE={}; LAST=null;
@@ -1598,7 +1598,7 @@ function setExchange(ex,first){
     document.getElementById('gsex').style.display='none'; document.getElementById('gsbox').style.display='none';
     document.getElementById('empty').textContent='Завантажую всю історію '+EXN[ex]+'...';
     const my=SRC={type:'hist',ex};
-    histLoad(my).catch(e=>{ if(SRC===my){ setLive('Помилка: '+e.message,true); document.getElementById('empty').textContent='Помилка: '+e.message; } }); return;
+    histLoad(my).catch(e=>{ console.warn('Moon Stats: історія',e); if(SRC===my){ HFAIL[ex]=1; setExchange(ex,true); } }); return; // архів не завантажився — дані з таблиці
   }
   if(VAULT.urls.spike){
     document.getElementById('gsex').style.display='none'; document.getElementById('gsbox').style.display='none';
@@ -1668,6 +1668,8 @@ async function start(){
   VAULT.urls={spike:SPIKE_URL};
   try{ VAULT.settings=JSON.parse(localStorage.getItem('moonstats_site')||'null'); }catch(e){ VAULT.settings=null; }
   document.getElementById('shell').style.display='';
-  S=loadSettings(); buildSettings(); setExchange(EXCH,true); histInit(); logVisit();
+  S=loadSettings(); buildSettings(); logVisit(); histPaint();
+  document.getElementById('empty').textContent='Завантажую всю історію '+EXN[EXCH]+'...';
+  await histInit(); setExchange(EXCH,true);
 }
 start();
