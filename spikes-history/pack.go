@@ -48,6 +48,17 @@ func pack(in, site, xl string) {
 		panic(e)
 	}
 	start := time.Date(2022, 12, 30, 0, 0, 0, 0, kyiv).UnixMilli()
+	// перші 10 хв після лістингу не беремо: стакан порожній, ціна стрибає в рази (KITE, ENSO…)
+	listed := map[string]int64{}
+	lb, e := os.ReadFile("listing.csv")
+	if e != nil {
+		panic(e)
+	}
+	for _, l := range strings.Fields(string(lb)) {
+		p := strings.Split(l, ",")
+		listed[p[0]+","+p[1]], _ = strconv.ParseInt(p[2], 10, 64)
+	}
+	cutN := map[string]int{}
 	data := map[string]map[int][]row{}
 	var coins []string
 	cid := map[string]int32{}
@@ -63,6 +74,10 @@ func pack(in, site, xl string) {
 			p := strings.Split(sc.Text(), ",")
 			t, _ := strconv.ParseInt(p[3], 10, 64)
 			if t < start {
+				continue
+			}
+			if t0 := listed[p[0]+","+p[1]]; t0 > 0 && t < t0+10*60000 {
+				cutN[p[0]]++
 				continue
 			}
 			c := baseOf(p[0], p[1]) + "USDT"
@@ -90,6 +105,7 @@ func pack(in, site, xl string) {
 		}
 		h.Close()
 	}
+	fmt.Println("прибрано після лістингу:", cutN)
 	idx := map[string]map[string]map[string]map[string]any{}
 	years := map[int]bool{}
 	for ex, ym := range data {
@@ -143,7 +159,7 @@ func pack(in, site, xl string) {
 			}
 		}
 	}
-	j, _ := json.Marshal(map[string]any{"v": 1, "ex": idx, "note": map[string]string{"bitget": "з 17.04.2024 (раніше Bitget архіву не дає)"}})
+	j, _ := json.Marshal(map[string]any{"v": 1, "ex": idx, "note": map[string]string{"bitget": "з 17.04.2024, без 17.08–18.09.2026 (Bitget не дає цих даних)"}})
 	os.WriteFile(site+"/index.json", j, 0644)
 	if xl != "-" {
 		os.MkdirAll(xl, 0755)
