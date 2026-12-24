@@ -1,0 +1,16 @@
+name: spike-history-check
+on:
+  push:
+    branches: [spike-history]
+    paths: ["spikes-history/check/**"]
+permissions:
+  contents: read
+jobs:
+  c:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node spikes-history/check/gate.mjs
