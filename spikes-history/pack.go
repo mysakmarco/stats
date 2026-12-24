@@ -6,11 +6,13 @@ import (
 	"archive/zip"
 	"bufio"
 	"bytes"
+	"compress/flate"
 	"compress/gzip"
 	"crypto/sha1"
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
+	"io"
 	"math"
 	"os"
 	"path/filepath"
@@ -146,7 +148,11 @@ func pack(in, site, xl string) {
 	if xl != "-" {
 		os.MkdirAll(xl, 0755)
 		for y := range years {
-			yearBook(fmt.Sprintf("%s/MoonSpikeStats_%d.xlsx", xl, y), y, data, coins, lev)
+			for _, ex := range exOrder {
+				if len(data[ex][y]) > 0 {
+					yearBook(fmt.Sprintf("%s/%d_%s.xlsx", xl, y, exName[ex]), y, []string{ex}, data, coins, lev)
+				}
+			}
 		}
 	}
 }
@@ -197,11 +203,12 @@ func siteFile(v []row, coins []string, lev map[string]int) []byte {
 }
 
 // xlsx як у MoonSpikeStats: аркуш на біржу; BigCoins/TradFi від 1%
-func yearBook(path string, y int, data map[string]map[int][]row, coins []string, lev map[string]map[string]int) {
+func yearBook(path string, y int, exs []string, data map[string]map[int][]row, coins []string, lev map[string]map[string]int) {
 	f, _ := os.Create(path)
 	defer f.Close()
 	z := zip.NewWriter(f)
 	defer z.Close()
+	z.RegisterCompressor(zip.Deflate, func(w io.Writer) (io.WriteCloser, error) { return flate.NewWriter(w, flate.BestCompression) })
 	put := func(n, s string) { w, _ := z.Create(n); w.Write([]byte(s)) }
 	ss := []string{"Date", "Type", "Coin", "Leverage", "Side", "SpikePercent", "RollbackPercent(%)", "Events", "BigCoins", "TradFi", "Long", "Short"}
 	sm := map[string]int{}
@@ -221,7 +228,7 @@ func yearBook(path string, y int, data map[string]map[int][]row, coins []string,
 	const mn = `xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"`
 	var sheets, rels, ct string
 	n, total := 0, 0
-	for _, ex := range exOrder {
+	for _, ex := range exs {
 		rs := data[ex][y]
 		var v []row
 		for _, r := range rs {
@@ -241,17 +248,24 @@ func yearBook(path string, y int, data map[string]map[int][]row, coins []string,
 			fmt.Fprintf(b, `<c r="%c1" s="3" t="s"><v>%d</v></c>`, 'A'+i, i)
 		}
 		b.WriteString("</row>")
-		for i, r := range v {
-			k := i + 2
+		num := func(x float64, d int) string {
+			o := strconv.FormatFloat(x, 'f', d, 64)
+			if strings.Contains(o, ".") {
+				o = strings.TrimRight(strings.TrimRight(o, "0"), ".")
+			}
+			return o
+		}
+		for _, r := range v { // без адрес комірок (r="…"): вони необов'язкові, а файл у рази менший
 			side := 10
 			if r.short {
 				side = 11
 			}
-			fmt.Fprintf(b, `<row r="%d"><c r="A%d" s="1"><v>%.6f</v></c><c r="B%d" t="s"><v>%d</v></c><c r="C%d" t="s"><v>%d</v></c>`, k, k, float64(r.k)/86400+25569, k, sm[tyName[r.ty]], k, id(coins[r.coin]))
+			lv := "<c/>"
 			if q := lev[ex][coins[r.coin]]; q > 0 {
-				fmt.Fprintf(b, `<c r="D%d"><v>%d</v></c>`, k, q)
+				lv = "<c><v>" + strconv.Itoa(q) + "</v></c>"
 			}
-			fmt.Fprintf(b, `<c r="E%d" t="s"><v>%d</v></c><c r="F%d" s="2"><v>%.6f</v></c><c r="G%d" s="2"><v>%.6f</v></c></row>`, k, side, k, r.sp, k, r.rb)
+			fmt.Fprintf(b, `<row><c s="1"><v>%s</v></c><c t="s"><v>%d</v></c><c t="s"><v>%d</v></c>%s<c t="s"><v>%d</v></c><c s="2"><v>%s</v></c><c s="2"><v>%s</v></c></row>`,
+				num(float64(r.k)/86400+25569, 6), sm[tyName[r.ty]], id(coins[r.coin]), lv, side, num(r.sp, 4), num(r.rb, 4))
 		}
 		b.WriteString("</sheetData></worksheet>")
 		b.Flush()

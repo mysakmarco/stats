@@ -709,12 +709,15 @@ func runTask(t Task, from, to int64, st *stat) ([]det, error) {
 				buf(s, v)
 			case "bitget":
 				var v []tick
-				for n := 1; n < 200; n++ {
+				for n := 1; n < 200; n++ { // частини по 100 000 угод; неповна частина — остання
+					was := len(v)
+					rows := 0
 					e := lines(bgURL(t.ID, pd(u), n), func(l []byte) {
 						ts := pi(field(l, 1))
 						if ts == 0 {
 							return
 						}
+						rows++
 						if ts%1000 == 0 {
 							ts = bgTime(pi(field(l, 0)), ts)
 						}
@@ -727,7 +730,11 @@ func runTask(t Task, from, to int64, st *stat) ([]det, error) {
 						break
 					}
 					if e != nil {
+						v = v[:was]
 						return e
+					}
+					if rows < 100000 {
+						break
 					}
 				}
 				buf(s, v)

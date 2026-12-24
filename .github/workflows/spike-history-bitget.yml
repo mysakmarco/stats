@@ -1,0 +1,11 @@
+name: spike-history-bitget
+on:
+  push:
+    branches: [spike-history]
+    paths: ["spikes-history/bitget.env"]
+permissions:
+  contents: read
+jobs:
+  bitget:
+    uses: ./.github/workflows/spike-history-ex.yml
+    with: { ex: bitget, n: 6, shards: "[0,1,2,3,4,5]", workers: "20" }
