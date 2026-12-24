@@ -525,27 +525,30 @@ function manExEvents(){ // усі вкладки відкритої біржі, 
     if(c) for(const e of c.ev) if(e.sp>=MAN_FLSP) out.push(e); }
   return out.sort((a,b)=>a.t-b.t);
 }
-function manLoadGlobal(){ // спайки ≥4% Binance з таблиці MoonSpikeStats (раз на 10 хв)
-  if(MAN_GFL.st==='loading'||(MAN_GFL.st!=='idle'&&Date.now()-MAN_GFL.t<600000)) return;
-  MAN_GFL.st='loading'; MAN_GFL.t=Date.now();
-  const q=encodeURIComponent('select A,C,E where F >= 0.04');
-  fetch(`https://docs.google.com/spreadsheets/d/1aEtmeordwiM-h3FcFROvfYQ6mD8wkRDxL9WYj4HbH94/gviz/tq?tqx=out:csv&gid=0&headers=1&tq=${q}&_=${Date.now()}`,{cache:'no-store'})
-    .then(r=>r.ok?r.text():Promise.reject(new Error('HTTP '+r.status))).then(txt=>{
-      const ev=[]; for(const l of txt.split('\n').slice(1)){ const m=/^"(\d\d)\.(\d\d)\.(\d{4}) (\d\d?):(\d\d):(\d\d)","([^"]*)","([^"]*)"/.exec(l);
-        if(m) ev.push({t:Date.UTC(+m[3],m[2]-1,+m[1],+m[4],+m[5],+m[6]),coin:m[7],side:m[8]}); }
-      MAN_GFL={st:'ok',ev:ev.sort((a,b)=>a.t-b.t),t:Date.now()}; MAN_FL.key=''; if(document.getElementById('pg-manual').style.display!=='none') renderMan();
-      if(typeof paintFlushBtn==='function') paintFlushBtn(); if(typeof S!=='undefined'&&S&&S.noflush&&typeof render==='function') render();
-      if(typeof MQ!=='undefined'&&MQ&&MQ.noflush&&window._lastCoin) coinModal(window._lastCoin); })
-    .catch(e=>{ MAN_GFL.st='err'; console.warn('Moon Stats: Binance для проливів',e); });
+// спайки ≥4% Binance: історія — з архіву, останні дні — верхні рядки аркуша (раз на 30 хв і лише після свіжих даних самої біржі)
+async function manLoadGlobal(){
+  if(MAN_GFL.st==='loading'||(MAN_GFL.st!=='idle'&&Date.now()-MAN_GFL.t<1800000)) return;
+  if(typeof histHas!=='function'||!histHas('binance')){ return; }
+  const had=MAN_GFL.ev; MAN_GFL={st:'loading',ev:had,t:Date.now()};
+  const set=ev=>{ MAN_GFL={st:MAN_GFL.st,ev,t:MAN_GFL.t}; MAN_FL.key=''; };
+  const redraw=()=>{ if(EXCH==='binance') return; if(typeof paintFlushBtn==='function') paintFlushBtn(); if(document.getElementById('pg-manual').style.display!=='none') renderMan(); if(S&&S.noflush) render();
+    if(typeof MQ!=='undefined'&&MQ&&MQ.noflush&&window._lastCoin) coinModal(window._lastCoin); };
+  try{
+    let base=had; if(!base.length){ base=(await histBase('binance','Events')).sort((a,b)=>a.t-b.t); MAN_GFL.st='ok'; set(base); redraw(); }
+    for(let i=0;i<120&&!(SRC&&SRC.ok);i++) await new Promise(r=>setTimeout(r,1000));
+    const url=spikeCsvUrl(VAULT.urls.spike,'binance'), R=await spikeCols(url.includes('/export?')?url+'&range=A1:G5000':url,null);
+    const last=base.length?base[base.length-1].t:0, add=[]; for(const n in R.cols||{}) for(const e of histEv(R.cols[n])) if(e.sp>=MAN_FLSP&&e.t>last) add.push(e);
+    MAN_GFL.st='ok'; if(add.length){ set(base.concat(add.sort((a,b)=>a.t-b.t))); redraw(); }
+  }catch(e){ MAN_GFL.st=MAN_GFL.ev.length?'ok':'err'; console.warn('Moon Stats: Binance для проливів',e); }
 }
 function manFlushes(){
   const all=manAll(), isBin=typeof EXCH!=='undefined'&&EXCH==='binance';
   if(!isBin) manLoadGlobal(); // на самому Binance ці дані вже є
-  const key=[all.length,all.length?all[0].t:0,typeof EXCH!=='undefined'?EXCH:'',MAN_GFL.st,MAN_GFL.ev.length].join('|');
+  const key=[all.length,all.length?all[0].t:0,typeof EXCH!=='undefined'?EXCH:'',MAN_GFL.ev.length].join('|');
   if(MAN_FL.key===key&&MAN_FL.ref===all) return MAN_FL.w;
   const exName=typeof EXN!=='undefined'&&EXN[EXCH]?EXN[EXCH]:'ця біржа';
   const own=manFlDetect(manExEvents()).map(x=>({...x,src:exName}));
-  const glob=!isBin&&MAN_GFL.st==='ok'?manFlDetect(MAN_GFL.ev).map(x=>({...x,src:'Binance'})):[];
+  const glob=!isBin&&MAN_GFL.ev.length?manFlDetect(MAN_GFL.ev).map(x=>({...x,src:'Binance'})):[];
   // підтверджені вікна з обох джерел зливаємо в одне, якщо перетинаються
   const ok=[...own,...glob].filter(x=>x.ok).map(x=>({...x,a:x.a-MAN_FLPAD,b:x.b+MAN_FLPAD,srcs:[x.src+' '+x.max+' мон. ('+x.share.toFixed(0)+'%)']})).sort((p,q)=>p.a-q.a), w=[];
   for(const x of ok){ const l=w[w.length-1]; if(l&&x.a<=l.b){ l.b=Math.max(l.b,x.b); l.a=Math.min(l.a,x.a); l.srcs.push(...x.srcs); if(x.share>l.share){ l.share=x.share; l.max=x.max; l.long=x.long; } } else w.push(x); }
