@@ -1048,5 +1048,7 @@ func main() {
 		pack(a[2], a[3], a[4])
 	case "bgcheck":
 		bgcheck()
+	case "paths":
+		paths(n(2), n(3), n(4))
 	}
 }

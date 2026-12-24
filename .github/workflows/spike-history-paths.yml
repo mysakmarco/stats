@@ -1,0 +1,36 @@
+name: spike-history-paths
+# Binance: шлях ціни 5 хв після різких рухів (дні й монети зі spikes-history/pathdays.csv). Результат — гілка spike-probe.
+on:
+  push:
+    branches: [spike-history]
+    paths: ["spikes-history/paths.env"]
+permissions:
+  contents: write
+concurrency:
+  group: spike-history-paths
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix: { shard: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15] }
+    defaults: { run: { working-directory: spikes-history } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sed -i 's#"compress/#"github.com/klauspost/compress/#' main.go pack.go && go get github.com/klauspost/compress@v1.17.11 && go build -o spikes . && ./spikes paths ${{ matrix.shard }} 16 10
+      - uses: actions/upload-artifact@v4
+        with: { name: "paths-${{ matrix.shard }}", path: spikes-history/out, retention-days: 3 }
+  collect:
+    needs: run
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: all }
+      - run: |
+          mkdir p && find all -name '*.bin.gz' -exec cp {} p/ \;
+          cd p && ls -la && git init -q -b spike-probe
+          git config user.name moonstats-bot && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -qm "paths" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:spike-probe
