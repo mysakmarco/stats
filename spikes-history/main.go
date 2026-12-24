@@ -608,6 +608,8 @@ func secs(b []byte) int64 {
 	return int64(x*1000 + 0.5)
 }
 
+var bigMu sync.Mutex
+
 type stat struct{ files, trades, skipped, sorted, errs int64 }
 
 func runTask(t Task, from, to int64, st *stat) ([]det, error) {
@@ -650,31 +652,48 @@ func runTask(t Task, from, to int64, st *stat) ([]det, error) {
 			s.trade(x.p, x.t)
 		}
 	}
+	// угоди у файлі не за часом → читаємо файл у пам'ять і сортуємо
+	ordered := func(s *Sym, u string, parse func([]byte) (int64, float64)) error {
+		e := lines(u, func(l []byte) {
+			if ts, p := parse(l); ts > 0 {
+				s.trade(p, ts)
+			}
+		})
+		if e != nil || s.skipped == 0 {
+			return e
+		}
+		sk, n := s.skipped, s.n
+		bigMu.Lock()
+		defer bigMu.Unlock()
+		v := make([]tick, 0, n)
+		if e := lines(u, func(l []byte) {
+			if ts, p := parse(l); ts > 0 {
+				v = append(v, tick{ts, p})
+			}
+		}); e != nil {
+			return e
+		}
+		was := len(s.out)
+		*s = Sym{thr: s.thr}
+		buf(s, v)
+		fmt.Printf("НЕ ПО ПОРЯДКУ %s пропуск %.2f%% спайків було %d стало %d\n", u[strings.LastIndex(u, "/")+1:], 100*float64(sk)/float64(n), was, len(s.out))
+		return nil
+	}
 	for _, u := range t.U {
 		u := u
 		e := one(func(s *Sym) error {
 			switch t.Ex {
 			case "binance":
-				return lines(u, func(l []byte) {
-					if ts := pi(field(l, 5)); ts > 0 {
-						s.trade(pf(field(l, 1)), ts)
-					}
-				})
+				return ordered(s, u, func(l []byte) (int64, float64) { return pi(field(l, 5)), pf(field(l, 1)) })
 			case "bybit":
-				return lines(u, func(l []byte) {
+				return ordered(s, u, func(l []byte) (int64, float64) {
 					if c := l[0]; c < '0' || c > '9' {
-						return
+						return 0, 0
 					}
-					if ts := secs(field(l, 0)); ts > 0 {
-						s.trade(pf(field(l, 4)), ts)
-					}
+					return secs(field(l, 0)), pf(field(l, 4))
 				})
 			case "okx":
-				return lines(u, func(l []byte) {
-					if ts := pi(field(l, 5)); ts > 0 {
-						s.trade(pf(field(l, 3)), ts)
-					}
-				})
+				return ordered(s, u, func(l []byte) (int64, float64) { return pi(field(l, 5)), pf(field(l, 3)) })
 			case "gate":
 				var v []tick
 				if e := lines(u, func(l []byte) {

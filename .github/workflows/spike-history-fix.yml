@@ -1,0 +1,12 @@
+name: spike-history-fix
+# Перерахунок окремих бірж (список у матриці нижче).
+on:
+  push:
+    branches: [spike-history]
+    paths: ["spikes-history/fix.env"]
+permissions:
+  contents: read
+jobs:
+  binance:
+    uses: ./.github/workflows/spike-history-ex.yml
+    with: { ex: binance, n: 4, shards: "[0,1,2,3]" }

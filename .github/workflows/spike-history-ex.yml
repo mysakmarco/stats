@@ -34,7 +34,7 @@ jobs:
         with: { name: "plan-${{ inputs.ex }}", path: spikes-history/plan }
       - run: |
           . ./job.env; sed -i 's#"compress/#"github.com/klauspost/compress/#' main.go pack.go && go get github.com/klauspost/compress@v1.17.11 && go build -o spikes .
-          OKXRPS=20 ./spikes run ${{ matrix.shard }} $WORKERS && cat out/*.log
+          OKXRPS=20 ./spikes run ${{ matrix.shard }} $WORKERS | tee run.txt && grep "НЕ ПО" run.txt > out/order-${{ matrix.shard }}.log || true; cat out/shard*.log
           cd out && for f in *; do mv "$f" "${{ inputs.ex }}-$f"; done
       - uses: actions/upload-artifact@v4
         with: { name: "out-${{ inputs.ex }}-${{ matrix.shard }}", path: spikes-history/out, retention-days: 3 }
