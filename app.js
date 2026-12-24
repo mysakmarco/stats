@@ -329,8 +329,8 @@ function metrics(a){
 // нижня межа 95% довірчого інтервалу Вілсона для частки k/n — «надійна частка»: штрафує малі вибірки
 function wilson(k,n){ if(!n) return 0; const z=1.96, p=k/n, z2=z*z; return Math.max(0,(p+z2/(2*n)-z*Math.sqrt(p*(1-p)/n+z2/(4*n*n)))/(1+z2/n)); }
 // додаткові методи по подіях монети (хронологічно): profit factor, Sharpe, просадка, серія мінусів, свіжа форма, частота
-function advStats(es,spanDays){
-  const a=es.slice().sort((x,y)=>x.t-y.t), n=a.length, G=+S.good||0, NT=+S.negT||0;
+function advStats(es,spanDays,sorted){
+  const a=sorted?es:es.slice().sort((x,y)=>x.t-y.t), n=a.length, G=+S.good||0, NT=+S.negT||0;
   let win=0,loss=0,sum=0,sum2=0,cum=0,peak=0,dd=0,ser=0,cur=0,sp=0;
   for(const e of a){ const v=netPct(e); if(v>0) win+=v; else loss-=v; sum+=v; sum2+=v*v; cum+=v; if(cum>peak) peak=cum; if(cum-peak<dd) dd=cum-peak;
     if(e.rb<NT){ cur++; if(cur>ser) ser=cur; } else cur=0; sp+=e.sp; }
@@ -472,14 +472,18 @@ function compute(){
 }
 
 // рядок монети для головної таблиці й вікна монети: es — події монети, spanDays — довжина періоду в добах
+// події від нових до старих → від старих до нових; події тієї самої секунди лишаються у своєму порядку, як при сортуванні
+function ascT(es){ const o=[]; let j=es.length; while(j>0){ let i=j-1; const t=es[i].t; while(i>0&&es[i-1].t===t) i--; for(let k=i;k<j;k++) o.push(es[k]); j=i; } return o; }
 function coinRow(coin,es,spanDays){
-  const m=metrics(es.map(e=>e.rb));
-  const sd=s=>{const x=es.filter(e=>e.side===s); return x.length?{k:x.filter(e=>e.rb>=S.good).length,n:x.length}:null;};
-  const levs=[...new Set(es.map(e=>e.lev).filter(Boolean))].sort((a,b)=>(+a||1e9)-(+b||1e9));
+  const N=es.length, rb=new Array(N), pn=new Array(N), lset=new Set(), sc={Long:[0,0],Short:[0,0]}; let pnl=0,liq=0,desc=true,pt=Infinity;
+  for(let i=0;i<N;i++){ const e=es[i], v=netPct(e); rb[i]=e.rb; pn[i]=v; pnl+=v; if(v<0&&e.sp*e.rb/100<v-1e-9) liq++; if(e.lev) lset.add(e.lev);
+    const q=sc[e.side]; if(q){ q[1]++; if(e.rb>=S.good) q[0]++; } if(e.t>pt) desc=false; pt=e.t; }
+  const m=metrics(rb), asc=desc?ascT(es):es.slice().sort((x,y)=>x.t-y.t); // події за часом, від старих до нових
+  const sd=s=>sc[s][1]?{k:sc[s][0],n:sc[s][1]}:null;
+  const levs=[...lset].sort((a,b)=>(+a||1e9)-(+b||1e9));
   const xs=(CACHE[TAB].xcols||[]).map((c,j)=>medianOf(es.map(e=>e.x?e.x[j]:null)));
-  const pn=es.map(netPct), pnl=pn.reduce((a,b)=>a+b,0);
-  const ad=advStats(es,spanDays);
-  return {coin,ad,fm:qtForm(es),wil:wilson(m.g19,m.n),pnl,pnla:pnl/es.length,liq:pn.filter((v,i)=>v<0&&es[i].sp*es[i].rb/100<v-1e-9).length,m,L:sd('Long'),S:sd('Short'),lev:levs.join(', '),xs};
+  const ad=advStats(asc,spanDays,true);
+  return {coin,ad,fm:qtForm(asc,true),wil:wilson(m.g19,m.n),pnl,pnla:pnl/es.length,liq,m,L:sd('Long'),S:sd('Short'),lev:levs.join(', '),xs};
 }
 // колонки таблиці монет: видимі колонки, шапка з групами і рядок — спільні для головної таблиці й вікна монети
 function coinView(){
@@ -519,6 +523,7 @@ function coinView(){
 
 let RCOST=0; // скільки мс зайняв останній перерахунок сторінки
 function render(){ const t0=performance.now(); try{ renderAll(); } finally{ RCOST=performance.now()-t0; } }
+let ROWM=null; // готові рядки монет останнього перерахунку
 function renderAll(){
   if(!BOOK||!TAB||!CACHE[TAB]) return;
   mkLoad();
@@ -527,16 +532,23 @@ function renderAll(){
   // «Моя таблиця» прихована — рахуємо лише відкриту сторінку, таблиця порахується при переході на неї
   TBLOLD=document.getElementById('pg-table').style.display==='none'; if(TBLOLD){ renderPages(R.c,R.last); return; }
   const {ev,last,from,to,cal,days,smin,smax,c}=R; const n=ev.length;
-  const first=ev.length?ev.reduce((m,e)=>e.t<m?e.t:m,Infinity):last;
-  const coinsAll=new Map(); for(const e of ev){ (coinsAll.get(e.coin)||coinsAll.set(e.coin,[]).get(e.coin)).push(e); }
   const minN=Math.max(1,+S.minN||1);
-  let rows=[]; let skC=0,skE=0; const spanDays=days>0?days:cal?Math.max((Math.min(to,last)-(Number.isFinite(from)?from:first))/DAY,1/24):Math.max((last-first)/DAY,1/24);
-  for(const [coin,es] of coinsAll){
-    if(es.length<minN){skC++;skE+=es.length;continue;}
-    rows.push(coinRow(coin,es,spanDays));
+  // Рядки монет залежать лише від подій і порогів. Сортування, пошук, «Топ», зірочка й вайтліст їх не міняють — тоді беремо готові.
+  const rk=JSON.stringify([TAB,EXCH,ev.length,n&&ev[0].t,n&&ev[n-1].t,c.ev.length,from,to,smin,smax,S.side,(S.lev||{})[TAB],minN,S.good,S.negT,S.g0T,S.g35T,S.g50T,S.k,S.m,S.exclude,S.cutFrom,S.cutTo,S.dateFrom]);
+  const same=ROWM&&ROWM.raw===CACHE[TAB]&&ROWM.k===rk&&ROWM.sum===c.rmFl+'|'+c.rmMk+'|'+c.rmIp;
+  if(!same){
+    const first=ev.length?ev.reduce((m,e)=>e.t<m?e.t:m,Infinity):last;
+    const coinsAll=new Map(); for(const e of ev){ (coinsAll.get(e.coin)||coinsAll.set(e.coin,[]).get(e.coin)).push(e); }
+    const rows=[]; let skC=0,skE=0; const spanDays=days>0?days:cal?Math.max((Math.min(to,last)-(Number.isFinite(from)?from:first))/DAY,1/24):Math.max((last-first)/DAY,1/24);
+    for(const [coin,es] of coinsAll){
+      if(es.length<minN){skC++;skE+=es.length;continue;}
+      rows.push(coinRow(coin,es,spanDays));
+    }
+    ROWM={raw:CACHE[TAB],k:rk,sum:c.rmFl+'|'+c.rmMk+'|'+c.rmIp,first,coinsAll,rows,skC,skE,mk:false};
   }
+  const {first,coinsAll,rows,skC,skE}=ROWM;
 
-  buildLevButtons(c.ev);
+  if(!same) buildLevButtons(c.ev);
   { const pb=document.getElementById('pbox'); if(!(pb&&pb.contains(document.activeElement))) syncSlider(); }
   // підсумок
   const spikeTxt=(smax>0?`${smin}–${smax}%`:`від ${smin}%`).replace(/\./g,',');
@@ -578,6 +590,13 @@ function renderAll(){
   const tot=rows.reduce((s,r)=>s+r.m.n,0)+skE;
 
 
+  renderPages(c,last);
+  // «Ринок» рахується окремим кроком після таблиці, щоб таблиця з'являлась одразу
+  if(!ROWM.mk){ const M=ROWM, go=()=>{ if(ROWM!==M||M.mk||M.raw!==CACHE[TAB]) return; M.mk=true; renderMarket(M,{ev,last,from,days,smin,smax,tot}); }; if(n>60000){ clearTimeout(MKT); MKT=setTimeout(go,60); } else go(); }
+}
+let MKT=0;
+function renderMarket(M,{ev,last,from,days,smin,smax,tot}){
+  const n=ev.length, first=M.first;
   // ринок
   const mk=[]; let checks=[];
   if(n){
@@ -594,7 +613,7 @@ function renderAll(){
     if(sm.length) lg.push([smn.join(', ')+' (мало даних)',sm]);
     mk.push(tbl('За плечем (групи <20 подій об\'єднані)','Плече',lg)); checks.push(['плече',lg.reduce((s,x)=>s+x[1].length,0)]);
     const monthly=(last-first)/DAY>31; const by=new Map();
-    for(const e of ev){ const d=new Date(e.t); const k=monthly?d.getUTCFullYear()*100+d.getUTCMonth()+1:Math.floor(e.t/DAY); (by.get(k)||by.set(k,[]).get(k)).push(e); }
+    const mon=new Map(); for(const e of ev){ let k=Math.floor(e.t/DAY); if(monthly){ let m=mon.get(k); if(m===undefined){ const d=new Date(k*DAY); mon.set(k,m=d.getUTCFullYear()*100+d.getUTCMonth()+1); } k=m; } (by.get(k)||by.set(k,[]).get(k)).push(e); }
     const keys=[...by.keys()].sort((a,b)=>a-b);
     const dg=keys.map((k,i)=>{ let nm;
       if(monthly) nm=`${pad(k%100)}.${Math.floor(k/100)}`;
@@ -606,7 +625,6 @@ function renderAll(){
   const ok=checks.every(x=>x[1]===n);
   mk.push(`<div><h2>Перевірка сум (має бути ${n})</h2>${checks.map(([k,v])=>`<div class="${v===n?'':'neg'}">${k}: ${v} — ${v===n?'зійшлося':'НЕ ЗІЙШЛОСЯ'}</div>`).join('')}</div>`);
   document.getElementById('market').innerHTML=mk.join('');
-  renderPages(c,last);
   if(!ok) toast('Суми не зійшлися — перевір файл');
 }
 let TBLOLD=false; // «Моя таблиця» ще не перерахована після останніх змін
@@ -654,7 +672,7 @@ const QT_FN=3, QT_FS=5;
 const fmTip=f=>`Останні ${f.a.length} відкатів (новіші праворуч). Добрих (≥${QT_LO}%) серед останніх ${f.n}: ${f.k}`;
 const fmHtml=f=>`<b class="${f.k===f.n?'pos':f.k===0?'neg':''}">${f.k}/${f.n}</b> ${f.a.map((v,i)=>`<span class="fmc ${v<0?'n':v<QT_LO?'w':'g'}${i<f.a.length-QT_FN?' old':''}">${Math.round(v)}</span>`).join(' ')}`;
 const fmCell=f=>`<td class="fm" title="${fmTip(f)}">${fmHtml(f)}</td>`;
-function qtForm(es){ const a=es.slice().sort((x,y)=>x.t-y.t).slice(-QT_FS).map(e=>e.rb), l=a.slice(-QT_FN);
+function qtForm(es,sorted){ const a=(sorted?es:es.slice().sort((x,y)=>x.t-y.t)).slice(-QT_FS).map(e=>e.rb), l=a.slice(-QT_FN);
   return {a,k:l.filter(r=>r>=QT_LO).length,n:l.length,avg:l.reduce((s,r)=>s+r,0)/l.length}; }
 function qtControls(all){
   const T=qtS(), box=document.getElementById('qtctl');
@@ -1567,7 +1585,9 @@ let deb; const later=f=>{clearTimeout(deb);deb=setTimeout(f,250);};
 document.getElementById('smin').oninput=e=>later(()=>{const v=parseFloat(String(e.target.value).replace(',','.')); if(Number.isFinite(v)){S.spike[TAB]=v;saveSettings();render();}});
 document.getElementById('smax').oninput=e=>later(()=>{const v=parseFloat(String(e.target.value).replace(',','.')); S['smax_'+TAB]=Number.isFinite(v)?v:0; saveSettings(); render();});
 // повзунок періоду: 1…N днів, крайнє праве положення = «Все»
-function tabSpanDays(){ const c=CACHE[TAB]; if(!c||!c.ev.length) return 60; let mn=Infinity,mx=-Infinity; for(const e of c.ev){ if(e.t<mn) mn=e.t; if(e.t>mx) mx=e.t; } return Math.max(1,Math.ceil((mx-mn)/DAY)); }
+const SPANM=new WeakMap();
+function tabSpanDays(){ const c=CACHE[TAB]; if(!c||!c.ev.length) return 60; let v=SPANM.get(c); if(v===undefined) SPANM.set(c,v=tabSpan0(c)); return v; }
+function tabSpan0(c){ let mn=Infinity,mx=-Infinity; for(const e of c.ev){ if(e.t<mn) mn=e.t; if(e.t>mx) mx=e.t; } return Math.max(1,Math.ceil((mx-mn)/DAY)); }
 const DTICKS=[1,3,7,10,14,21,30,45,60,90];
 function dTicks(span){ return DTICKS.filter(d=>d<span).concat([span+1]); } // span+1 = «Все»
 // період: кнопки-пресети + «свої N дн.» (замість повзунка). Кнопки, довші за наявні дані, не показуються.
