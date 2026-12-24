@@ -134,6 +134,19 @@ button.fav{background:none!important;border:0!important;box-shadow:none!importan
 button.fav:hover,button.fav.fs{color:#ffcc1a!important}
 :root[data-theme=light] button.fav:hover,:root[data-theme=light] button.fav.fs{color:#c98a00!important}
 @media (max-width:600px){button.fav{padding:6px 9px 6px 2px!important}}
+/* вайтліст: + біля монети, список під таблицею */
+button.wlb{background:none!important;border:0!important;box-shadow:none!important;padding:2px 7px 2px 0!important;margin:0;min-width:0;min-height:0;font:700 1.15em/1 var(--mono);color:var(--dim)!important;cursor:pointer;vertical-align:-.05em}
+button.wlb::before{content:"+";display:inline-block;width:1ch}
+button.wlb.ws::before{content:"✓"}
+button.wlb:hover,button.wlb.ws{color:var(--good)!important}
+@media (max-width:600px){button.wlb{padding:6px 10px 6px 2px!important}}
+.favgrp{display:inline-flex;gap:6px;flex-wrap:wrap;align-items:center}
+.wll{display:flex;flex-wrap:wrap;gap:5px;max-height:160px;overflow:auto}
+.wll .wlc{padding:3px 8px;font:12px/1.3 var(--mono);text-transform:none;letter-spacing:0}
+.wll .wlc::after{content:"×";margin-left:6px;color:var(--dim)}
+.wll .wlc:hover{border-color:var(--bad);color:var(--bad)}
+.wll .wlc:hover::after{color:var(--bad)}
+.wle{font-size:12px}
 .st{padding:2px 8px;border-radius:20px;font-size:12px;font-weight:600}
 .st.top{background:rgba(63,178,127,.15);color:var(--good)}
 .st.edge{background:rgba(217,164,65,.15);color:var(--warn)}
@@ -658,7 +671,7 @@ body.rowresizing{cursor:row-resize;user-select:none}
         <div class="ctl-sec">Показ</div>
         <div class="grp" id="tops"><label>Топ</label></div>
         <div class="grp"><label>Мін. подій</label><input id="minn" type="number" min="1" step="1"></div>
-        <div class="grp"><label>Монета</label><input id="coinq" type="text" placeholder="пошук" style="width:130px"><button type="button" class="favflt">★ Улюблені</button></div>
+        <div class="grp"><label>Монета</label><input id="coinq" type="text" placeholder="пошук" style="width:130px"><span class="favgrp"><button type="button" class="favflt">★ Улюблені</button></span></div>
       </div>
     </div>
 
@@ -688,8 +701,8 @@ body.rowresizing{cursor:row-resize;user-select:none}
     </section>
 
     <section>
-      <h2>Список монет</h2>
-      <div class="lists" id="lists"></div>
+      <h2>Вайтліст</h2>
+      <div class="lists wlbox"></div>
     </section>
 
     <details open>
@@ -706,6 +719,7 @@ body.rowresizing{cursor:row-resize;user-select:none}
       </div>
       <div class="controls ctl" id="tlctl" style="margin-bottom:10px"></div>
       <div class="tw"><table id="tl"></table></div>
+      <div class="lists wlbox" style="margin-top:10px"></div>
       <div class="lists" id="tllists" style="margin-top:10px"></div>
       <div class="note" id="tlnote"></div>
     </section>
@@ -716,7 +730,7 @@ body.rowresizing{cursor:row-resize;user-select:none}
       <h2 id="qttitle">Тестовий</h2>
       <div class="controls ctl" id="qtctl" style="margin-bottom:10px"></div>
       <div class="tblcol"><div class="tw"><table id="qt"></table></div></div>
-      <div class="lists" id="qtlists" style="margin-top:10px"></div>
+      <div class="lists wlbox" style="margin-top:10px"></div>
       <div class="note" id="qtnote"></div>
     </section>
     </div>
@@ -730,6 +744,7 @@ body.rowresizing{cursor:row-resize;user-select:none}
       <div class="manq" id="manq"></div>
       <div class="manbar" id="manpre"></div>
       <div class="manbar" id="manchips"></div>
+      <div class="lists wlbox" style="margin:10px 0"></div>
       <div class="sum" id="mansum"></div>
       <div class="tblcol"><div class="tw"><table id="mantbl"></table></div></div>
       <div class="note" id="manmore" style="margin-top:8px"></div>
@@ -776,8 +791,8 @@ addEventListener('hashchange',show); show();})();
 <script src="inplay.js?v=20261220c"></script>
 <script src="dist.js?v=20261224f"></script>
 <script src="hist.js?v=20261224e"></script>
-<script src="app.js?v=20261224j"></script>
-<script src="manual.js?v=20261224b"></script>
-<script src="faq.js?v=20261224g"></script>
+<script src="app.js?v=20261224k"></script>
+<script src="manual.js?v=20261224c"></script>
+<script src="faq.js?v=20261224h"></script>
 </body>
 </html>

@@ -378,19 +378,46 @@ let FAV=favLoad()||new Set();
 const isFav=c=>FAV.has(favK(c));
 const favOk=c=>!S.favOnly||isFav(c);
 const favTip=on=>on?'Прибрати з улюблених':'Додати в улюблені';
-const favStar=c=>{ const on=isFav(c); return `<button type="button" class="fav${on?' fs':''}" data-fav="${esc(favK(c))}" aria-pressed="${on}" title="${favTip(on)}" aria-label="${favTip(on)}: ${esc(short(c))}">${on?'★':'☆'}</button>`; };
-const favBtn=()=>`<button type="button" class="favflt${S.favOnly?' on':''}" title="Показати лише монети із зірочкою (діє на всіх сторінках)">★ Улюблені (${FAV.size})</button>`;
+const favStar=c=>{ const on=isFav(c); return `<button type="button" class="fav${on?' fs':''}" data-fav="${esc(favK(c))}" aria-pressed="${on}" title="${favTip(on)}" aria-label="${favTip(on)}: ${esc(short(c))}">${on?'★':'☆'}</button>`+wlAdd(c); };
+let FAVU=null; // щойно очищений список, щоб можна було повернути
+const favBtn=()=>`<span class="favgrp"><button type="button" class="favflt${S.favOnly?' on':''}" title="Показати лише монети із зірочкою (діє на всіх сторінках)">★ Улюблені (${FAV.size})</button>`+
+  (FAV.size?'<button type="button" class="favclr" title="Прибрати всі монети з улюблених">Очистити ★</button>':FAVU?`<button type="button" class="favclr" title="Повернути очищений список">Повернути ★ (${FAVU.length})</button>`:'')+'</span>';
 const favEmpty=()=>S.favOnly?(FAV.size?'Жодна улюблена монета зараз не проходить за критеріями':'Улюблених ще немає. Вимкни «Улюблені» й натисни ☆ біля монети'):'';
-function favPaint(){ document.querySelectorAll('.favflt').forEach(b=>{ b.outerHTML=favBtn(); });
+function favPaint(){ document.querySelectorAll('.favgrp').forEach(b=>{ b.outerHTML=favBtn(); });
   document.querySelectorAll('.fav').forEach(b=>{ const on=FAV.has(b.dataset.fav); b.classList.toggle('fs',on); b.textContent=on?'★':'☆'; b.title=favTip(on); b.setAttribute('aria-pressed',on); b.setAttribute('aria-label',favTip(on)+': '+b.dataset.fav); }); }
 function favToggle(k){ FAV=favLoad()||FAV; FAV.has(k)?FAV.delete(k):FAV.add(k);
-  try{ localStorage.setItem(FAV_KEY,JSON.stringify([...FAV])); }catch(e){}
+  FAVU=null; favSave(); }
+function favSave(){ try{ localStorage.setItem(FAV_KEY,JSON.stringify([...FAV])); }catch(e){}
   favPaint(); setTimeout(render,0); }
+function favClear(){ // очистити або повернути щойно очищене
+  if(FAV.size){ FAVU=[...FAV]; FAV=new Set(); if(S.favOnly){ S.favOnly=false; saveSettings(); } } else if(FAVU){ FAV=new Set(FAVU); FAVU=null; }
+  favSave(); }
 // перехоплення до обробника рядка, щоб зірочка не відкривала вікно монети
-document.addEventListener('click',e=>{ const t=e.target.closest&&e.target.closest('.fav,.favflt'); if(!t) return;
+document.addEventListener('click',e=>{ const t=e.target.closest&&e.target.closest('.fav,.favflt,.favclr,.wlb,.wlc,.wlx'); if(!t) return;
   e.stopPropagation(); e.preventDefault();
-  if(t.dataset.fav) favToggle(t.dataset.fav); else { S.favOnly=!S.favOnly; saveSettings(); favPaint(); render(); } },true);
-addEventListener('storage',e=>{ if(e.key===FAV_KEY){ FAV=favLoad()||FAV; favPaint(); render(); } });
+  if(t.dataset.wl) wlToggle(t.dataset.wl); else if(t.classList.contains('wlx')) wlAct(t.dataset.a);
+  else if(t.classList.contains('favclr')) favClear();
+  else if(t.dataset.fav) favToggle(t.dataset.fav); else { S.favOnly=!S.favOnly; saveSettings(); favPaint(); render(); } },true);
+addEventListener('storage',e=>{ if(e.key===FAV_KEY){ FAV=favLoad()||FAV; favPaint(); render(); } else if(e.key===WL_KEY){ WL=wlLoad()||WL; wlPaint(); } });
+// ================= Вайтліст =================
+// Кнопка + біля монети додає її в список, який копіюється в бота. Свій список у кожної біржі, порядок — як додавали.
+const WL_KEY='moonstats_wl';
+function wlLoad(){ try{ const o=JSON.parse(localStorage.getItem(WL_KEY)||'{}'), r={}; for(const k in o) if(Array.isArray(o[k])) r[k]=o[k].map(String); return r; }catch(e){ return null; } }
+let WL=wlLoad()||{}, WLU={}; // WLU — щойно очищені списки
+const wlOf=()=>WL[EXCH]||[];
+const wlTip=on=>on?'Прибрати з вайтліста':'Додати у вайтліст';
+const wlAdd=c=>{ const on=wlOf().includes(c); return `<button type="button" class="wlb${on?' ws':''}" data-wl="${esc(c)}" aria-pressed="${on}" title="${wlTip(on)}" aria-label="${wlTip(on)}: ${esc(short(c))}"></button>`; };
+function wlBox(){ const a=wlOf(), u=WLU[EXCH];
+  return `<div class="list"><div class="head"><span>Вайтліст ${EXN[EXCH]} — ${a.length}</span><span>`+
+    (a.length?'<button class="wlx" data-a="1">Копіювати з USDT</button> <button class="wlx" data-a="0">без USDT</button> <button class="wlx" data-a="x" title="Прибрати всі монети з вайтліста">Очистити</button>':u?`<button class="wlx" data-a="u" title="Повернути очищений список">Повернути (${u.length})</button>`:'')+
+    `</span></div>${a.length?`<div class="wll">${a.map(c=>`<button type="button" class="wlc" data-wl="${esc(c)}" title="Прибрати з вайтліста">${esc(short(c))}</button>`).join('')}</div>`:'<div class="muted wle">Порожній. Натисни + біля монети в таблиці, щоб додати її.</div>'}</div>`; }
+function wlPaint(){ document.querySelectorAll('.wlbox').forEach(b=>{ b.innerHTML=wlBox(); }); const s=new Set(wlOf());
+  document.querySelectorAll('.wlb').forEach(b=>{ const on=s.has(b.dataset.wl); if(on===b.classList.contains('ws')) return; b.classList.toggle('ws',on); b.title=wlTip(on); b.setAttribute('aria-pressed',on); b.setAttribute('aria-label',wlTip(on)+': '+short(b.dataset.wl)); }); }
+function wlSave(a){ WL[EXCH]=a; try{ localStorage.setItem(WL_KEY,JSON.stringify(WL)); }catch(e){} wlPaint(); }
+function wlToggle(c){ WL=wlLoad()||WL; const a=wlOf(), on=a.includes(c); delete WLU[EXCH]; wlSave(on?a.filter(x=>x!==c):a.concat(c)); toast(short(c)+(on?' прибрано з вайтліста':' у вайтлісті')+' ('+wlOf().length+')'); }
+function wlAct(k){ WL=wlLoad()||WL; const a=wlOf();
+  if(k==='x'){ WLU[EXCH]=a; wlSave([]); } else if(k==='u'){ const u=WLU[EXCH]||[]; delete WLU[EXCH]; wlSave(u); }
+  else copy(a.map(c=>k==='1'?c:short(c)).join(',')); }
 // ---- Улюблені, що не пройшли за критеріями: показуються внизу таблиці приглушено, з причиною ----
 const favTabSets=new WeakMap();
 function favOnTab(t,k){ const C=CACHE[t]; if(!C||!C.ev) return false; let s=favTabSets.get(C);
@@ -493,7 +520,7 @@ function coinView(){
 function render(){
   if(!BOOK||!TAB||!CACHE[TAB]) return;
   mkLoad();
-  const R=compute(); if(R.err){ LAST=null; document.getElementById('sum').textContent=R.err; for(const id of ['cards','coins','market','lists']) document.getElementById(id).innerHTML=''; document.getElementById('coinnote').textContent=''; return; }
+  const R=compute(); if(R.err){ LAST=null; document.getElementById('sum').textContent=R.err; for(const id of ['cards','coins','market']) document.getElementById(id).innerHTML=''; document.getElementById('coinnote').textContent=''; return; }
   LAST=R;
   const {ev,last,from,to,cal,days,smin,smax,c}=R; const n=ev.length;
   const first=ev.length?ev.reduce((m,e)=>e.t<m?e.t:m,Infinity):last;
@@ -546,11 +573,6 @@ function render(){
   document.getElementById('coinnote').innerHTML=`Монети з N &lt; ${minN} не показані: ${skC} монет, ${skE} подій. Клік по монеті — детальна статистика. Клік по заголовку — сортування, # — номер рядка в поточному сортуванні.`+marksNote();
   const tot=rows.reduce((s,r)=>s+r.m.n,0)+skE;
 
-  // списки
-  const L=(arr,us)=>arr.length?arr.map(r=>us?r.coin:short(r.coin)).join(','):'—';
-  document.getElementById('lists').innerHTML=`<div class="list"><div class="head"><span>Монети в таблиці — ${shown.length}</span><span><button data-u="1">Копіювати з USDT</button> <button data-u="0">без USDT</button></span></div><pre>${esc(L(shown,true))}</pre></div>`+
-    `<div class="note" style="grid-column:1/-1">Список у тому ж порядку, що й таблиця (з урахуванням сортування, «Топ» і пошуку).</div>`;
-  document.querySelectorAll('#lists button').forEach(b=>b.onclick=()=>copy(L(shown,b.dataset.u==='1')));
 
   // ринок
   const mk=[]; let checks=[];
@@ -688,8 +710,6 @@ function renderQT(all,last,keepCtl){
       late:coin=>{ const i=sorted.findIndex(r=>r.coin===coin); return i<0?'немає даних про відкат':`не в топ-${+T.top}: місце ${i+1} з ${sorted.length}`; }})+'</tbody>';
   document.querySelectorAll('#qt th[data-k]').forEach(th=>th.onclick=()=>{const k=th.dataset.k; if(k==='rank'||k==='lev') return; if(QTSORT.k===k) QTSORT.d=-QTSORT.d; else QTSORT={k,d:(k==='coin'||k==='cv'||k==='z0'||k==='z1')?1:-1}; renderQT(all,last,true);});
   document.querySelectorAll('#qt tr.click').forEach(tr=>tr.onclick=()=>coinModal(tr.dataset.c,{side:T.side,levs:(T.lev[TAB]||[]).map(String),smin:R.smin,smax:R.smax}));
-  document.getElementById('qtlists').innerHTML=`<div class="list"><div class="head"><span>Монети в таблиці — ${view.length}</span><span><button data-u="1">Копіювати з USDT</button> <button data-u="0">без USDT</button></span></div><pre>${esc(view.map(r=>r.coin).join(',')||'—')}</pre></div>`;
-  document.querySelectorAll('#qtlists button').forEach(b=>b.onclick=()=>copy(view.map(r=>b.dataset.u==='1'?r.coin:short(r.coin)).join(',')));
   document.getElementById('qtnote').innerHTML=`Період: ${qtPerTxt(T)} (${Number.isFinite(R.from)?fDT(R.from):'від початку даних'} — ${Number.isFinite(R.to)?fDT(R.to-60000):'зараз'}). Фільтри цієї сторінки окремі від «Моєї таблиці». Клік по монеті — детальна статистика. Подій: ${R.n0}; монет з менш ніж ${QT_MIN} подіями (без балу): ${R.few}.<br>`+
     `Бал 0–100 — місце монети за Q серед монет вкладки (100 — найкраща). Q = (Σ U + ${QT_K}·U₀) / (n + ${QT_K}); U = (V + (R − ${QT_LO})/${QT_HI-QT_LO}) / 2. V: мінус → −3; 0–${QT_LO}% → −1 (погано); ${QT_LO}–${QT_HI}% → плавно від 0 до +1 (${QT_LO}% — лише мінімум); від ${QT_HI}% → +1. R — відкат у межах −50…60%. «&lt;${QT_LO}%» включає і мінуси; «${QT_OK}–${QT_TOP-1}%» — від ${QT_OK}% до ${QT_TOP}% (не включно). U₀ — середнє U всіх подій: монети з малою кількістю подій підтягуються до нього.<br>`+
     `«Форма» — останні ${QT_FS} відкатів монети у вибірці (новіші праворуч, ${QT_FN} останні яскравіші): зелений ≥${QT_LO}%, жовтий 0–${QT_LO}%, червоний — мінус. Число — скільки з останніх ${QT_FN} добрі. У бал не входить: це окрема колонка для порівняння, бо даних для надійної перевірки поки мало.`;
@@ -1586,7 +1606,7 @@ function setExchange(ex,first){
   if(!EXN[ex]) return; const changed=ex!==EXCH; EXCH=ex; paintEx();
   try{ localStorage.setItem('moonstats_ex',ex); }catch(e){}
   HY=histUse(ex);
-  histPaint();
+  histPaint(); wlPaint();
   if(HIDX===null) return; // список архіву ще качається, після нього start() відкриє біржу
   if(!KEY) return;
   if(changed||first){

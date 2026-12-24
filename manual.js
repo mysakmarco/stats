@@ -114,7 +114,7 @@ function renderMan(){
   let clickT=null;
   box.querySelectorAll('td.cc').forEach(td=>{ const tr=td.parentElement;
     td.onclick=()=>{ clearTimeout(clickT); clickT=setTimeout(()=>manCoinModal(tr.dataset.c),260); };
-    td.ondblclick=e=>{ e.preventDefault(); if(e.target.closest('.fav')) return; clearTimeout(clickT); const sel=getSelection&&getSelection(); if(sel) sel.removeAllRanges(); manOnlyCoin(tr.dataset.c); }; });
+    td.ondblclick=e=>{ e.preventDefault(); if(e.target.closest('.fav,.wlb')) return; clearTimeout(clickT); const sel=getSelection&&getSelection(); if(sel) sel.removeAllRanges(); manOnlyCoin(tr.dataset.c); }; });
   const more=document.getElementById('manmore');
   more.innerHTML=rows.length>MAN_LIMIT?`Показано ${shown.length} з ${rows.length}. <button id="manmore1">Показати ще ${Math.min(MAN_STEP,rows.length-MAN_LIMIT)}</button> <button id="manmoreall">Показати всі</button>`:(rows.length?`Показано всі ${rows.length}.`:(S.favOnly&&!FAV.size?favEmpty():S.favOnly?'Під ці фільтри не підходить жодна подія улюблених монет.':'Під ці фільтри не підходить жодна подія.'));
   const m1=document.getElementById('manmore1'); if(m1) m1.onclick=()=>{ MAN_LIMIT+=MAN_STEP; renderMan(); };
