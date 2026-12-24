@@ -65,6 +65,12 @@ input[type=number]{width:76px}
 nav{display:flex;gap:4px;padding:10px 18px 0;border-bottom:1px solid var(--line);background:var(--panel)}
 nav button{border-radius:8px 8px 0 0;border-bottom:none;padding:8px 16px}
 nav button.on{background:var(--bg);color:var(--text);border-color:var(--line);font-weight:600;position:relative;top:1px}
+/* архів по роках */
+#yrbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 18px;background:var(--panel);border-bottom:1px solid var(--line)}
+#yrbar .muted{margin-right:8px;font-size:11px;text-transform:uppercase;letter-spacing:1.2px;font-weight:600;color:var(--dim)}
+#yrbar button{padding:5px 13px}
+#yrbar button:disabled{opacity:.35;cursor:not-allowed}
+#yrbar .yrnote{color:var(--muted);font-size:12px;margin-left:6px}
 /* біржі: логотип + підсвітка кольором бренду */
 #exbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 18px;background:var(--panel);border-bottom:1px solid var(--line)}
 #exbar .muted{margin-right:8px;font-size:11px;text-transform:uppercase;letter-spacing:1.2px;font-weight:600;color:var(--dim)}
@@ -604,6 +610,7 @@ body.rowresizing{cursor:row-resize;user-select:none}
 <body>
 <div id="shell" style="display:none">
 <div id="exbar"><span class="muted">Біржа</span></div>
+<div id="yrbar" style="display:none"></div>
 
 <header>
   <h1>Moon Stats</h1>
@@ -767,8 +774,9 @@ addEventListener('hashchange',show); show();})();
 <script src="marks.js?v=20261220f"></script>
 <script src="inplay.js?v=20261220c"></script>
 <script src="dist.js?v=20261224c"></script>
-<script src="app.js?v=20261224c"></script>
+<script src="hist.js?v=20261224a"></script>
+<script src="app.js?v=20261224d"></script>
 <script src="manual.js?v=20261224a"></script>
-<script src="faq.js?v=20261224c"></script>
+<script src="faq.js?v=20261224d"></script>
 </body>
 </html>

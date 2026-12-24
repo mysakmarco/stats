@@ -164,7 +164,7 @@ const nf=x=>String(+x||0).replace('.',',');
 const lNeg=()=>'<'+nf(S.negT)+'%', lG0=()=>'≥'+nf(S.g0T)+'%', lGood=()=>'≥'+nf(S.good)+'%', lG35=()=>'≥'+nf(S.g35T)+'%', lG50=()=>'≥'+nf(S.g50T)+'%';
 let S=structuredClone(DEF);
 function loadSettings(){ try{ const s=VAULT.settings||null; if(s) return Object.assign(structuredClone(DEF),s,{spike:Object.assign({},DEF.spike,s.spike||{})}); }catch(e){} return structuredClone(DEF); }
-function saveSettings(){ VAULT.settings=S; persist(); }
+function saveSettings(){ VAULT.settings=typeof histSettings==='function'?histSettings(S):S; persist(); }
 
 // ================= Стан =================
 let BOOK=null, FILE='', TAB=null, TABS=[], CACHE={}, sortKey='n', sortDir=-1;
@@ -1152,6 +1152,7 @@ function gsToUrl(u){
   return u;
 }
 async function refreshNow(manual){
+  if(SRC&&SRC.type==='hist') return; // архів не змінюється
   if(!SRC||busy){ if(busy&&manual) PENDING=true; return; } busy=true; const MY=SRC;
   setLive('оновлюю...');
   // дані з колектора; якщо їх нема — пробуємо раз на 10 хв, а поки що запасне джерело
@@ -1561,11 +1562,20 @@ function paintEx(){ document.querySelectorAll('#exbar button').forEach(b=>{ cons
 function setExchange(ex,first){
   if(!EXN[ex]) return; const changed=ex!==EXCH; EXCH=ex; paintEx();
   try{ localStorage.setItem('moonstats_ex',ex); }catch(e){}
+  // на біржі без архіву за вибраний рік повертаємось до живих даних
+  if(HY&&!histOf(ex)[HY]){ HY=0; histOverride(false); }
+  histPaint();
   if(!KEY) return;
   if(changed||first){
     stopLive(); BOOK=null; CACHE={}; LAST=null;
     document.getElementById('app').style.display='none'; document.getElementById('empty').style.display='';
     document.getElementById('fname').textContent='';
+  }
+  if(HY){
+    document.getElementById('gsex').style.display='none'; document.getElementById('gsbox').style.display='none';
+    document.getElementById('empty').textContent='Завантажую архів '+EXN[ex]+' за '+HY+' рік...';
+    const my=SRC={type:'hist',ex,year:HY};
+    histLoad(my).catch(e=>{ if(SRC===my){ setLive('Помилка: '+e.message,true); document.getElementById('empty').textContent='Помилка: '+e.message; } }); return;
   }
   if(VAULT.urls.spike){
     document.getElementById('gsex').style.display='none'; document.getElementById('gsbox').style.display='none';
@@ -1635,6 +1645,6 @@ async function start(){
   VAULT.urls={spike:SPIKE_URL};
   try{ VAULT.settings=JSON.parse(localStorage.getItem('moonstats_site')||'null'); }catch(e){ VAULT.settings=null; }
   document.getElementById('shell').style.display='';
-  S=loadSettings(); buildSettings(); setExchange(EXCH,true); logVisit();
+  S=loadSettings(); buildSettings(); setExchange(EXCH,true); histInit(); logVisit();
 }
 start();
