@@ -595,11 +595,11 @@ const QT_DAYS=30, QT_K=5, QT_MIN=3, QT_LO=21, QT_OK=35, QT_HI=40, QT_TOP=50;
 const qtU=r=>{ const x=(Math.max(-50,Math.min(60,r))-QT_LO)/(QT_HI-QT_LO); return ((r<0?-3:r<QT_LO?-1:Math.min(1,x))+x)/2; };
 const QTDEF={smin:{},smax:{},side:'all',lev:{},minN:QT_MIN,top:20,q:'',per:'30d',from:'',to:''};
 // manual.js може завантажитись пізніше за app.js — тоді працюємо без нього, а manual.js сам перемалює сторінку
-const qtPers=()=>typeof MAN_PER!=='undefined'?MAN_PER:[['30d','30 днів'],['all','Усі']], qtKUA=s=>typeof manKUA==='function'?manKUA(s):s.replace('T',' ');
+const qtPers=()=>typeof MAN_PER!=='undefined'?MAN_PER:[['30d','30','30 днів'],['all','ALL','весь час']], qtKUA=s=>typeof manKUA==='function'?manKUA(s):s.replace('T',' ');
 const qtRange=T=>typeof manRange==='function'?manRange(T):[Date.now()-QT_DAYS*DAY,Infinity];
-function qtPerTxt(T){ if(T.per==='custom'&&T.from) return qtKUA(T.from)+' — '+(T.to?qtKUA(T.to):'…'); const p=qtPers().find(x=>x[0]===T.per); return p?p[1]:'30 днів'; }
+function qtPerTxt(T){ if(T.per==='custom'&&T.from) return qtKUA(T.from)+' — '+(T.to?qtKUA(T.to):'…'); const p=qtPers().find(x=>x[0]===T.per); return p?p[2]:'30 днів'; }
 const QT_CAL={q:()=>qtS(),changed:()=>{ saveSettings(); if(TLARGS) renderQT(...TLARGS); },bar:()=>{ if(TLARGS) renderQT(...TLARGS); }};
-function qtS(){ if(!S.qt||typeof S.qt!=='object') S.qt={}; for(const k in QTDEF) if(!(k in S.qt)) S.qt[k]=structuredClone(QTDEF[k]); return S.qt; }
+function qtS(){ if(!S.qt||typeof S.qt!=='object') S.qt={}; for(const k in QTDEF) if(!(k in S.qt)) S.qt[k]=structuredClone(QTDEF[k]); return typeof manPerFix==='function'?manPerFix(S.qt):S.qt; }
 let QTSORT={k:'q',d:-1}, qtDeb;
 function qtCalc(all,last){
   const T=qtS(), smin=+(T.smin[TAB]??spikeDef(TAB)), smax=+(T.smax[TAB]||0), rg=qtRange(T), from=rg?rg[0]:-Infinity, to=rg?rg[1]:Infinity;

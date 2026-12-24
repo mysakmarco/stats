@@ -258,9 +258,11 @@ function manMenu(k,anchor){
 
 // ---------- Швидкий пошук над таблицею: монета, спайк від/до, період (кнопки + свій період з календарем) ----------
 // Стан у manCur().q = {coin, smin, smax, per, from, to}; from/to — 'YYYY-MM-DDTHH:MM' за Києвом.
-const MAN_PER=[['today','Сьогодні'],['yesterday','Вчора'],['7d','7 днів'],['month','Пот. місяць'],['30d','30 днів'],['all','Усі']];
+// [значення, напис на кнопці, повна назва] — кнопки «Ручного» і «Тестового»
+const MAN_PER=[['1d','1','1 день'],['3d','3','3 дні'],['7d','7','7 днів'],['10d','10','10 днів'],['21d','21','21 день'],['30d','30','30 днів'],['90d','90','90 днів'],['all','ALL','весь час']];
+const manPerFix=q=>{ const v={today:'1d',yesterday:'1d',month:'30d'}[q.per]; if(v) q.per=v; return q; }; // збережений вибір старих кнопок
 const MAN_MON=['Січень','Лютий','Березень','Квітень','Травень','Червень','Липень','Серпень','Вересень','Жовтень','Листопад','Грудень'];
-function manQ(){ const C=manCur(); C.q=C.q||{}; return C.q; }
+function manQ(){ const C=manCur(); C.q=C.q||{}; return manPerFix(C.q); }
 function manQOn(){ const q=manCur().q||{}; return !!((q.coin||'').trim()||manNum(q.smin)!=null||manNum(q.smax)!=null||(q.per&&q.per!=='all')); }
 // «зараз» у тій самій шкалі, що й час подій (київський час, записаний як UTC)
 function manNowK(){ try{ const p=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Kyiv',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).map(x=>[x.type,x.value]));
@@ -269,12 +271,12 @@ const manK=s=>{ const m=/^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)$/.exec(s||''); ret
 const manKS=t=>{ const d=new Date(t); return d.getUTCFullYear()+'-'+pad2(d.getUTCMonth()+1)+'-'+pad2(d.getUTCDate())+'T'+pad2(d.getUTCHours())+':'+pad2(d.getUTCMinutes()); };
 const manKUA=s=>s?s.slice(8,10)+'.'+s.slice(5,7)+'.'+s.slice(0,4)+' '+s.slice(11,16):'';
 function manRange(q){ // [від, до) у мс або null
-  if(['pmonth','year','365d'].includes(q.per)) q.per='all'; // ці кнопки прибрані
+  if(['pmonth','year'].includes(q.per)) q.per='all'; // ці кнопки прибрані
   const per=q.per||'all'; if(per==='all') return null;
   if(per==='custom'){ let a=manK(q.from), b=manK(q.to); if(b!=null) b+=60000; if(a!=null&&b!=null&&a>b){ const x=a; a=b-60000; b=x+60000; } return [a??-Infinity,b??Infinity]; }
   const now=manNowK(), d=new Date(now), Y=d.getUTCFullYear(), M=d.getUTCMonth(), D=d.getUTCDate(), day0=Date.UTC(Y,M,D), DAYMS=86400000;
-  return {today:[day0,Infinity],yesterday:[day0-DAYMS,day0],'7d':[now-7*DAYMS,Infinity],month:[Date.UTC(Y,M,1),Infinity],pmonth:[Date.UTC(Y,M-1,1),Date.UTC(Y,M,1)],
-    '30d':[now-30*DAYMS,Infinity],year:[Date.UTC(Y,0,1),Infinity],'365d':[now-365*DAYMS,Infinity]}[per]||null;
+  const nd=/^(\d+)d$/.exec(per); if(nd) return [now-nd[1]*DAYMS,Infinity];
+  return {today:[day0,Infinity],yesterday:[day0-DAYMS,day0],month:[Date.UTC(Y,M,1),Infinity],pmonth:[Date.UTC(Y,M-1,1),Date.UTC(Y,M,1)], year:[Date.UTC(Y,0,1),Infinity]}[per]||null;
 }
 function manQPass(e,q,rg){
   const c=(q.coin||'').trim().toUpperCase();
@@ -292,7 +294,7 @@ function manQBar(){
   box.innerHTML=`<div class="mqrow"><label>Монета</label><span class="mqwrap"><input id="mqcoin" type="text" autocomplete="off" spellcheck="false" placeholder="пошук, можна кілька через кому" value="${esc(q.coin||'')}"><div id="mqsug" role="listbox"></div></span>${favBtn()}`+
     `<label>Спайк від</label><input id="mqsmin" type="text" inputmode="decimal" placeholder="—" value="${esc(q.smin??'')}"><label>до</label><input id="mqsmax" type="text" inputmode="decimal" placeholder="∞" value="${esc(q.smax??'')}"><span class="muted">%</span>`+
     (manQOn()?'<button id="mqreset" title="Скинути монету, спайк і період">Скинути</button>':'')+`</div>`+
-    `<div class="mqper">${MAN_PER.map(([v,t])=>`<button data-per="${v}" class="${per===v?'on':''}">${t}</button>`).join('')}`+
+    `<div class="mqper">${MAN_PER.map(([v,t,f])=>`<button data-per="${v}" class="${per===v?'on':''}" title="${v==='all'?'Весь час':'Останні '+f}">${t}</button>`).join('')}`+
     `<span class="mqsep"></span><span class="muted">Свій період</span><button class="mqdt ${per==='custom'&&q.from?'set':''}" title="Вибрати період у календарі">${per==='custom'&&q.from?manKUA(q.from)+' — '+(q.to?manKUA(q.to):'…'):'<span class="ph">з дати — по дату</span>'}${cal}</button></div>`;
   const later=()=>{ clearTimeout(manQDeb); manQDeb=setTimeout(manChanged,250); };
   const g=id=>document.getElementById(id);
@@ -441,8 +443,8 @@ function manCoinModal(coin){
   if(!es.length){ toast('Під поточні фільтри подій цієї монети немає'); return; }
   const name=short(coin), n=es.length, now=manNowK(), DAYMS=86400000;
   // фільтри, за якими рахується вікно
-  const q=manQ(), per=(MAN_PER.find(p=>p[0]===(q.per||'all'))||[])[1];
-  const fl=[q.per==='custom'?'період '+manKUA(q.from)+' — '+(q.to?manKUA(q.to):'…'):'період: '+(per||'Усі'),
+  const q=manQ(), per=(MAN_PER.find(p=>p[0]===(q.per||'all'))||[])[2];
+  const fl=[q.per==='custom'?'період '+manKUA(q.from)+' — '+(q.to?manKUA(q.to):'…'):'період: '+(per||'весь час'),
     (manNum(q.smin)!=null||manNum(q.smax)!=null)?'спайк '+(manNum(q.smin)!=null?'від '+manFmt(manNum(q.smin)):'')+(manNum(q.smax)!=null?' до '+manFmt(manNum(q.smax)):'')+'%':'',
     S.noflush?'без проливів':'',
     ...Object.keys(manCur().f).filter(k=>k!=='coin').map(k=>manTitle(k)+': '+manFDesc(k,manCur().f[k]))].filter(Boolean).join(' · ');
