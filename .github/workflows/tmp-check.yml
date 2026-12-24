@@ -8,9 +8,7 @@ jobs:
       - run: |
           U="https://docs.google.com/spreadsheets/d/1aEtmeordwiM-h3FcFROvfYQ6mD8wkRDxL9WYj4HbH94"
           t(){ curl -sL -m 200 -H "Origin: https://mysakmarco.github.io" -D h.txt -o o.csv -w "$1: %{http_code} %{time_total}s %{size_download}b\n" "$2"; grep -i "access-control-allow-origin" h.txt | tail -1; wc -l < o.csv; head -c 90 o.csv | head -2; echo; tail -1 o.csv | cut -c1-80; }
-          t "export range 3000" "$U/export?format=csv&gid=0&range=A1:G3000"
-          t "gviz 3000" "$U/gviz/tq?tqx=out:csv&gid=0&headers=1&range=A1:G3000"
-          t "export range 30000 gate" "$U/export?format=csv&gid=4&range=A1:G30000"
-          t "export range 3000 bybit" "$U/export?format=csv&gid=1&range=A1:G3000"
-          t "export full binance" "$U/export?format=csv&gid=0"
-          t "export range 3000 again" "$U/export?format=csv&gid=0&range=A1:G3000"
+          t "export range 20000 htx (рядків менше)" "$U/export?format=csv&gid=5&range=A1:G20000"
+          t "export range 5000 binance" "$U/export?format=csv&gid=0&range=A1:G5000"
+          t "export range 5000 bybit" "$U/export?format=csv&gid=1&range=A1:G5000"
+          t "export range 5000 okx" "$U/export?format=csv&gid=2&range=A1:G5000"
