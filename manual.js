@@ -32,7 +32,9 @@ const manDay=t=>{ const d=new Date(t); return d.getUTCFullYear()+'-'+pad2(d.getU
 const manDayUA=s=>s?s.slice(8,10)+'.'+s.slice(5,7)+'.'+s.slice(0,4):'';
 const MAN_WD=['Нд','Пн','Вт','Ср','Чт','Пт','Сб'];
 const manDT=t=>{ const d=new Date(t); return `(${MAN_WD[d.getUTCDay()]}) ${pad2(d.getUTCDate())}.${pad2(d.getUTCMonth()+1)}.${d.getUTCFullYear()} ${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}:${pad2(d.getUTCSeconds())}`; };
-const manNum=s=>{ const v=parseFloat(String(s??'').replace(/\s/g,'').replace(',','.').replace('−','-')); return Number.isFinite(v)?v:null; };
+const manNumM=new Map(); // ті самі рядки (поля фільтра, плечі) розбираються мільйони разів
+const manNum=s=>{ let r=manNumM.get(s); if(r===undefined){ r=manNum0(s); if(manNumM.size<5000) manNumM.set(s,r); } return r; };
+const manNum0=s=>{ const v=parseFloat(String(s??'').replace(/\s/g,'').replace(',','.').replace('−','-')); return Number.isFinite(v)?v:null; };
 const manFmt=v=>v==null?'':String(Math.round(v*100)/100).replace('.',',');
 function manToday(){ try{ const p=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Kyiv',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()); if(/^\d{4}-\d\d-\d\d$/.test(p)) return p; }catch(e){} return manDay(Date.now()+2*3600000); }
 const manShift=(day,n)=>manDay(Date.parse(day+'T00:00:00Z')+n*86400000);
@@ -90,12 +92,13 @@ function renderMan(){
   const favC=new Map(), favE=c=>{ let v=favC.get(c); if(v===undefined) favC.set(c,v=favOk(c)); return v; };
   const rows=all.filter(e=>favE(e.coin)&&manPass(e));
   const {k,d}=C.s, ty=manType(k);
-  rows.sort((a,b)=>{ const x=manRaw(k,a), y=manRaw(k,b);
+  if(k==='t') rows.sort(d<0?(a,b)=>b.t-a.t:(a,b)=>a.t-b.t); // найчастіший випадок — без зайвих перетворень
+  else rows.sort((a,b)=>{ const x=manRaw(k,a), y=manRaw(k,b);
     if(x==null||y==null||x===''||y==='') return (x==null||x==='')?((y==null||y==='')?0:1):-1;
     const r=ty==='text'?String(x).localeCompare(String(y)):x-y; return r*d||b.t-a.t; });
-  const rb=rows.map(e=>e.rb).filter(v=>v!=null).sort((a,b)=>a-b);
+  const rb=Float64Array.from(rows.map(e=>e.rb).filter(v=>v!=null)).sort();
   const med=rb.length?(rb.length%2?rb[(rb.length-1)/2]:(rb[rb.length/2-1]+rb[rb.length/2])/2):null;
-  const share=f=>rb.length?Math.round(100*rb.filter(f).length/rb.length)+'%':'—';
+  const share=f=>{ if(!rb.length) return '—'; let n=0; for(const v of rb) if(f(v)) n++; return Math.round(100*n/rb.length)+'%'; };
   const flOut=S.noflush&&typeof LAST!=='undefined'&&LAST&&LAST.c?LAST.c.rmFl||0:0;
   document.getElementById('mansum').innerHTML=`Подій: <b>${rows.length}</b> з ${all.length}${flOut?` <span class="muted">(проливи прибрали ${flOut})</span>`:''} · монет: <b>${new Set(rows.map(e=>e.coin)).size}</b> · медіана відкату: <b>${med==null?'—':p1(med)}</b> · ≥21%: <b>${share(v=>v>=21)}</b> · ≥35%: <b>${share(v=>v>=35)}</b> · &lt;0%: <b class="neg">${share(v=>v<0)}</b>`;
   // подія, відкрита з вікна монети: має бути серед показаних рядків
@@ -511,8 +514,9 @@ function manFlDetect(ev){ // ev — події зі спайком ≥4%, від
     if(win.size>=5){ const a=ev[j].t, b=ev[i].t, l=out[out.length-1];
       if(l&&a<=l.b+MAN_FLGAP){ l.b=Math.max(l.b,b); l.max=Math.max(l.max,win.size); } else out.push({a,b,max:win.size}); }
   }
+  const lo=t=>{ let a=0,b=ev.length; while(a<b){ const m=(a+b)>>1; if(ev[m].t<t) a=m+1; else b=m; } return a; };
   for(const x of out){ x.share=100*x.max/total; x.total=total; x.ok=x.share>=MAN_FLSHARE&&x.max>=MAN_FLMIN;
-    const inn=ev.filter(e=>e.t>=x.a-MAN_FLPAD&&e.t<=x.b+MAN_FLPAD), L=inn.filter(e=>e.side==='Long').length; x.long=inn.length?Math.round(100*L/inn.length):0; }
+    let n=0,L=0; for(let i=lo(x.a-MAN_FLPAD);i<ev.length&&ev[i].t<=x.b+MAN_FLPAD;i++){ n++; if(ev[i].side==='Long') L++; } x.long=n?Math.round(100*L/n):0; }
   return out;
 }
 function manExEvents(){ // усі вкладки відкритої біржі, спайк ≥4%
@@ -535,8 +539,8 @@ function manLoadGlobal(){ // спайки ≥4% Binance з таблиці MoonSp
     .catch(e=>{ MAN_GFL.st='err'; console.warn('Moon Stats: Binance для проливів',e); });
 }
 function manFlushes(){
-  manLoadGlobal();
   const all=manAll(), isBin=typeof EXCH!=='undefined'&&EXCH==='binance';
+  if(!isBin) manLoadGlobal(); // на самому Binance ці дані вже є
   const key=[all.length,all.length?all[0].t:0,typeof EXCH!=='undefined'?EXCH:'',MAN_GFL.st,MAN_GFL.ev.length].join('|');
   if(MAN_FL.key===key&&MAN_FL.ref===all) return MAN_FL.w;
   const exName=typeof EXN!=='undefined'&&EXN[EXCH]?EXN[EXCH]:'ця біржа';
@@ -546,7 +550,8 @@ function manFlushes(){
   const ok=[...own,...glob].filter(x=>x.ok).map(x=>({...x,a:x.a-MAN_FLPAD,b:x.b+MAN_FLPAD,srcs:[x.src+' '+x.max+' мон. ('+x.share.toFixed(0)+'%)']})).sort((p,q)=>p.a-q.a), w=[];
   for(const x of ok){ const l=w[w.length-1]; if(l&&x.a<=l.b){ l.b=Math.max(l.b,x.b); l.a=Math.min(l.a,x.a); l.srcs.push(...x.srcs); if(x.share>l.share){ l.share=x.share; l.max=x.max; l.long=x.long; } } else w.push(x); }
   const rawEv=typeof CACHE!=='undefined'&&TAB&&CACHE[TAB]?CACHE[TAB].ev:all; // скільки подій вкладки в проливі (до прибирання)
-  for(const x of w){ let n=0; for(const e of rawEv) if(e.t>=x.a&&e.t<=x.b) n++; x.n=n; }
+  for(const x of w) x.n=0;
+  if(w.length) for(const e of rawEv){ let a=0,b=w.length-1; while(a<=b){ const m=(a+b)>>1; if(e.t<w[m].a) b=m-1; else if(e.t>w[m].b) a=m+1; else { w[m].n++; break; } } }
   // схожі сплески, які не дотягують до проливу
   const near=[...own,...glob].filter(x=>!x.ok&&x.max>=10&&!w.some(f=>x.a<=f.b&&x.b>=f.a)).sort((p,q)=>q.share-p.share).slice(0,6);
   MAN_FL={key,ref:all,w,near}; return w;

@@ -780,6 +780,7 @@ function show(){let p=location.hash.slice(1); if(!P.includes(p)){ try{p=localSto
   document.querySelectorAll('#pages button[data-p]').forEach(b=>b.classList.toggle('on',b.dataset.p===p));
   document.getElementById('gear').style.display=p==='manual'?'none':'';
   if(p==='manual') document.getElementById('colpanel').classList.remove('open');
+  if(p==='table'){ try{ if(TBLOLD) render(); }catch(e){} }
   if(p==='toplist'){ try{ if(TLARGS) renderTL(...TLARGS); }catch(e){} }
   if(p==='test'){ try{ if(TLARGS) renderQT(...TLARGS); }catch(e){} }
   if(p==='manual'){ try{ if(TLARGS) renderMan(); }catch(e){} }
@@ -787,12 +788,12 @@ function show(){let p=location.hash.slice(1); if(!P.includes(p)){ try{p=localSto
 document.querySelectorAll('#pages button[data-p]').forEach(b=>b.onclick=()=>{ if(location.hash!=='#'+b.dataset.p) location.hash=b.dataset.p; else show(); window.scrollTo(0,0); });
 addEventListener('hashchange',show); show();})();
 </script>
-<script src="marks.js?v=20261224a"></script>
+<script src="marks.js?v=20261224b"></script>
 <script src="inplay.js?v=20261220c"></script>
 <script src="dist.js?v=20261224g"></script>
-<script src="hist.js?v=20261224e"></script>
-<script src="app.js?v=20261224k"></script>
-<script src="manual.js?v=20261224c"></script>
+<script src="hist.js?v=20261224f"></script>
+<script src="app.js?v=20261224l"></script>
+<script src="manual.js?v=20261224d"></script>
 <script src="faq.js?v=20261224i"></script>
 </body>
 </html>

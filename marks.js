@@ -65,8 +65,12 @@ const MK_EV=new WeakMap();
 function mkTab(){
   const C=CACHE[TAB]; if(!C) return null; let T=MK_EV.get(C.ev);
   if(!T){ T={first:new Map(),lev:new Map(),m:null,ok:false}; const by=new Map();
-    for(const e of C.ev){ const f=T.first.get(e.coin); if(f===undefined||e.t<f) T.first.set(e.coin,e.t);
-      const l=parseFloat(String(e.lev??'').replace(',','.')); if(l>0) (by.get(e.coin)||by.set(e.coin,[]).get(e.coin)).push([e.t,l]); }
+    // події йдуть від нових до старих, тож досить пам'ятати межі відрізків з однаковим плечем
+    const num=new Map(), at=new Map(); let desc=true, pt=Infinity; for(const e of C.ev){ if(e.t>pt){ desc=false; break; } pt=e.t; }
+    for(const e of C.ev){ let s=at.get(e.coin); if(!s) at.set(e.coin,s={f:e.t,a:[]}); else if(e.t<s.f) s.f=e.t;
+      let l=num.get(e.lev); if(l===undefined) num.set(e.lev,l=parseFloat(String(e.lev??'').replace(',','.'))||0); if(!(l>0)) continue;
+      const a=s.a, z=a[a.length-1]; if(desc&&z&&z[1]===l) z[0]=e.t; else a.push([e.t,l]); }
+    for(const [c,s] of at){ T.first.set(c,s.f); if(s.a.length) by.set(c,s.a); }
     for(const [c,a] of by){ a.sort((x,y)=>x[0]-y[0]); for(let i=a.length-1;i>0;i--) if(a[i][1]!==a[i-1][1]){ T.lev.set(c,{t:a[i][0],a:a[i-1][1],b:a[i][1]}); break; } }
     MK_EV.set(C.ev,T); }
   const X=MKS[EXCH];

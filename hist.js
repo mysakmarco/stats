@@ -33,7 +33,9 @@ const histHas=ex=>histYears(ex).length>0;
 function histEnd(ex){ let m=(HIDX.end&&HIDX.end[ex]||0)*1000; const H=histOf(ex); for(const y in H) for(const t in H[y]) m=Math.max(m,H[y][t].to*1000); return m; }
 async function histBase(ex,name){
   const H=histOf(ex), ys=histYears(ex).filter(y=>H[y][name]);
-  const parts=await Promise.all(ys.map(async y=>histEv(await histFile(ex,y,name,H[y][name]))));
+  // роки качаються разом, а розбираються по черзі з паузами, щоб сторінка не завмирала
+  const files=ys.map(y=>histFile(ex,y,name,H[y][name])), parts=[]; for(const f of files) f.catch(()=>{});
+  for(const f of files){ parts.push(histEv(await f)); await new Promise(r=>setTimeout(r,0)); }
   return [].concat(...parts);
 }
 const histTab=(MY,name)=>{ const live=MY.live&&MY.live[name]||[]; return {ev:live.length?live.concat(MY.base[name]):MY.base[name],bad:0,xcols:[]}; };
@@ -54,20 +56,48 @@ function histFresh(MY,cols,sig){
   MY.sig=sig; const end=histEnd(MY.ex); MY.live={}; MY.nl=0;
   for(const [n] of SPIKE_TABS){ const C=cols[n]; if(!C) continue; const ev=histEv(C).filter(e=>e.t>end); if(ev.length){ MY.live[n]=ev; MY.nl+=ev.length; } }
 }
-// свіжі події з таблиці, яких ще немає в архіві; оновлюються, як і звичайні дані
-async function histLive(MY){
-  if(MY.busy) return; MY.busy=true;
-  const tot=k=>(MY.total+k).toLocaleString('uk-UA')+' спайків';
-  setLive('весь час · '+tot(MY.nl||0)+' · оновлюю свіжі...');
+const histNewest=MY=>{ let m=0; for(const n in MY.live||{}) for(const e of MY.live[n]) if(e.t>m) m=e.t; return m; };
+// додати завантажені рядки до вже відомих; повертає вкладки, де з'явилось нове
+function histMerge(MY,cols){
+  const end=histEnd(MY.ex), ch=new Set(); MY.live=MY.live||{}; MY.nl=0;
+  for(const [n] of SPIKE_TABS){ const C=cols[n], old=MY.live[n]||[]; if(C&&C.n){
+      const k=e=>e.t+'|'+e.coin+'|'+e.side+'|'+e.sp+'|'+e.rb, seen=new Set(old.map(k)), add=[];
+      for(const e of histEv(C)) if(e.t>end&&!seen.has(k(e))) add.push(e);
+      if(add.length){ MY.live[n]=add.concat(old).sort((a,b)=>b.t-a.t); ch.add(n); } }
+    MY.nl+=(MY.live[n]||[]).length; }
+  return ch;
+}
+function histSnap(MY){ // свіжі спайки — у кеш браузера, щоб наступного разу відкрились одразу
+  const cols={}; for(const [n] of SPIKE_TABS){ const B=makeCols(0); for(const e of MY.live[n]||[]) B.push(e.t,e.coin,e.side,e.lev,e.sp,e.rb,[]); cols[n]=B.done(0); }
+  MY.snapT=Date.now(); snapSave(snapKey(MY.ex,'spike',VAULT.urls.spike),{sig:'hist',name:EXN[MY.ex]+' · MoonSpikeStats'},cols);
+}
+// Свіжі події з таблиці, яких ще немає в архіві. Качаємо лише верхні рядки аркуша (нові — зверху), а не всю таблицю:
+// вона велика, і повне завантаження займає хвилини. Перемальовуємо сторінку, лише коли на відкритій вкладці є нове.
+const LIVE_TOP=3000;
+async function histLive(MY,manual){
+  if(MY.busy) return; if(!manual&&MY.ok&&(document.hidden||Date.now()<(MY.next||0))) return;
+  MY.busy=true; const T0=Date.now(), url=spikeCsvUrl(VAULT.urls.spike,MY.ex), part=url.includes('/export?');
+  const say=(x,bad)=>setLive('весь час · '+(MY.total+(MY.nl||0)).toLocaleString('uk-UA')+' спайків · '+x,bad), last=()=>{ const t=histNewest(MY); return t?' · останній спайк '+fDT(t).replace(/\.\d{4} /,' '):''; };
+  if(!MY.ok) say('оновлюю свіжі...');
   try{
-    const R=await spikeCols(spikeCsvUrl(VAULT.urls.spike,MY.ex),MY.sig);
-    if(SRC!==MY) return;
-    if(!R.same){ histFresh(MY,R.cols,R.sig); snapSave(snapKey(MY.ex,'spike',VAULT.urls.spike),{sig:R.sig,name:EXN[MY.ex]+' · MoonSpikeStats'},R.cols);
-      for(const n of Object.keys(CACHE)) if(MY.base[n]) CACHE[n]=histTab(MY,n);
-      render(); if(document.getElementById('modal').style.display==='flex'&&window._lastCoin) coinModal(window._lastCoin); }
-    setLive('весь час · '+tot(MY.nl||0)+' · оновлено о '+hm());
-  }catch(e){ if(SRC===MY) setLive('весь час · '+tot(MY.nl||0)+' · свіжі дані не додались: '+e.message,true); }
-  finally{ MY.busy=false; }
+    // межа, до якої треба дотягнутись: із запасом 6 год, бо частина рядків потрапляє в таблицю із запізненням
+    const need=Math.max(histEnd(MY.ex),histNewest(MY)-6*3600000), ch=new Set(); let n=MY.ok?LIVE_TOP:5000;
+    for(;;){
+      const R=await spikeCols(part&&n?url+'&range=A1:G'+n:url,MY.ok?MY.sig:null); if(SRC!==MY) return;
+      if(R.same) break; MY.sig=R.sig;
+      let rows=0, old=Infinity; for(const [t] of SPIKE_TABS){ const C=R.cols[t]; if(!C) continue; rows+=C.n; for(let i=0;i<C.n;i++) if(C.t[i]<old) old=C.t[i]; }
+      for(const t of histMerge(MY,R.cols)) ch.add(t);
+      if(!part||!n||rows<n*.9||old<=need) break; n=n<20000?20000:n<80000?80000:0; // не дістали — беремо більше
+    }
+    const first=!MY.ok; MY.ok=true;
+    for(const t of ch) if(MY.base[t]&&CACHE[t]) CACHE[t]=histTab(MY,t);
+    // важку вкладку (BigCoin) перераховуємо не частіше ніж раз на 5 хв; будь-яка дія на сторінці й так візьме нові дані
+    if(ch.has(TAB)&&(first||manual||RCOST<300||Date.now()-(MY.rend||0)>300000)){ MY.rend=Date.now(); render();
+      if(document.getElementById('modal').style.display==='flex'&&window._lastCoin) coinModal(window._lastCoin); }
+    if(ch.size&&(first||Date.now()-(MY.snapT||0)>300000)) histSnap(MY);
+    say('оновлено о '+hm()+last());
+  }catch(e){ if(SRC===MY) say('свіжі поки не додались: '+e.message+last(),true); }
+  finally{ MY.busy=false; const d=Date.now()-T0; MY.next=d>10000?Date.now()+Math.min(d*3,600000):0; } // таблиця відповідає повільно — питаємо рідше
 }
 function histPaint(){
   const box=document.getElementById('yrbar'); if(!box) return; box.style.display='';
@@ -75,6 +105,11 @@ function histPaint(){
     `<span class="yrnote">${HIDX===null?'завантажую...':'Архів не завантажився, показано лише останні дні з таблиці. Онови сторінку, щоб спробувати ще раз.'}</span>`);
 }
 async function histInit(){
-  try{ const r=await fetch(HIST_BASE+'index.json?_t='+Math.floor(Date.now()/600000),{signal:AbortSignal.timeout(15000)}); if(!r.ok) throw new Error('HTTP '+r.status); HIDX=await r.json(); }
+  try{ const r=await fetch(HIST_BASE+'index.json?_t='+Math.floor(Date.now()/600000),{signal:AbortSignal.timeout(15000)}); if(!r.ok) throw new Error('HTTP '+r.status); HIDX=await r.json(); histTidy(); }
   catch(e){ HIDX={}; console.warn('Moon Stats: архів недоступний',e); }
+}
+// старі версії файлів архіву в кеші браузера більше не потрібні
+async function histTidy(){
+  try{ const c=await caches.open('moonstats-hist-v1'), ok=new Set(); for(const ex in HIDX.ex) for(const y in HIDX.ex[ex]) for(const t in HIDX.ex[ex][y]) ok.add(HIST_BASE+ex+'/'+y+'-'+t+'.bin?h='+HIDX.ex[ex][y][t].h);
+    for(const k of await c.keys()) if(!ok.has(k.url)) await c.delete(k); }catch(e){}
 }

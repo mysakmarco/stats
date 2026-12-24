@@ -277,12 +277,12 @@ function cleaned(name){
   // «Прибрати проливи» (S.noflush) — один перемикач для всього сайту; проливи шукає manual.js
   const fl=S.noflush&&typeof manFlushes==='function'; if(fl) manFlushes();
   let rmEx=0,rmOld=0,rmCut=0,rmFl=0,rmMk=0; const out=[];
-  const mkOn=typeof mkHideSet==='function'&&mkHideSet().any, mkMemo=new Map();
+  const mkOn=typeof mkHideSet==='function'&&mkHideSet().any, mkMemo=new Map(), exS=new Set(ex.flatMap(x=>[x,x+'USDT']));
   for(const e of raw.ev){
     if(fl&&manInFlush(e.t)){rmFl++;continue;}
     if(mkOn&&mkHidden(e.coin,mkMemo)){rmMk++;continue;}
     if(ipSet&&ipSet.has(e.coin)){rmIp++;continue;}
-    if(ex.some(x=>x===e.cu||x+'USDT'===e.cu)){rmEx++;continue;}
+    if(exS.has(e.cu)){rmEx++;continue;}
     if(from!=null&&e.t<from){rmOld++;continue;}
     if(cf!=null&&ct!=null&&e.t>=cf&&e.t<=ct){rmCut++;continue;}
     out.push(e);
@@ -517,11 +517,15 @@ function coinView(){
   return {head,row,n:cols.length};
 }
 
-function render(){
+let RCOST=0; // скільки мс зайняв останній перерахунок сторінки
+function render(){ const t0=performance.now(); try{ renderAll(); } finally{ RCOST=performance.now()-t0; } }
+function renderAll(){
   if(!BOOK||!TAB||!CACHE[TAB]) return;
   mkLoad();
   const R=compute(); if(R.err){ LAST=null; document.getElementById('sum').textContent=R.err; for(const id of ['cards','coins','market']) document.getElementById(id).innerHTML=''; document.getElementById('coinnote').textContent=''; return; }
   LAST=R;
+  // «Моя таблиця» прихована — рахуємо лише відкриту сторінку, таблиця порахується при переході на неї
+  TBLOLD=document.getElementById('pg-table').style.display==='none'; if(TBLOLD){ renderPages(R.c,R.last); return; }
   const {ev,last,from,to,cal,days,smin,smax,c}=R; const n=ev.length;
   const first=ev.length?ev.reduce((m,e)=>e.t<m?e.t:m,Infinity):last;
   const coinsAll=new Map(); for(const e of ev){ (coinsAll.get(e.coin)||coinsAll.set(e.coin,[]).get(e.coin)).push(e); }
@@ -602,11 +606,15 @@ function render(){
   const ok=checks.every(x=>x[1]===n);
   mk.push(`<div><h2>Перевірка сум (має бути ${n})</h2>${checks.map(([k,v])=>`<div class="${v===n?'':'neg'}">${k}: ${v} — ${v===n?'зійшлося':'НЕ ЗІЙШЛОСЯ'}</div>`).join('')}</div>`);
   document.getElementById('market').innerHTML=mk.join('');
-  // TopList рахується лише коли його сторінка відкрита (інакше — при переході на неї)
+  renderPages(c,last);
+  if(!ok) toast('Суми не зійшлися — перевір файл');
+}
+let TBLOLD=false; // «Моя таблиця» ще не перерахована після останніх змін
+// інші сторінки рахуються лише коли відкриті (інакше — при переході на них)
+function renderPages(c,last){
   TLARGS=[c.ev,last]; if(document.getElementById('pg-toplist').style.display!=='none') renderTL(c.ev,last);
   if(document.getElementById('pg-test').style.display!=='none') renderQT(c.ev,last);
   { const pm=document.getElementById('pg-manual'); if(pm&&pm.style.display!=='none'&&window.renderMan) renderMan(); }
-  if(!ok) toast('Суми не зійшлися — перевір файл');
 }
 
 // ================= Тестовий (якість монети) =================
@@ -1195,7 +1203,7 @@ function gsToUrl(u){
   return u;
 }
 async function refreshNow(manual){
-  if(SRC&&SRC.type==='hist'){ if(SRC.base) histLive(SRC); return; } // сама історія не змінюється, лише свіжі події
+  if(SRC&&SRC.type==='hist'){ if(SRC.base) histLive(SRC,manual); return; } // сама історія не змінюється, лише свіжі події
   if(!SRC||busy){ if(busy&&manual) PENDING=true; return; } busy=true; const MY=SRC;
   setLive('оновлюю...');
   // дані з колектора; якщо їх нема — пробуємо раз на 10 хв, а поки що запасне джерело
@@ -1342,8 +1350,8 @@ function wk(){
 function wcall(msg,tr){ const w=wk(); if(!w) return null; const id=++WKN; return new Promise((res,rej)=>{ WKP.set(id,[res,rej]); w.postMessage(Object.assign({id},msg),tr||[]); }); }
 async function spikeFetchText(url){
   let r;
-  try{ r=await fetch(url+(url.includes('?')?'&':'?')+'_t='+Date.now(),{cache:'no-store'}); }
-  catch(e){ throw new Error('не вдалося завантажити MoonSpikeStats. Відкрий доступ до таблиці: Поділитися → «Усі, хто має посилання» → Читач (або опублікуй її в Інтернеті).'); }
+  try{ r=await fetch(url+(url.includes('?')?'&':'?')+'_t='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(240000)}); }
+  catch(e){ if(e.name==='TimeoutError') throw new Error('Google-таблиця не відповідає'); throw new Error('не вдалося завантажити MoonSpikeStats. Відкрий доступ до таблиці: Поділитися → «Усі, хто має посилання» → Читач (або опублікуй її в Інтернеті).'); }
   if(!r.ok) throw new Error('Google відповів '+r.status+'. Перевір доступ до таблиці MoonSpikeStats за посиланням.');
   const txt=await r.text();
   if(/^\s*<(!doctype|html)/i.test(txt)) throw new Error('замість таблиці прийшла сторінка входу Google. Відкрий доступ: Поділитися → «Усі, хто має посилання» → Читач.');
