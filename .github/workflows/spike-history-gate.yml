@@ -1,0 +1,40 @@
+name: spike-history-gate
+# Gate: перерахунок з відсіюванням угод поза свічкою + час першої угоди монет на інших біржах.
+on:
+  push:
+    branches: [spike-history]
+    paths: ["spikes-history/gate.env"]
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: spike-history-gate
+jobs:
+  gate:
+    uses: ./.github/workflows/spike-history-ex.yml
+    with: { ex: gate, n: 6, shards: "[0,1,2,3,4,5]" }
+  first:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults: { run: { working-directory: spikes-history } }
+    strategy:
+      matrix: { ex: [binance, bybit, okx, bitget] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: "plan-${{ matrix.ex }}", path: spikes-history/plan, run-id: "51479219683", github-token: "${{ github.token }}" }
+      - run: go build -o spikes . && ./spikes first 16 && mv out/first.csv out/first-${{ matrix.ex }}.csv && wc -l out/*
+      - uses: actions/upload-artifact@v4
+        with: { name: "first-${{ matrix.ex }}", path: spikes-history/out, retention-days: 3 }
+  collect:
+    needs: [gate, first]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: all }
+      - run: |
+          mkdir p && find all \( -name '*.csv.gz' -o -name '*.log' -o -name '*first*.csv' \) -exec cp {} p/ \;
+          cd p && ls -la && git init -q -b spike-probe
+          git config user.name moonstats-bot && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -qm "gate + first trades" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:spike-probe

@@ -610,6 +610,130 @@ func secs(b []byte) int64 {
 
 var bigMu sync.Mutex
 
+var gateDrop int64
+
+type candles map[int64][2]float64
+
+func gateCandles(u string) (candles, error) {
+	k := candles{}
+	e := lines(strings.Replace(u, "/trades/", "/candlesticks_1m/", 1), func(l []byte) {
+		if ts := pi(field(l, 0)); ts > 0 {
+			k[ts/60] = [2]float64{pf(field(l, 3)), pf(field(l, 4))}
+		}
+	})
+	if e == errMissing { // угод без свічок не буває; якщо файлу угод немає, про це скаже читання угод
+		return k, nil
+	}
+	return k, e
+}
+func (k candles) ok(ts int64, p float64) bool {
+	in := func(m int64) bool {
+		c, ok := k[m]
+		return ok && p <= c[0]*(1+1e-9) && p >= c[1]*(1-1e-9)
+	}
+	return in(ts/60000) || in((ts-2000)/60000) || in((ts+2000)/60000)
+}
+
+// перша угода кожної монети в архіві (час лістингу)
+var firstMu sync.Mutex
+var first = map[string]int64{}
+
+func seen(ex, id string, t int64) {
+	firstMu.Lock()
+	if x, ok := first[ex+","+id]; !ok || t < x {
+		first[ex+","+id] = t
+	}
+	firstMu.Unlock()
+}
+
+var errStop = errors.New("досить")
+
+// spikes first: для кожної монети з плану — час першої угоди в найранішому файлі
+func firstTrades(workers int) {
+	b, e := os.ReadFile("plan/tasks.json")
+	if e != nil {
+		panic(e)
+	}
+	var p Plan
+	if e := json.Unmarshal(b, &p); e != nil {
+		panic(e)
+	}
+	by := map[string][]string{}
+	date := regexp.MustCompile(`(20\d\d-\d\d(-\d\d)?)[^/]*$`)
+	for _, sh := range p.Shards {
+		for _, t := range sh {
+			k := t.Ex + "," + t.ID
+			by[k] = append(by[k], t.U...)
+		}
+	}
+	keys := []string{}
+	for k, u := range by {
+		sort.Slice(u, func(i, j int) bool { return date.FindString(u[i]) < date.FindString(u[j]) })
+		keys = append(keys, k)
+	}
+	pool(len(keys), workers, func(i int) {
+		ex, id, _ := strings.Cut(keys[i], ",")
+		for _, u := range by[keys[i]] {
+			t := int64(0)
+			full := u
+			if ex == "bitget" {
+				full = bgURL(id, pd(u), 1)
+			}
+			e := head1(full, func(l []byte) bool {
+				switch ex {
+				case "binance", "okx":
+					t = pi(field(l, 5))
+				case "bybit":
+					if c := l[0]; c >= '0' && c <= '9' {
+						t = secs(field(l, 0))
+					}
+				case "bitget":
+					t = pi(field(l, 1))
+				}
+				return t > 0
+			})
+			if t > 0 {
+				seen(ex, id, t)
+				return
+			}
+			if e != nil && e != errMissing {
+				fmt.Println("first", keys[i], e)
+				return
+			}
+		}
+	})
+	writeFirst("out/first.csv")
+}
+func writeFirst(name string) {
+	os.MkdirAll("out", 0755)
+	ks := []string{}
+	for k := range first {
+		ks = append(ks, k)
+	}
+	sort.Strings(ks)
+	var o strings.Builder
+	for _, k := range ks {
+		fmt.Fprintf(&o, "%s,%d\n", k, first[k])
+	}
+	os.WriteFile(name, []byte(o.String()), 0644)
+}
+
+// перші рядки файла, без завантаження решти
+func head1(u string, f func([]byte) bool) (err error) {
+	defer func() {
+		if x := recover(); x == errStop {
+			err = nil
+		} else if x != nil {
+			panic(x)
+		}
+	}()
+	return lines(u, func(l []byte) {
+		if f(l) {
+			panic(errStop)
+		}
+	})
+}
+
 type stat struct{ files, trades, skipped, sorted, errs int64 }
 
 func runTask(t Task, from, to int64, st *stat) ([]det, error) {
@@ -647,6 +771,9 @@ func runTask(t Task, from, to int64, st *stat) ([]det, error) {
 		if !sort.SliceIsSorted(v, func(i, j int) bool { return v[i].t < v[j].t }) {
 			sort.SliceStable(v, func(i, j int) bool { return v[i].t < v[j].t })
 			atomic.AddInt64(&st.sorted, 1)
+		}
+		if len(v) > 0 {
+			seen(t.Ex, t.ID, v[0].t)
 		}
 		for _, x := range v {
 			s.trade(x.p, x.t)
@@ -695,17 +822,30 @@ func runTask(t Task, from, to int64, st *stat) ([]det, error) {
 			case "okx":
 				return ordered(s, u, func(l []byte) (int64, float64) { return pi(field(l, 5)), pf(field(l, 3)) })
 			case "gate":
+				// в архіві угод Gate є записи поза ринком (BTC по 0.1 чи 1 238 527), у свічках їх немає:
+				// беремо лише угоди, ціна яких лежить у межах хвилинної свічки
+				k, e := gateCandles(u)
+				if e != nil {
+					return e
+				}
 				var v []tick
+				drop := int64(0)
 				if e := lines(u, func(l []byte) {
 					if c := l[0]; c < '0' || c > '9' {
 						return
 					}
 					if ts := secs(field(l, 0)); ts > 0 {
-						v = append(v, tick{ts, pf(field(l, 2))})
+						p := pf(field(l, 2))
+						if !k.ok(ts, p) {
+							drop++
+							return
+						}
+						v = append(v, tick{ts, p})
 					}
 				}); e != nil {
 					return e
 				}
+				atomic.AddInt64(&gateDrop, drop)
 				buf(s, v)
 			case "bitget":
 				var v []tick
@@ -822,6 +962,8 @@ func run(shard, workers int) {
 	for ex, s := range st {
 		fmt.Fprintf(lg, "%s files=%d trades=%d skipped=%d sorted=%d errs=%d\n", ex, s.files, s.trades, s.skipped, s.sorted, s.errs)
 	}
+	fmt.Fprintf(lg, "gate: угод поза свічкою викинуто %d\n", gateDrop)
+	writeFirst(fmt.Sprintf("out/first-%d.csv", shard))
 	for _, x := range failed {
 		fmt.Fprintln(lg, "FAILED", x)
 	}
@@ -900,6 +1042,8 @@ func main() {
 			l = a[3]
 		}
 		appendLive(a[2], l)
+	case "first":
+		firstTrades(n(2))
 	case "pack":
 		pack(a[2], a[3], a[4])
 	case "bgcheck":
