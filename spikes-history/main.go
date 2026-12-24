@@ -73,7 +73,14 @@ var hc = &http.Client{Timeout: 40 * time.Minute, Transport: &http.Transport{MaxI
 var errMissing = errors.New("missing")
 
 // не частіше 45 запитів/с до OKX: при більшому темпі їхній сервер відмовляє (403)
-var okxTick = time.NewTicker(time.Second / 45)
+var okxTick = time.NewTicker(time.Second / time.Duration(okxRps()))
+
+func okxRps() int {
+	if v, _ := strconv.Atoi(os.Getenv("OKXRPS")); v > 0 {
+		return v
+	}
+	return 45
+}
 
 func open(method, u string) (*http.Response, error) {
 	for a := 0; ; a++ {
@@ -274,8 +281,12 @@ func plan(from, to int64, shards int, want map[string]bool) {
 				}
 				g[k].U = append(g[k].U, "https://public.bybit.com/trading/"+by[i]+"/"+m[1])
 			}
-			for _, t := range g { // розмір оцінюємо по середньому файлу
-				t.Sz = size(t.U[len(t.U)/2]) * int64(len(t.U))
+			var z int64
+			for _, t := range g { // розмір оцінюємо по одному файлу монети
+				if z == 0 {
+					z = size(t.U[len(t.U)/2])
+				}
+				t.Sz = z * int64(len(t.U))
 				add(*t)
 			}
 		})
@@ -340,6 +351,10 @@ func plan(from, to int64, shards int, want map[string]bool) {
 			id, m := oq[i].b+"-USDT-SWAP", oq[i].m
 			if m.full {
 				u := mu1(oq[i].b, m.k)
+				if m.k < ymd(to - 62*dayMs)[:7] { // старі місяці качаємо одразу, відсутні воркер пропустить
+					add(Task{"okx", id, []string{u}, guess(oq[i].b, 15e6)})
+					return
+				}
 				if z := size(u); z > 0 {
 					add(Task{"okx", id, []string{u}, z})
 					return
@@ -360,13 +375,17 @@ func plan(from, to int64, shards int, want map[string]bool) {
 		})
 	}
 	if want["gate"] {
-		pool(len(qs), 60, func(i int) {
-			id, k := qs[i].b+"_USDT", strings.ReplaceAll(qs[i].m.k, "-", "")
-			u := "https://download.gatedata.org/futures_usdt/trades/" + k + "/" + id + "-" + k + ".csv.gz"
-			if z := size(u); z > 0 {
-				add(Task{"gate", id, []string{u}, z})
+		gu := func(b, k string) string {
+			k = strings.ReplaceAll(k, "-", "")
+			return "https://download.gatedata.org/futures_usdt/trades/" + k + "/" + b + "_USDT-" + k + ".csv.gz"
+		}
+		alive := aliveNames(bases, ms, "gate", func(b string, m mon) int64 { return size(gu(b, m.k)) })
+		fmt.Println("gate: монет знайдено", len(alive))
+		for _, b := range alive {
+			for _, m := range ms {
+				add(Task{"gate", b + "_USDT", []string{gu(b, m.k)}, guess(b, 4e6)})
 			}
-		})
+		}
 	}
 	if want["bitget"] { // архів починається у квітні 2024, доба UTC+8
 		bms := months(max(from, pd("2024-04-01")), max(to+dayMs, pd("2024-04-02")))
@@ -440,6 +459,13 @@ func plan(from, to int64, shards int, want map[string]bool) {
 	os.MkdirAll("plan", 0755)
 	b, _ := json.Marshal(p)
 	os.WriteFile("plan/tasks.json", b, 0644)
+}
+
+func guess(b string, z int64) int64 {
+	if b == "BTC" || b == "ETH" {
+		return z * 20
+	}
+	return z
 }
 
 // назви, які хоч раз є в архіві (кожен 2-й місяць) або торгуються зараз
@@ -842,6 +868,8 @@ func main() {
 		plan(pd(a[2]), pd(a[3]), n(4), want)
 	case "run":
 		run(n(2), n(3))
+	case "pack":
+		pack(a[2], a[3], a[4])
 	case "bgcheck":
 		bgcheck()
 	}

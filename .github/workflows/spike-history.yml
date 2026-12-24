@@ -1,6 +1,6 @@
 name: spike-history
 # Історія спайків з публічних архівів бірж. Параметри: spikes-history/job.env.
-# Результат — один коміт у гілці spike-probe.
+# Кожна біржа йде окремо; результат — один коміт у гілці spike-probe.
 on:
   push:
     branches: [spike-history]
@@ -9,35 +9,26 @@ permissions:
   contents: write
 concurrency:
   group: spike-history
+  cancel-in-progress: true
 jobs:
-  plan:
-    runs-on: ubuntu-latest
-    timeout-minutes: 180
-    defaults: { run: { working-directory: spikes-history } }
-    steps:
-      - uses: actions/checkout@v4
-      - run: |
-          set -o pipefail; mkdir -p plan; . ./job.env && sed -i 's#"compress/#"github.com/klauspost/compress/#' main.go && go get github.com/klauspost/compress@v1.17.11 && go build -o spikes . && ./spikes plan $FROM $TO 14 $EX | tee plan.log && mv plan.log plan/
-      - uses: actions/upload-artifact@v4
-        with: { name: plan, path: spikes-history/plan, retention-days: 3 }
-  run:
-    needs: plan
-    runs-on: ubuntu-latest
-    timeout-minutes: 350
-    strategy:
-      fail-fast: false
-      matrix: { shard: [0,1,2,3,4,5,6,7,8,9,10,11,12,13] }
-    defaults: { run: { working-directory: spikes-history } }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { name: plan, path: spikes-history/plan }
-      - run: . ./job.env && sed -i 's#"compress/#"github.com/klauspost/compress/#' main.go && go get github.com/klauspost/compress@v1.17.11 && go build -o spikes . && ./spikes run ${{ matrix.shard }} $WORKERS && cat out/*.log
-      - uses: actions/upload-artifact@v4
-        with: { name: "out-${{ matrix.shard }}", path: spikes-history/out, retention-days: 3 }
+  binance:
+    uses: ./.github/workflows/spike-history-ex.yml
+    with: { ex: binance, n: 4, shards: "[0,1,2,3]" }
+  bybit:
+    uses: ./.github/workflows/spike-history-ex.yml
+    with: { ex: bybit, n: 7, shards: "[0,1,2,3,4,5,6]" }
+  okx:
+    uses: ./.github/workflows/spike-history-ex.yml
+    with: { ex: okx, n: 2, shards: "[0,1]" }
+  gate:
+    uses: ./.github/workflows/spike-history-ex.yml
+    with: { ex: gate, n: 2, shards: "[0,1]" }
+  bitget:
+    uses: ./.github/workflows/spike-history-ex.yml
+    with: { ex: bitget, n: 2, shards: "[0,1]" }
   collect:
-    needs: run
-    if: ${{ !cancelled() && needs.run.result != 'skipped' }}
+    needs: [binance, bybit, okx, gate, bitget]
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
