@@ -13,11 +13,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - id: r
-        run: . spikes-history/partial.env && echo "run=$SRC_RUN" >> $GITHUB_OUTPUT
+        run: . spikes-history/partial.env && echo "a=$RUN_A" >> $GITHUB_OUTPUT && echo "b=$RUN_B" >> $GITHUB_OUTPUT
       - uses: actions/download-artifact@v4
-        with: { path: all, run-id: "${{ steps.r.outputs.run }}", github-token: "${{ github.token }}" }
+        with: { path: a, run-id: "${{ steps.r.outputs.a }}", github-token: "${{ github.token }}" }
+      - uses: actions/download-artifact@v4
+        with: { path: b, run-id: "${{ steps.r.outputs.b }}", github-token: "${{ github.token }}" }
       - run: |
-          mkdir /tmp/p && find all -name '*.csv.gz' -exec cp {} /tmp/p/ \; ; find all -name '*.log' -exec cp {} /tmp/p/ \;
-          cd /tmp/p && ls -la && git init -q -b spike-probe
+          mkdir -p /tmp/p/a /tmp/p/b
+          for d in a b; do find $d \( -name '*.csv.gz' -o -name '*.log' \) -exec cp {} /tmp/p/$d/ \; ; done
+          cd /tmp/p && ls -la a b && git init -q -b spike-probe
           git config user.name moonstats-bot && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A && git commit -qm "spike history partial" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:spike-probe
