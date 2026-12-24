@@ -291,7 +291,28 @@ function cleaned(name){
 }
 
 // ================= Метрики =================
+// Великі вибірки: відкати мають 2 знаки після коми, тож замість сортування рахуємо, скільки разів трапилось кожне
+// значення. Результат той самий, а на мільйонах подій у рази швидше. null — значення не підходять, рахує metrics().
+function metricsBig(a){
+  const n=a.length, q=new Int32Array(n); let lo=Infinity, hi=-Infinity;
+  for(let i=0;i<n;i++){ const k=Math.round(a[i]*100); if(k/100!==a[i]) return null; q[i]=k; if(k<lo) lo=k; if(k>hi) hi=k; }
+  if(!(hi-lo<4e6)) return null;
+  const H=new Int32Array(hi-lo+1); for(let i=0;i<n;i++) H[q[i]-lo]++;
+  const G=+S.good||0, NT=+S.negT||0, T0=+S.g0T||0, T35=+S.g35T||0, T50=+S.g50T||0;
+  let sum=0,g0=0,g19=0,g35=0,g50=0,neg=0,mid=0;
+  for(let i=0;i<H.length;i++){ const c=H[i]; if(!c) continue; const x=(i+lo)/100; sum+=c*x;
+    if(x>=T0)g0+=c; if(x>=G)g19+=c; if(x>=T35)g35+=c; if(x>=T50)g50+=c; if(x<NT)neg+=c; else if(x<G)mid+=c; }
+  const mean=sum/n; let ss=0; for(let i=0;i<H.length;i++){ const c=H[i]; if(c){ const d=(i+lo)/100-mean; ss+=c*d*d; } }
+  const sd=Math.sqrt(ss/(n-1)), cv=mean>0?sd/mean:null, e=(g19-S.m*mid-S.k*neg)/n;
+  // значення на місцях j (за зростанням) — одним проходом
+  const hs=[.25,.5,.75].map(p=>(n-1)*p), need=[...new Set(hs.flatMap(h=>[Math.floor(h),Math.min(n-1,Math.floor(h)+1)]))].sort((x,y)=>x-y), at=new Map();
+  { let cum=0,j=0; for(let i=0;i<H.length&&j<need.length;i++){ cum+=H[i]; while(j<need.length&&need[j]<cum) at.set(need[j++],(i+lo)/100); } }
+  const pq=h=>{ const l=Math.floor(h); return l+1<n?at.get(l)+(at.get(l+1)-at.get(l))*(h-l):at.get(l); };
+  const med=n%2?at.get((n-1)/2):(at.get(n/2-1)+at.get(n/2))/2;
+  return {n,mean,med,cv,g0,g19,g35,g50,neg,mid,min:lo/100,e,max:hi/100,p25:pq(hs[0]),p75:pq(hs[2])};
+}
 function metrics(a){
+  if(a.length>3000){ const b=metricsBig(a); if(b) return b; }
   // Float64Array.sort — числове сортування без функції-порівняння (у рази швидше на 100k+ подій)
   const n=a.length; const v=Float64Array.from(a).sort();
   const mean=v.reduce((s,x)=>s+x,0)/n;
@@ -912,7 +933,8 @@ function coinModalFill(coin,keep){
 
 // чистий % профіту позиції від ролбеку: позиція проти спайку, без плеча на розмір (умовно $100)
 // ролбек ≥0 → спайк×ролбек/100; ролбек <0 → −спайк×|ролбек|/100, але не більше ліквідації 100/плече
-function netPct(e){ const lev=parseFloat(String(e.lev).replace(',','.')); const v=e.sp*e.rb/100; if(v>=0) return v; return lev>0?Math.max(v,-100/lev):v; }
+const LEVN=new Map(); // плече-рядок → число
+function netPct(e){ let lev=LEVN.get(e.lev); if(lev===undefined) LEVN.set(e.lev,lev=parseFloat(String(e.lev).replace(',','.'))); const v=e.sp*e.rb/100; if(v>=0) return v; return lev>0?Math.max(v,-100/lev):v; }
 function mainCols(){
   // [ключ, назва, клас, завжди видима]
   // 5-й елемент true — нова колонка, прихована за замовчуванням (вмикається в панелі колонок)
@@ -1152,7 +1174,7 @@ function gsToUrl(u){
   return u;
 }
 async function refreshNow(manual){
-  if(SRC&&SRC.type==='hist') return; // архів не змінюється
+  if(SRC&&SRC.type==='hist'){ if(SRC.base) histLive(SRC); return; } // сама історія не змінюється, лише свіжі події
   if(!SRC||busy){ if(busy&&manual) PENDING=true; return; } busy=true; const MY=SRC;
   setLive('оновлюю...');
   // дані з колектора; якщо їх нема — пробуємо раз на 10 хв, а поки що запасне джерело
@@ -1520,7 +1542,7 @@ function tabSpanDays(){ const c=CACHE[TAB]; if(!c||!c.ev.length) return 60; let 
 const DTICKS=[1,3,7,10,14,21,30,45,60,90];
 function dTicks(span){ return DTICKS.filter(d=>d<span).concat([span+1]); } // span+1 = «Все»
 // період: кнопки-пресети + «свої N дн.» (замість повзунка). Кнопки, довші за наявні дані, не показуються.
-const PDAYS=[1,3,7,10,14,30,60];
+const PDAYS=[1,3,7,10,14,30,60,180,365];
 const periodCur=(d,span)=>(+d>0&&+d<=span)?+d:0;
 function periodSeg(cur,span,btnAttr,inpAttr){
   const opts=PDAYS.filter(v=>v<span).concat([0]), custom=cur>0&&!opts.includes(cur);
@@ -1562,8 +1584,8 @@ function paintEx(){ document.querySelectorAll('#exbar button').forEach(b=>{ cons
 function setExchange(ex,first){
   if(!EXN[ex]) return; const changed=ex!==EXCH; EXCH=ex; paintEx();
   try{ localStorage.setItem('moonstats_ex',ex); }catch(e){}
-  // на біржі без архіву за вибраний рік повертаємось до живих даних
-  if(HY&&!histOf(ex)[HY]){ HY=0; histOverride(false); }
+  // на біржі без архіву повертаємось до останніх 90 днів
+  if(HY&&!histHas(ex)){ HY=0; histOverride(false); }
   histPaint();
   if(!KEY) return;
   if(changed||first){
@@ -1573,8 +1595,8 @@ function setExchange(ex,first){
   }
   if(HY){
     document.getElementById('gsex').style.display='none'; document.getElementById('gsbox').style.display='none';
-    document.getElementById('empty').textContent='Завантажую архів '+EXN[ex]+' за '+HY+' рік...';
-    const my=SRC={type:'hist',ex,year:HY};
+    document.getElementById('empty').textContent='Завантажую всю історію '+EXN[ex]+'...';
+    const my=SRC={type:'hist',ex};
     histLoad(my).catch(e=>{ if(SRC===my){ setLive('Помилка: '+e.message,true); document.getElementById('empty').textContent='Помилка: '+e.message; } }); return;
   }
   if(VAULT.urls.spike){
