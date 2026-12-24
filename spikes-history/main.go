@@ -894,6 +894,12 @@ func main() {
 		plan(pd(a[2]), pd(a[3]), n(4), want)
 	case "run":
 		run(n(2), n(3))
+	case "append":
+		l := ""
+		if len(a) > 3 {
+			l = a[3]
+		}
+		appendLive(a[2], l)
 	case "pack":
 		pack(a[2], a[3], a[4])
 	case "bgcheck":
