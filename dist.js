@@ -1,5 +1,5 @@
 // Moon Stats: 3 зони лімітів — власний розрахунок кожної монети (вікно монети і колонка «Зони»).
-// Зона 1: 4–7%, найменша сума; зона 2: 8–11%, середня; зона 3: 11–15%, найбільша.
+// Зона 1: 4–7%, найменша сума; зона 2: 8–11%, середня; зона 3: від 11% без верхньої межі, найбільша.
 // Ліміт на d% від ціни до спайка спрацьовує, якщо спайк ≥ d+0,05%. Усе, що спрацювало, закривається разом:
 // вихід забирає 70% руху від піка відкату до середньої ціни входу; витрати 0,17%; без стопа.
 // Повтори тієї самої монети й сторони з паузою до 60 с — одна серія, одне спрацювання. Проливи не рахуються.
@@ -7,8 +7,8 @@
 // Спайк Long у таблиці рахується від дна, тому переводимо: S/(1+S/100).
 const DS={take:.7,cost:.17,over:.05,gap:60000,K:300,minOwn:5,maxSp:60,skipR:25,sum:[100,200,300]};
 // Відступи між лімітами: 1→2 близько 3% (2,5–3,5), 2→3 від 3,5 до 5%. На реальних драбинках HH медіани 3,0 і 3,8%.
-const DS_Z=[[4,7],[8,11],[11,15]], DS_GAP=[[2.5,3.5],[3.5,5]];
-const DS_SETS=[]; for(let a=4;a<=7;a+=.5) for(let b=8;b<=11;b+=.5) for(let c=11;c<=15;c+=.5)
+const DS_Z=[[4,7],[8,11],[11]], DS_GAP=[[2.5,3.5],[3.5,5]];
+const DS_SETS=[]; for(let a=4;a<=7;a+=.5) for(let b=8;b<=11;b+=.5) for(let c=11;c<=b+DS_GAP[1][1];c+=.5) // зону 3 обмежує лише відступ від зони 2
   if(b-a>=DS_GAP[0][0]&&b-a<=DS_GAP[0][1]&&c-b>=DS_GAP[1][0]&&c-b<=DS_GAP[1][1]) DS_SETS.push([a,b,c]);
 const dsN=x=>String(x).replace('.',',');
 const dsSp=e=>e.side==='Long'?e.sp/(1+e.sp/100):e.sp;
@@ -83,7 +83,7 @@ function dsFill(coin){
   const D=dsData(manRange(MQ)), x=DSUI.side, r=D.get(coin,x), l=D.last.get(coin);
   const bad=l&&l.rb<DS.skipR;
   const NM=['найменша сума','середня сума','найбільша сума'];
-  const zone=(z,i)=>`<div class="zc z${i+1}"><div class="zh">Зона ${i+1} <span class="muted">${dsN(DS_Z[i][0])}–${dsN(DS_Z[i][1])}%</span></div>`+
+  const zone=(z,i)=>`<div class="zc z${i+1}"><div class="zh">Зона ${i+1} <span class="muted">${DS_Z[i][1]?dsN(DS_Z[i][0])+'–'+dsN(DS_Z[i][1]):'від '+dsN(DS_Z[i][0])}%</span></div>`+
     `<div class="zd">${dsN(r.L[i])}%${i?` <span class="zgap">+${dsN(r.L[i]-r.L[i-1])}% від зони ${i}</span>`:''}</div><label class="zs">$<input type="text" inputmode="decimal" data-zi="${i}" value="${dsN(DSW[i])}" title="Сума ліміту в цій зоні"> <span class="muted">${NM[i]}</span></label>`+
     `<div class="zr">${z.n?`спрацювала ${dsRaz(z.n)}<br><b>${Math.round(100*z.win/z.n)}%</b> у плюс, разом <b class="${dsC(z.usd)}">${ds$(z.usd)}</b>`:'на цій монеті ще не спрацьовувала'}${z.n<DS.minOwn?'<br><span class="muted">мало даних, відстань — за ринком</span>':''}</div></div>`;
   // готові драбинки: для кожної першої відстані — найкраща пара далі (та сама вага ринку), відступи ті самі
