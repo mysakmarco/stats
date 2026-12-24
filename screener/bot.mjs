@@ -100,6 +100,7 @@ async function pushAll(pp) {
   const info = {at: new Date(now).toISOString(), subs: 0, sent: 0, fail: 0, err: "",
     notified: (pp.notified || []).slice(-400), tested: Object.assign({}, pp.tested), dead: Object.assign({}, pp.dead),
     seen: Object.assign({}, pp.seen), last: pp.last || null};
+  const stratWhy = ev("stratWhy");
   const phase = ev("phase"), dupOf = ev("dupOf"), winEnd = ev("winEnd"), nice = ev("nice"), PX = ev("PX"), rrAt = ev("rrAt");
   // нові сетапи, які ще можна торгувати (ліміт ще стоїть або по ринку ще RR ≥ 2), не дублікати
   const done = new Set(info.notified);
@@ -138,7 +139,9 @@ async function pushAll(pp) {
         body: en ? "Notifications reach this device. New setups will arrive like this." : "Сповіщення на цей пристрій доходять. Нові сетапи приходитимуть так само.",
         tag: "test", url: "./", ttl: 3600});
     }
-    const mine = fresh.filter(j => (pr.dir === "LONG" || pr.dir === "SHORT" ? j.dir === pr.dir : true) && (pr.tier === "A" ? j.tier === "A" : true));
+    // правила «Стратегії» цього пристрою (старі підписки без них: лише Лондон 09–12, RR до 3, лише крипта)
+    const sp = {kzmode: pr.kz || "london", maxrr: pr.maxrr ?? "3", noncrypto: pr.nc || "hide"};
+    const mine = fresh.filter(j => (pr.dir === "LONG" || pr.dir === "SHORT" ? j.dir === pr.dir : true) && (pr.tier === "A" ? j.tier === "A" : true) && !stratWhy(j, j.t0, sp));
     if (mine.length > 3) {
       const end = Math.min(...mine.map(j => winEnd(j)));
       msgs.push({title: en ? `🟢 ${mine.length} new setups` : `🟢 Нових сетапів: ${mine.length}`,

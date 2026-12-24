@@ -2,14 +2,15 @@
 <html lang="uk">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0d1322">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Скрінер">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>SMC Скрінер</title>
@@ -269,6 +270,210 @@ nav button.act{color:var(--accent);background:rgba(244,183,64,.1)}
 nav button em{position:absolute;top:2px;left:calc(50% + 6px);margin:0;min-width:17px;height:17px;padding:0 5px;border-radius:999px;background:var(--accent);color:#1a1204;font:700 10.5px var(--sans);line-height:17px;opacity:1}
 nav button em:empty{display:none}
 @media (prefers-reduced-motion:reduce){.scan:active,.btn2:active,.mine:active,.copy:active{transform:none}}
+
+/* ===== вигляд v3: як iOS (темна тема) + розкладка для ПК ===== */
+:root{
+  --bg:#000; --panel:#1c1c1e; --panel2:#2c2c2e; --panel3:#3a3a3c;
+  --line:rgba(84,84,88,.55); --line2:rgba(84,84,88,.8); --sep:rgba(84,84,88,.55);
+  --text:#fff; --mute:rgba(235,235,245,.6); --mute2:rgba(235,235,245,.3);
+  --accent:#0a84ff; --tint:#0a84ff; --long:#30d158; --short:#ff453a; --warn:#ff9f0a; --gold:#ffd60a;
+  --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Inter","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","Segoe UI",Roboto,sans-serif;
+  --r-lg:18px; --r-md:12px; --r-sm:10px;
+}
+html{-webkit-text-size-adjust:100%}
+body{background:#000;font:17px/1.4 var(--sans);letter-spacing:-.01em;font-feature-settings:"tnum","cv11","ss01";-webkit-tap-highlight-color:transparent}
+#app{background:#000;max-width:600px}
+::selection{background:rgba(10,132,255,.45)}
+/* верх: маленька навігація + великий заголовок, як в iOS */
+header{background:rgba(0,0,0,.72);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-bottom:.5px solid var(--sep);padding:calc(8px + env(safe-area-inset-top)) 16px 10px}
+h1{font:600 15px var(--sans);letter-spacing:-.01em;color:var(--mute);gap:7px}
+h1 span{color:var(--mute);font-weight:600}
+h1::before{width:20px;height:20px;border-radius:5px;box-shadow:none}
+.clock{font:500 13px var(--sans);color:var(--mute)}
+.ltitle{font:700 34px/1.12 var(--sans);letter-spacing:-.025em;margin:6px 0 2px;color:var(--text)}
+.chips{gap:6px;margin-top:8px}
+.chip{font:600 13px var(--sans);padding:4px 11px;border:0;background:var(--panel2);color:var(--mute);border-radius:999px}
+.chip.on{background:rgba(48,209,88,.18);color:var(--long)}
+.chip.bull{color:var(--long);background:rgba(48,209,88,.14)}
+.chip.bear{color:var(--short);background:rgba(255,69,58,.14)}
+main{padding:14px 16px 28px}
+.view{gap:14px}
+.note{font:400 13px/1.4 var(--sans);color:var(--mute);margin:0}
+.status{font:400 13px var(--sans);color:var(--mute)}
+/* кнопки */
+.scan{background:var(--tint);color:#fff;border-radius:14px;padding:15px;font:600 17px var(--sans);box-shadow:none;letter-spacing:-.01em}
+.scan:active{opacity:.75;transform:none}
+.btn2{background:var(--panel2);border:0;color:var(--tint);border-radius:12px;padding:12px 14px;font:500 16px var(--sans)}
+.btn2:active{opacity:.6;transform:none}
+.btn2.danger{color:var(--short)}
+.btns .btn2.on{background:var(--tint);color:#fff}
+.copy{border:0;background:var(--panel2);color:var(--tint);border-radius:999px;padding:6px 12px;font:600 13px var(--sans)}
+.mine{border:0;background:var(--panel2);color:var(--text);border-radius:999px;font:600 13px var(--sans);padding:6px 12px}
+.mine.on{background:var(--long);color:#000}
+.bar{height:3px;background:var(--panel2);border-radius:2px}
+.bar i{background:var(--tint)}
+/* поля */
+input,select{background:var(--panel2);border:0;border-radius:10px;color:var(--text);font:400 17px var(--sans);padding:11px 12px}
+input:focus,select:focus{outline:none;box-shadow:0 0 0 2px var(--tint)}
+select{-webkit-appearance:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='14' viewBox='0 0 10 14'%3E%3Cpath d='M1.5 5L5 1.5 8.5 5M1.5 9L5 12.5 8.5 9' fill='none' stroke='%23ebebf599' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:30px}
+label,.lbl{font:400 15px var(--sans);color:var(--mute)}
+/* сегментований перемикач (Огляд / Історія, Бот / Мої) */
+#st-seg,#st-mode,#st-filt{display:flex;flex-wrap:nowrap;gap:0;background:rgba(118,118,128,.24);border-radius:10px;padding:2px}
+#st-seg button,#st-mode button,#st-filt button{flex:1;border:0;background:transparent;color:var(--text);border-radius:8px;padding:7px 8px;font:500 13px var(--sans);white-space:nowrap}
+#st-seg button.on,#st-mode button.on,#st-filt button.on{background:#636366;color:#fff;box-shadow:0 3px 8px rgba(0,0,0,.25)}
+/* кнопки-вибір (біржі, ринки, фільтр історії) */
+.mkts{gap:8px}
+.mkts button,.hctl button{border:0;background:var(--panel2);color:var(--text);border-radius:999px;padding:7px 13px;font:500 14px var(--sans)}
+.mkts button.on,.hctl button.on{background:var(--tint);color:#fff}
+/* картка сетапу */
+.card{background:var(--panel);border:0;border-radius:var(--r-lg);padding:16px;gap:12px;box-shadow:none}
+.card::before{display:none}
+.card.LONG,.card.SHORT{box-shadow:none}
+.sym{font:700 22px var(--sans);letter-spacing:-.02em}
+.dir{font:600 12px var(--sans);padding:3px 9px;border-radius:999px;letter-spacing:0}
+.LONG .dir{background:rgba(48,209,88,.16);color:var(--long)}
+.SHORT .dir{background:rgba(255,69,58,.16);color:var(--short)}
+.mk{font:400 13px var(--sans);color:var(--mute)}
+.pill{font:600 13px var(--sans);padding:5px 11px;border-radius:999px;background:var(--panel2);color:var(--mute)}
+.pill.ENTER{background:var(--tint);color:#fff;box-shadow:none}
+.pill.WAIT{border:0;background:rgba(10,132,255,.16);color:var(--tint)}
+.cell{background:var(--panel2);border:0;border-radius:12px;padding:8px 10px}
+.cell small{font:400 12px var(--sans);color:var(--mute)}
+.cell b{font:600 15px var(--sans);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.cp:hover,.cp:focus-visible{background:var(--panel3);border-color:transparent}
+.score{font:400 13px var(--sans);color:var(--mute)}
+details summary{color:var(--tint);font:500 15px var(--sans)}
+h3{font:600 17px var(--sans);color:var(--text);margin-top:12px}
+.ckh{font:600 13px var(--sans);color:var(--mute)}
+ul{font-size:15px}
+li.w{color:var(--warn)}
+.chart{background:#0b0b0c;border:0;border-radius:12px}
+.rnum{font:700 22px var(--sans);letter-spacing:-.02em}
+.rnum.md{color:var(--warn)}
+.segs span{height:6px;border-radius:3px;background:var(--panel3)}
+.segs span.y{background:var(--long)}
+.segs span.n{background:rgba(255,69,58,.6)}
+.tier{border-radius:9px;font:700 15px var(--sans)}
+.tier.A{background:var(--long);color:#000}.tier.B{background:var(--warn);color:#000}
+.life{border:0;border-radius:12px;font:500 14px var(--sans);background:var(--panel2)}
+.life.go{background:rgba(48,209,88,.14);color:var(--long)}
+.life.mkt{background:rgba(255,159,10,.14);color:var(--warn)}
+.life.hold{background:rgba(10,132,255,.14);color:#64b0ff}
+.ladder em{font:600 11px var(--sans)}
+.empty{background:var(--panel);border:0;border-radius:var(--r-lg);color:var(--mute);font-size:15px}
+.subh{font:700 22px var(--sans);letter-spacing:-.02em;color:var(--text);margin:14px 0 0}
+.sec{font:400 13px var(--sans);color:var(--mute);text-transform:uppercase;letter-spacing:.02em;margin:0 16px 7px;display:block}
+.sec::before{display:none}
+.radar p{font-size:15px}
+/* сигнали в роботі */
+.arow{background:var(--panel);border:0;border-radius:var(--r-lg);padding:14px}
+.arow .t b{font:700 18px var(--sans)}
+.arow small{font:400 13px var(--sans)}
+/* статистика */
+.stats{gap:8px}
+.tile{background:var(--panel);border:0;border-radius:14px;padding:10px 12px}
+.tile small{font:400 12px var(--sans);color:var(--mute)}
+.tile b{font:700 22px var(--sans);letter-spacing:-.02em}
+.tbl{background:var(--panel);border:0;border-radius:14px;font:400 14px var(--sans)}
+.tbl th{font:500 12px var(--sans);color:var(--mute)}
+.tbl th,.tbl td{border-bottom:.5px solid var(--sep);padding:9px 10px}
+.tbl td.pos{color:var(--long)}.tbl td.neg{color:var(--short)}
+.wr{background:var(--panel3)}.wr i{background:var(--long)}
+.tblk{display:flex;flex-direction:column;gap:8px;min-width:0}
+.tblk .subh{font-size:17px;margin:4px 0 0}
+.tgrid{display:flex;flex-direction:column;gap:18px;margin-top:6px}
+details.hx{background:var(--panel);border:0;border-left:0;border-radius:14px;position:relative;overflow:hidden}
+details.hx::before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:3px;border-radius:0 3px 3px 0;background:var(--panel3)}
+details.hx.win::before{background:var(--long)}details.hx.loss::before{background:var(--short)}details.hx.open::before{background:var(--tint)}
+details.hx>summary{padding:11px 14px}
+details.hx>summary b{font:600 16px var(--sans)}
+.kv{font-size:14px}.kv b{font:600 14px var(--sans)}
+.dupt{border:0;background:var(--panel2);font:600 11px var(--sans);border-radius:6px;padding:2px 6px}
+#h-q{margin-top:10px}
+#toast{background:rgba(44,44,46,.92);color:#fff;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);font:600 15px var(--sans);border-radius:999px;padding:11px 18px;bottom:96px}
+.appbox{background:transparent;border:0;border-radius:0;padding:12px 16px;font-size:15px;color:var(--text)}
+.appbox .scan{margin-top:4px}
+/* нижня панель вкладок iOS */
+nav{background:rgba(22,22,24,.78);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-top:.5px solid var(--sep);padding:6px 6px calc(4px + env(safe-area-inset-bottom));gap:0}
+nav button{color:rgba(235,235,245,.5);padding:4px 2px 6px;font:500 10.5px var(--sans);gap:3px;border-radius:0;background:none!important}
+nav button svg{width:25px;height:25px;stroke-width:1.9}
+nav button.act{color:var(--tint)}
+nav button em{background:var(--short);color:#fff;font:600 11px var(--sans);top:0}
+nav .brand{display:none}
+/* групи налаштувань (inset grouped) */
+#v-settings{gap:26px}
+.grp{display:flex;flex-direction:column;gap:7px}
+.grp>.note{margin:0 16px}
+.gbody{background:var(--panel);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+.gbody .two{display:contents}
+.gbody>label,.gbody .two>label,.gbody>.lbl,.gbody>.btns,.gbody>.appbox{border-top:.5px solid var(--sep);margin-top:-.5px}
+.gbody label{flex-direction:row;align-items:center;justify-content:space-between;gap:14px;min-height:46px;padding:7px 16px;color:var(--text);font:400 16px/1.3 var(--sans)}
+.gbody label>select,.gbody label>input{flex:0 1 auto;width:auto;max-width:52%;background-color:transparent;color:var(--mute);text-align:right;text-align-last:right;padding:8px 26px 8px 0;font:400 16px var(--sans);border-radius:6px;background-position:right 2px center}
+.gbody label>input{padding-right:2px;max-width:40%;color:var(--text)}
+.gbody label>input[type=number]{width:96px}
+.gbody label>select:focus,.gbody label>input:focus{box-shadow:none;color:var(--tint)}
+.gbody label.stack{flex-direction:column;align-items:stretch;gap:8px;padding:11px 16px}
+.gbody label.stack>input{max-width:none;width:100%;text-align:left;background:var(--panel2);padding:10px 12px;border-radius:10px}
+.gbody .lbl{display:flex;flex-direction:column;gap:10px;padding:12px 16px;color:var(--text);font:400 16px var(--sans)}
+.gbody .btns{flex-direction:column;gap:0}
+.gbody .btns .btn2{background:transparent;border-radius:0;text-align:left;padding:13px 16px;font:400 16px var(--sans);flex:none;width:100%}
+.gbody .btns .btn2+.btn2{border-top:.5px solid var(--sep)}
+.gbody .btns .btn2.on{background:transparent;color:var(--tint)}
+/* перемикач iOS замість «Так / Ні» */
+.sw{flex:none;position:relative;width:51px;height:31px;border-radius:999px;border:0;background:rgba(120,120,128,.32);cursor:pointer;transition:background .2s;padding:0}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.15),0 1px 1px rgba(0,0,0,.16);transition:transform .2s}
+.sw[aria-checked=true]{background:var(--long)}
+.sw[aria-checked=true]::after{transform:translateX(20px)}
+.sw:focus-visible{outline:2px solid var(--tint);outline-offset:2px}
+select.swsel{display:none}
+.why{font:500 13px var(--sans);color:var(--warn);background:rgba(255,159,10,.12);border-radius:10px;padding:6px 10px;align-self:flex-start}
+@media (prefers-reduced-motion:reduce){.sw,.sw::after{transition:none}}
+.tile small{white-space:normal;line-height:1.2;overflow:visible}
+@media (max-width:420px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* ===== ПК і планшет у ширину ===== */
+@media (min-width:900px){
+  body{display:block;background:#000}
+  #app{max-width:none;display:grid;grid-template-columns:250px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);height:100%}
+  nav{grid-column:1;grid-row:1/3;display:flex;flex-direction:column;gap:2px;padding:calc(18px + env(safe-area-inset-top)) 12px 18px;border-top:0;border-right:.5px solid var(--sep);background:#0d0d0f;backdrop-filter:none;-webkit-backdrop-filter:none;overflow-y:auto}
+  nav .brand{display:flex;align-items:center;gap:10px;padding:2px 10px 18px;font:700 19px var(--sans);letter-spacing:-.02em;color:var(--text)}
+  nav .brand img{width:30px;height:30px;border-radius:8px}
+  nav .brand small{display:block;font:400 12px var(--sans);color:var(--mute);letter-spacing:0}
+  nav button{flex-direction:row;justify-content:flex-start;gap:12px;padding:9px 12px;border-radius:10px;font:500 15px var(--sans);color:var(--text);position:relative}
+  nav button svg{width:21px;height:21px;color:var(--tint)}
+  nav button:hover{background:rgba(255,255,255,.05)!important}
+  nav button.act{background:var(--tint)!important;color:#fff}
+  nav button.act svg{color:#fff}
+  nav button em{position:static;margin-left:auto;background:rgba(255,255,255,.14)}
+  nav button.act em{background:rgba(255,255,255,.25)}
+  header{grid-column:2;grid-row:1;padding:16px 32px 12px}
+  header .top h1{display:none}
+  header .top{justify-content:flex-end;position:absolute;right:32px;top:20px}
+  header{position:relative}
+  .ltitle{margin-top:4px}
+  main{grid-column:2;grid-row:2;padding:20px 32px 40px}
+  main>.view{max-width:1400px;margin:0 auto}
+  #v-setups>label,#v-setups>.scan{max-width:420px}
+  #v-setups>.scan{align-self:flex-start;padding:12px 28px}
+  #v-setups .stats{max-width:720px}
+  #setups.act,#radar.act{display:grid;grid-template-columns:repeat(auto-fill,minmax(400px,1fr));gap:16px;align-items:start}
+  #setups>.subh,#radar>.subh,#setups>.empty,#radar>.empty{grid-column:1/-1}
+  .acts{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:12px}
+  #v-stats .stats{grid-template-columns:repeat(4,minmax(0,1fr));max-width:900px}
+  #stats-body>.chart{max-width:900px;max-height:300px}
+  #st-seg,#st-mode,#st-filt{max-width:460px}
+  .tgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 26px}
+  .tgrid>.tblk.wide{grid-column:1/-1}
+  #hist-body>div{max-width:980px}
+  #v-settings.act{display:block;column-count:2;column-gap:32px;max-width:1100px}
+  #v-settings .grp{break-inside:avoid;margin-bottom:28px}
+  #toast{bottom:30px;left:calc(50% + 125px)}
+}
+@media (min-width:1500px){
+  #v-settings.act{column-count:3}
+  .tgrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
 </style>
 </head>
 <body>
@@ -278,6 +483,7 @@ nav button em:empty{display:none}
       <h1>SMC <span>Скрінер</span></h1>
       <div class="clock" id="clock"></div>
     </div>
+    <h2 class="ltitle" id="ltitle">Сетапи</h2>
     <div class="chips" id="chips"></div>
   </header>
   <main>
@@ -306,121 +512,120 @@ nav button em:empty{display:none}
       <input type="file" id="j-file" accept=".json,application/json" hidden>
     </section>
     <section class="view" id="v-settings">
-      <label>Мова / Language
-        <select id="s-lang"><option value="uk">Українська</option><option value="en">English</option></select>
-      </label>
-      <div class="sec">Застосунок і сповіщення на телефон</div>
-      <div class="appbox" id="appBox"></div>
-      <div class="two">
+      <div class="grp"><div class="sec">Стратегія</div><div class="gbody">
+        <label>Торгувати лише в kill zone
+          <select id="s-kzmode"><option value="london">Лише Лондон 09–12</option><option value="both">Лондон 09–12 і NY 14–17</option><option value="off">Завжди (без фільтра)</option></select>
+        </label>
+        <label>Ховати сетапи з RR від
+          <select id="s-maxrr"><option value="3">3 і вище</option><option value="4">4 і вище</option><option value="0">Не ховати</option></select>
+        </label>
+        <label>Форекс, метали, акції
+          <select id="s-noncrypto"><option value="hide">Ховати</option><option value="show">Показувати</option></select>
+        </label>
+        <label>Беззбиток після
+          <select id="s-be"><option value="1">+1R</option><option value="1.5">+1.5R</option><option value="0">Не переносити</option></select>
+        </label>
+      </div><p class="note">Ці правила вирішують, що показується в «Сетапах» і що приходить у сповіщеннях. Бот однаково записує в журнал усі сетапи, щоб статистика вчилась і на відсіяних. У «Статистиці» є перемикач «За моїми правилами».</p></div>
+
+      <div class="grp"><div class="sec">Застосунок і сповіщення на телефон</div><div class="gbody">
+        <div class="appbox" id="appBox"></div>
         <label>Сповіщати про
           <select id="s-pushtier"><option value="all">Класи A і B</option><option value="A">Лише клас A</option></select>
         </label>
         <label>Напрямок у сповіщеннях
           <select id="s-pushdir"><option value="all">LONG і SHORT</option><option value="LONG">Лише LONG</option><option value="SHORT">Лише SHORT</option></select>
         </label>
-      </div>
-      <div class="btns"><button class="btn2" id="pushBtn" type="button">Увімкнути сповіщення</button><button class="btn2" id="pushTest" type="button">Перевірити</button></div>
-      <p class="note" id="pushSt"></p>
-      <p class="note">Сповіщення надсилає бот на сервері GitHub, тому вони приходять і коли застосунок закритий. Бот сканує раз на ~5 хв, тож сповіщення приходить через 0–10 хв після появи сетапу. Приходять лише нові сетапи «Вхід зараз», поки їх ще можна торгувати. У тексті є рівні і час, до якого сетап діє.</p>
+        <div class="btns"><button class="btn2" id="pushBtn" type="button">Увімкнути сповіщення</button><button class="btn2" id="pushTest" type="button">Перевірити</button></div>
+      </div><p class="note" id="pushSt"></p>
+      <p class="note">Сповіщення надсилає бот на сервері GitHub, тому вони приходять і коли застосунок закритий. Бот сканує раз на ~5 хв, тож сповіщення приходить через 0–10 хв після появи сетапу. Приходять лише нові сетапи «Вхід зараз», поки їх ще можна торгувати. У тексті є рівні і час, до якого сетап діє.</p></div>
 
-      <div class="sec">Скан</div>
-      <div class="lbl">Біржі (можна кілька)
-        <div class="mkts" id="s-exchanges">
-          <button type="button" data-x="binance">Binance</button><button type="button" data-x="bybit">Bybit</button><button type="button" data-x="bitget">Bitget</button><button type="button" data-x="okx">OKX</button><button type="button" data-x="gate">Gate</button><button type="button" data-x="htx">HTX</button><button type="button" data-x="kucoin">KuCoin</button><button type="button" data-x="bingx">BingX</button><button type="button" data-x="mexc">MEXC</button><button type="button" data-x="hyperliquid">Hyperliquid</button><button type="button" data-x="blofin">BloFin</button><button type="button" data-x="woo">WOO X</button>
+      <div class="grp"><div class="sec">Скан</div><div class="gbody">
+        <div class="lbl">Біржі (можна кілька)
+          <div class="mkts" id="s-exchanges">
+            <button type="button" data-x="binance">Binance</button><button type="button" data-x="bybit">Bybit</button><button type="button" data-x="bitget">Bitget</button><button type="button" data-x="okx">OKX</button><button type="button" data-x="gate">Gate</button><button type="button" data-x="htx">HTX</button><button type="button" data-x="kucoin">KuCoin</button><button type="button" data-x="bingx">BingX</button><button type="button" data-x="mexc">MEXC</button><button type="button" data-x="hyperliquid">Hyperliquid</button><button type="button" data-x="blofin">BloFin</button><button type="button" data-x="woo">WOO X</button>
+          </div>
         </div>
-      </div>
-      <p class="note">Кожна монета сканується один раз: на першій вибраній біржі зі списку, де вона є. На картці видно біржу і де ще торгується монета. KuCoin, BingX і MEXC не дають браузеру брати свої дані, тому їх сканує лише бот на сервері (статистика). MetaTrader підключити сюди неможливо: у нього немає відкритого доступу до котирувань для сайту.</p>
-      
-      <div class="lbl">Ринки
-        <div class="mkts" id="s-markets">
-          <button type="button" data-g="crypto">Крипта</button><button type="button" data-g="fx">Форекс</button><button type="button" data-g="metals">Метали</button><button type="button" data-g="idx">Індекси</button><button type="button" data-g="stocks">Акції</button>
+        <div class="lbl">Ринки
+          <div class="mkts" id="s-markets">
+            <button type="button" data-g="crypto">Крипта</button><button type="button" data-g="fx">Форекс</button><button type="button" data-g="metals">Метали</button><button type="button" data-g="idx">Індекси</button><button type="button" data-g="stocks">Акції</button>
+          </div>
         </div>
-      </div>
-      <p class="note">Форекс: EURUSD, GBPUSD, USDJPY (Bybit), AUDUSD, USDCAD, USDCHF, EURCHF (Kraken). Метали: золото, срібло. Індекси: NAS100, GER40, SPX500, US30, UK100 (Gate). Джерело видно на картці. Це котирування крипто-бірж: ціна може на кілька пунктів відрізнятись від брокера, звіряй рівні на своєму графіку.</p>
-      <div class="two">
         <label>Крипто-пар за обігом<input id="s-top" type="number" min="5" max="150" inputmode="numeric"></label>
         <label>Глибина пошуку sweep, свічок<input id="s-lookback" type="number" min="20" max="250" inputmode="numeric"></label>
-      </div>
-      <label>Свій список (через кому, порожньо = топ за обігом)
-        <input id="s-symbols" type="text" placeholder="BTCUSDT,ETHUSDT" autocapitalize="characters">
-      </label>
+        <label class="stack">Свій список (через кому, порожньо = топ за обігом)
+          <input id="s-symbols" type="text" placeholder="BTCUSDT,ETHUSDT" autocapitalize="characters">
+        </label>
+      </div><p class="note">Кожна монета сканується один раз: на першій вибраній біржі зі списку, де вона є. На картці видно біржу і де ще торгується монета. KuCoin, BingX і MEXC не дають браузеру брати свої дані, тому їх сканує лише бот на сервері (статистика). MetaTrader підключити сюди неможливо: у нього немає відкритого доступу до котирувань для сайту.</p>
+      <p class="note">Форекс: EURUSD, GBPUSD, USDJPY (Bybit), AUDUSD, USDCAD, USDCHF, EURCHF (Kraken). Метали: золото, срібло. Індекси: NAS100, GER40, SPX500, US30, UK100 (Gate). Джерело видно на картці. Це котирування крипто-бірж: ціна може на кілька пунктів відрізнятись від брокера, звіряй рівні на своєму графіку.</p></div>
 
-      <div class="sec">Фільтри</div>
-      <div class="two">
+      <div class="grp"><div class="sec">Фільтри</div><div class="gbody">
         <label>Напрямок
           <select id="s-dir"><option value="all">LONG і SHORT</option><option value="LONG">Лише LONG</option><option value="SHORT">Лише SHORT</option></select>
         </label>
         <label>Сортування
           <select id="s-sort"><option value="score">За балом</option><option value="rules">За к-стю правил</option><option value="rr">За RR</option><option value="dist">Найближчі до входу</option></select>
         </label>
-      </div>
-      <div class="two">
         <label>Мін. бал<input id="s-min" type="number" min="0" max="20" inputmode="numeric"></label>
         <label>Мін. правил ✓ (з 14)<input id="s-minrules" type="number" min="0" max="14" inputmode="numeric"></label>
-      </div>
-      <div class="two">
         <label>Мін. RR<input id="s-minrr" type="number" min="1" max="10" step="0.5" inputmode="decimal"></label>
         <label>Крипта проти BTC
           <select id="s-btc"><option value="warn">Показувати з попередженням</option><option value="hide">Ховати</option><option value="off">Не перевіряти</option></select>
         </label>
-      </div>
-      <label>Вхід лише коли всі критичні правила ✓
-        <select id="s-critonly"><option value="1">Так (рекомендовано)</option><option value="0">Ні, показувати й з ✗ у критичних</option></select>
-      </label>
-      <label>Угоди «чекати лімітку» (ціна ще не в зоні)
-        <select id="s-waits"><option value="radar">На радарі (у сетапах лише готові до входу)</option><option value="setups">У сетапах разом з готовими</option></select>
-      </label>
-      <label>Пропущені сетапи (ціль відпрацювала, зону тестували, RR &lt; 2)
-        <select id="s-skips"><option value="0">Не показувати</option><option value="1">Показувати на радарі</option></select>
-      </label>
+        <label>Вхід лише коли всі критичні правила ✓
+          <select id="s-critonly"><option value="1">Так (рекомендовано)</option><option value="0">Ні, показувати й з ✗ у критичних</option></select>
+        </label>
+        <label>Угоди «чекати лімітку» (ціна ще не в зоні)
+          <select id="s-waits"><option value="radar">На радарі (у сетапах лише готові до входу)</option><option value="setups">У сетапах разом з готовими</option></select>
+        </label>
+        <label>Пропущені сетапи (ціль відпрацювала, зону тестували, RR &lt; 2)
+          <select id="s-skips"><option value="0">Не показувати</option><option value="1">Показувати на радарі</option></select>
+        </label>
+      </div></div>
 
-      <div class="sec">Ризик</div>
-      <div class="two">
+      <div class="grp"><div class="sec">Ризик</div><div class="gbody">
         <label>Депозит, USDT<input id="s-balance" type="number" min="0" inputmode="decimal"></label>
         <label>Ризик на угоду, %<input id="s-risk" type="number" min="0.1" max="5" step="0.1" inputmode="decimal"></label>
-      </div>
+      </div></div>
 
-      <div class="sec">Автооновлення і сповіщення</div>
-      <div class="two">
+      <div class="grp"><div class="sec">Автооновлення і сповіщення</div><div class="gbody">
         <label>Автооновлення, хв (0 = вимк.)<input id="s-loop" type="number" min="0" max="60" inputmode="numeric"></label>
         <label>Автоскан лише в kill zone
           <select id="s-kzonly"><option value="0">Ні, завжди</option><option value="1">Так</option></select>
         </label>
-      </div>
-      <div class="two">
         <label>Звук про новий сетап
           <select id="s-sound"><option value="1">Увімкнено</option><option value="0">Вимкнено</option></select>
         </label>
         <label>Вібрація (телефон)
           <select id="s-vibro"><option value="1">Увімкнено</option><option value="0">Вимкнено</option></select>
         </label>
-      </div>
-      <label>Сповіщення від відкритої сторінки (її власні скани)
-        <select id="s-notify"><option value="0">Вимкнено</option><option value="1">Увімкнено</option></select>
-      </label>
-      <p class="note">Це сповіщення від самої сторінки, поки вона відкрита і сканує. Щоб сповіщення приходили, коли застосунок закритий, увімкни їх у блоці «Застосунок і сповіщення на телефон» вище. Вібрація працює на Android, на iPhone ні.</p>
+        <label>Сповіщення від відкритої сторінки (її власні скани)
+          <select id="s-notify"><option value="0">Вимкнено</option><option value="1">Увімкнено</option></select>
+        </label>
+      </div><p class="note">Це сповіщення від самої сторінки, поки вона відкрита і сканує. Щоб сповіщення приходили, коли застосунок закритий, увімкни їх у блоці «Застосунок і сповіщення на телефон» вище. Вібрація працює на Android, на iPhone ні.</p></div>
 
-      <div class="sec">Спільна історія (GitHub)</div>
+      <div class="grp"><div class="sec">Спільна історія (GitHub)</div><div class="gbody">
+        <label class="stack">Ключ GitHub (fine-grained token, доступ Contents: Read and write лише до mysakmarco/stats)
+          <input id="s-ghtoken" type="password" autocomplete="off" placeholder="github_pat_…">
+        </label>
+        <div class="btns"><button class="btn2" id="ghBtn" type="button">Синхронізувати зараз</button><button class="btn2" id="ghClr" type="button">Стерти ключ у полі</button></div>
+      </div><p class="note" id="ghSt"></p>
       <p class="note">Журнал угод зберігається в репозиторії mysakmarco/stats (гілка screener-data, файл screener/journal.json) і однаковий на всіх пристроях. Без ключа пристрій лише читає історію. З ключем він ще й дописує нові угоди. Репозиторій публічний, тому історію угод може побачити будь-хто, хто знайде файл.</p>
-      <label>Ключ GitHub (fine-grained token, доступ Contents: Read and write лише до mysakmarco/stats)
-        <input id="s-ghtoken" type="password" autocomplete="off" placeholder="github_pat_…">
-        <button class="btn2" id="ghClr" type="button" style="margin-top:6px">Стерти ключ у полі</button>
-      </label>
-      <p class="note">Ключ зберігається тільки в цьому браузері. Вводь його лише на своїх пристроях.</p>
-      <button class="btn2" id="ghBtn" type="button">Синхронізувати зараз</button>
-      <p class="note" id="ghSt"></p>
-      <div class="sec">Вигляд</div>
-      <div class="two">
+      <p class="note">Ключ зберігається тільки в цьому браузері. Вводь його лише на своїх пристроях.</p></div>
+
+      <div class="grp"><div class="sec">Вигляд</div><div class="gbody">
+        <label>Мова / Language
+          <select id="s-lang"><option value="uk">Українська</option><option value="en">English</option></select>
+        </label>
         <label>Графік на картці
           <select id="s-chart"><option value="1">Показувати</option><option value="0">Сховати</option></select>
         </label>
         <label>Свічок на графіку<input id="s-bars" type="number" min="20" max="120" inputmode="numeric"></label>
-      </div>
-      <p class="note">Бал: A від 12, B від 9. Правила: 13 пунктів стратегії + BTC для крипти. Бектесту немає, пороги стартові. Календар новин не перевіряється: перед FOMC / NFP / CPI не входь. Автооновлення працює, поки сторінка відкрита.</p>
-      <button class="btn2" id="resetBtn" type="button">Скинути налаштування</button>
+        <div class="btns"><button class="btn2 danger" id="resetBtn" type="button">Скинути налаштування</button></div>
+      </div><p class="note">Бал: A від 12, B від 9. Правила: 13 пунктів стратегії + BTC для крипти. Бектесту немає, пороги стартові. Календар новин не перевіряється: перед FOMC / NFP / CPI не входь. Автооновлення працює, поки сторінка відкрита.</p></div>
     </section>
   </main>
   <nav>
+    <div class="brand"><img src="icons/icon-192.png" alt=""><div>SMC <small>Скрінер</small></div></div>
     <button data-v="setups" class="act"><svg viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>Сетапи<em id="n-setups"></em></button>
     <button data-v="radar"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12l6-6"/></svg>Радар<em id="n-radar"></em></button>
     <button data-v="stats"><svg viewBox="0 0 24 24"><path d="M3 17l5-5 4 3 8-8"/><path d="M15 7h5v5"/></svg>Статистика<em id="n-stats"></em></button>
@@ -431,6 +636,7 @@ nav button em:empty{display:none}
 <script>
 /*CORE*/
 const UI_EN={"Застосунок і сповіщення на телефон":"App and phone notifications","Сповіщати про":"Notify about","Класи A і B":"Grades A and B","Лише клас A":"Grade A only","Напрямок у сповіщеннях":"Direction in notifications","Увімкнути сповіщення":"Turn on notifications","Перевірити":"Test","Сповіщення надсилає бот на сервері GitHub, тому вони приходять і коли застосунок закритий. Бот сканує раз на ~5 хв, тож сповіщення приходить через 0–10 хв після появи сетапу. Приходять лише нові сетапи «Вхід зараз», поки їх ще можна торгувати. У тексті є рівні і час, до якого сетап діє.":"Notifications are sent by the bot on GitHub's server, so they arrive even when the app is closed. The bot scans every ~5 min, so a notification arrives 0–10 min after a setup appears. Only new «Enter now» setups that can still be traded are sent, with levels and the time the setup is valid until.","Сповіщення від відкритої сторінки (її власні скани)":"Notifications from the open page (its own scans)","Це сповіщення від самої сторінки, поки вона відкрита і сканує. Щоб сповіщення приходили, коли застосунок закритий, увімкни їх у блоці «Застосунок і сповіщення на телефон» вище. Вібрація працює на Android, на iPhone ні.":"These come from the page itself while it is open and scanning. For notifications while the app is closed, turn them on in «App and phone notifications» above. Vibration works on Android, not on iPhone.","Тут ідеї, по яких ще рано входити: ціна ще не дійшла до зони або ще немає BOS тілом. Коли ціна заходить у зону, монета переходить у «Сетапи» і приходить сповіщення.":"Ideas not ready yet: price hasn't reached the zone or there is no body BOS yet. When price enters the zone the coin moves to Setups and a notification is sent.","Скрінер": "Screener", "Сканувати ринок": "Scan market", "Крипта, форекс, метали, індекси. Дані беруться з біржі напряму.": "Crypto, forex, metals, indices. Data comes straight from the exchange.", "Тут ідеї, по яких ще рано входити: ліміт ще не налився або ще немає BOS тілом.": "Ideas not ready to enter yet: limit not filled or no body BOS yet.", "Скан": "Scan", "Біржі (можна кілька)": "Exchanges (pick several)", "Кожна монета сканується один раз: на першій вибраній біржі зі списку, де вона є. На картці видно біржу і де ще торгується монета. KuCoin, BingX і MEXC не дають браузеру брати свої дані, тому їх сканує лише бот на сервері (статистика). MetaTrader підключити сюди неможливо: у нього немає відкритого доступу до котирувань для сайту.": "Each coin is scanned once: on the first selected exchange in the list that has it. The card shows the exchange and where else the coin trades. KuCoin, BingX and MEXC do not let browsers read their data, so only the server bot scans them (stats). MetaTrader cannot be connected here: it has no open quote access for a website.", "Біржа": "Exchange", "Авто (Bybit → Binance → Bitget)": "Auto (Bybit → Binance → Bitget)", "Режим": "Mode", "Інтрадей: D1 / 4H / M15": "Intraday: D1 / 4H / M15", "Скальп: 4H / 1H / M5": "Scalp: 4H / 1H / M5", "Ринки": "Markets", "Крипта": "Crypto", "Форекс": "Forex", "Метали": "Metals", "Індекси": "Indices", "Акції": "Stocks", "Форекс: EURUSD, GBPUSD, USDJPY (Bybit), AUDUSD, USDCAD, USDCHF, EURCHF (Kraken). Метали: золото, срібло. Індекси: NAS100, GER40, SPX500, US30, UK100 (Gate). Джерело видно на картці. Це котирування крипто-бірж: ціна може на кілька пунктів відрізнятись від брокера, звіряй рівні на своєму графіку.": "Forex: EURUSD, GBPUSD, USDJPY (Bybit), AUDUSD, USDCAD, USDCHF, EURCHF (Kraken). Metals: gold, silver. Indices: NAS100, GER40, SPX500, US30, UK100 (Gate). Source is shown on the card. These are crypto-exchange quotes: price may differ from your broker by a few points, check levels on your own chart.", "Крипто-пар за обігом": "Crypto pairs by volume", "Глибина пошуку sweep, свічок": "Sweep lookback, candles", "Свій список (через кому, порожньо = топ за обігом)": "Custom list (comma-separated, empty = top by volume)", "Фільтри": "Filters", "Напрямок": "Direction", "LONG і SHORT": "LONG and SHORT", "Лише LONG": "LONG only", "Лише SHORT": "SHORT only", "Сортування": "Sort by", "За балом": "Score", "За к-стю правил": "Rules confirmed", "За RR": "RR", "Найближчі до входу": "Closest to entry", "Мін. бал": "Min score", "Мін. правил ✓ (з 14)": "Min rules ✓ (of 14)", "Мін. RR": "Min RR", "Крипта проти BTC": "Crypto against BTC", "Показувати з попередженням": "Show with warning", "Ховати": "Hide", "Не перевіряти": "Don't check", "Пропущені сетапи (ціль відпрацювала, зону тестували, RR < 2)": "Skipped setups (target hit, zone tested, RR < 2)", "Не показувати": "Hide", "Показувати на радарі": "Show on radar", "Ризик": "Risk", "Депозит, USDT": "Balance, USDT", "Ризик на угоду, %": "Risk per trade, %", "Автооновлення і сповіщення": "Auto-refresh and alerts", "Автооновлення, хв (0 = вимк.)": "Auto-refresh, min (0 = off)", "Автоскан лише в kill zone": "Auto-scan only in kill zone", "Ні, завжди": "No, always", "Так": "Yes", "Звук про новий сетап": "Sound on new setup", "Увімкнено": "On", "Вимкнено": "Off", "Вібрація (телефон)": "Vibration (phone)", "Сповіщення браузера": "Browser notifications", "Сповіщення браузера працюють на комп'ютері. На Android Chrome вони можуть не з'являтись (браузер вимагає встановлений застосунок), тут я не перевіряв. Вібрація працює на Android, на iPhone ні.": "Browser notifications work on desktop. On Android Chrome they may not appear (needs an installed app); not verified. Vibration works on Android, not on iPhone.", "Вигляд": "Display", "Графік на картці": "Chart on card", "Показувати": "Show", "Сховати": "Hide", "Свічок на графіку": "Candles on chart", "Бал: A від 12, B від 9. Правила: 13 пунктів стратегії + BTC для крипти. Бектесту немає, пороги стартові. Календар новин не перевіряється: перед FOMC / NFP / CPI не входь. Автооновлення працює, поки сторінка відкрита.": "Score: A from 12, B from 9. Rules: 13 strategy points + BTC for crypto. Not backtested, thresholds are a starting point. News calendar is not checked: don't enter before FOMC / NFP / CPI. Auto-refresh works while the page is open.", "Скинути налаштування": "Reset settings", "Сетапи": "Setups", "Радар": "Radar", "Налаштування": "Settings","Статистика":"Stats","Вхід лише коли всі критичні правила ✓":"Enter only when all critical rules ✓","Так (рекомендовано)":"Yes (recommended)","Ні, показувати й з ✗ у критичних":"No, show with ✗ in critical too","Спільна історія (GitHub)":"Shared history (GitHub)","Ключ GitHub (fine-grained token, доступ Contents: Read and write лише до mysakmarco/stats)":"GitHub token (fine-grained, Contents: Read and write, only mysakmarco/stats)","Ключ зберігається тільки в цьому браузері. Вводь його лише на своїх пристроях.":"The token is stored only in this browser. Enter it only on your own devices.","Синхронізувати зараз":"Sync now","Стерти ключ у полі":"Clear token field","Журнал угод зберігається в репозиторії mysakmarco/stats (гілка screener-data, файл screener/journal.json) і однаковий на всіх пристроях. Без ключа пристрій лише читає історію. З ключем він ще й дописує нові угоди. Репозиторій публічний, тому історію угод може побачити будь-хто, хто знайде файл.":"The trade journal is stored in the mysakmarco/stats repo (branch screener-data, file screener/journal.json) and is the same on every device. Without a token a device only reads it; with a token it also adds new trades. The repo is public, so anyone who finds the file can see the trade history.","Угоди «чекати лімітку» (ціна ще не в зоні)":"«Wait for limit» trades (price not in zone yet)","На радарі (у сетапах лише готові до входу)":"On Radar (Setups shows only ready-to-enter)","У сетапах разом з готовими":"In Setups with ready ones","Огляд": "Overview","Історія угод": "Trade history","Оновити результати":"Update results","Експорт":"Export","Імпорт":"Import","Очистити":"Clear","Угоди записує бот на сервері GitHub кожні 5–15 хв, тому статистика однакова на всіх пристроях. Записується кожен сетап «Вхід зараз», який знайшов бот. Результат рахується по свічках: налився ліміт → що першим, SL чи TP. Без часткової фіксації на FTA і без комісій; якщо SL і TP в одній свічці, рахується стоп.":"Trades are logged by the server bot on GitHub every 5–15 min, so stats are identical on every device. Every «Enter now» setup the bot finds is logged. Results are computed from candles: limit filled → which came first, SL or TP. No partial take at FTA, no fees; if SL and TP are in the same candle it counts as a stop."};
+Object.assign(UI_EN,{"Стратегія":"Strategy","Торгувати лише в kill zone":"Trade only in kill zone","Лондон 09–12 і NY 14–17":"London 09–12 and NY 14–17","Лише Лондон 09–12":"London 09–12 only","Завжди (без фільтра)":"Always (no filter)","Ховати сетапи з RR від":"Hide setups with RR from","3 і вище":"3 and above","4 і вище":"4 and above","Не ховати":"Don't hide","Форекс, метали, акції":"Forex, metals, stocks","Беззбиток після":"Breakeven after","Не переносити":"Don't move","Ці правила вирішують, що показується в «Сетапах» і що приходить у сповіщеннях. Бот однаково записує в журнал усі сетапи, щоб статистика вчилась і на відсіяних. У «Статистиці» є перемикач «За моїми правилами».":"These rules decide what shows in Setups and what you get notified about. The bot still logs every setup so the stats also learn from filtered ones. Stats has a «By my rules» switch.","Мова / Language":"Language"});
 let LANG="uk";try{LANG=(JSON.parse(localStorage.getItem("smc-cfg")||"{}").lang)||"uk";}catch(e){}
 const L=(u,e)=>LANG==="en"?e:u,Lg=L;
 const MODES={intraday:["1d","4h","15m"],scalp:["4h","1h","5m"]};
@@ -745,7 +951,7 @@ const EX={
 // ------------------------------------------------------------- інтерфейс
 const $=id=>document.getElementById(id);
 const DEF={lang:"uk",mode:"intraday",top:30,lookback:80,symbols:"",dir:"all",sort:"score",min:9,minrules:0,critonly:"1",minrr:2,btc:"warn",skips:"0",waits:"radar",ghtoken:"",
-  balance:1000,risk:1,loop:5,kzonly:"0",sound:"1",vibro:"1",notify:"0",chart:"1",bars:48,pushtier:"all",pushdir:"all"};
+  balance:1000,risk:1,loop:5,kzonly:"0",sound:"1",vibro:"1",notify:"0",chart:"1",bars:48,pushtier:"all",pushdir:"all",kzmode:"london",maxrr:"3",noncrypto:"hide",be:"1"};
 const MK={crypto:1,fx:1,metals:1,idx:1,stocks:0};
 let cfg=Object.assign({},DEF);
 try{Object.assign(cfg,JSON.parse(localStorage.getItem("smc-cfg")||"{}"));}catch(e){}
@@ -765,8 +971,10 @@ for(const k of Object.keys(DEF)){const el=$("s-"+k);el.value=cfg[k];
     save();if(k==="loop")schedule();if(k==="mode"&&!busy)scan();if(k==="ghtoken")ghSync(true);
     if(k==="notify"&&el.value==="1"&&"Notification" in window&&Notification.permission!=="granted")
       Notification.requestPermission().then(p=>{if(p!=="granted")toast(L("Браузер не дав дозвіл на сповіщення","Browser denied notifications"));});
-    if(["dir","sort","min","minrules","critonly","minrr","btc","skips","waits","chart"].includes(k))render();
-    if(k==="pushtier"||k==="pushdir")pushPrefs();});}
+    if(["dir","sort","min","minrules","critonly","minrr","btc","skips","waits","chart","kzmode","maxrr","noncrypto","be"].includes(k))render();
+    if(["kzmode","maxrr","noncrypto","be"].includes(k))renderStats();
+    if(["pushtier","pushdir","kzmode","maxrr","noncrypto"].includes(k))pushPrefs();});}
+enhanceSwitches();
 if(LANG==="en"){document.documentElement.lang="en";const W=document.createTreeWalker($("app"),NodeFilter.SHOW_TEXT);let nd;
   while(nd=W.nextNode()){const t=nd.nodeValue.trim();if(t&&UI_EN[t])nd.nodeValue=nd.nodeValue.replace(t,UI_EN[t]);}}
 $("s-lang").addEventListener("change",()=>location.reload());
@@ -775,13 +983,34 @@ $("resetBtn").addEventListener("click",()=>{const m=Object.assign({},MK);cfg=Obj
 document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>{
   document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("act",x===b));
   ["setups","radar","stats","settings"].forEach(v=>$("v-"+v).classList.toggle("act",v===b.dataset.v));
+  $("ltitle").textContent=[...b.childNodes].filter(n=>n.nodeType===3).map(n=>n.nodeValue).join("").trim();
+  const mn=document.querySelector("main");if(mn)mn.scrollTop=0;
   if(b.dataset.v==="stats"){renderStats();if(!busy)updJournal();}}));
-function kyiv(){let p;
+function kyiv(at){let p;const T=at==null?Date.now():at;
   for(const tz of ["Europe/Kyiv","Europe/Kiev"]){try{
-    p=new Intl.DateTimeFormat("en-GB",{timeZone:tz,weekday:"short",hour:"2-digit",minute:"2-digit",hour12:false}).formatToParts(new Date());break;}catch(e){}}
-  if(!p){const d=new Date(Date.now()+2*3600e3);return {hour:d.getUTCHours(),min:d.getUTCMinutes(),wd:(d.getUTCDay()+6)%7};}
+    p=new Intl.DateTimeFormat("en-GB",{timeZone:tz,weekday:"short",hour:"2-digit",minute:"2-digit",hour12:false}).formatToParts(new Date(T));break;}catch(e){}}
+  if(!p){const d=new Date(T+2*3600e3);return {hour:d.getUTCHours(),min:d.getUTCMinutes(),wd:(d.getUTCDay()+6)%7};}
   const g=t=>p.find(x=>x.type===t).value;
   return {hour:+g("hour")%24,min:+g("minute"),wd:["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].indexOf(g("weekday"))};}
+// ---- правила стратегії (розділ «Стратегія»): що показувати в «Сетапах» і про що сповіщати.
+// Журнал бот пише повністю, щоб статистика бачила і відсіяні сетапи.
+const kzAt=t=>{const h=kyiv(t).hour;return h>=9&&h<12?"L":h>=14&&h<17?"N":"";};
+// акції, ETF, товари під виглядом «крипти» на біржах (SNPS, QQQ, NVIDIA, SKHYNIXSTOCK, NCSK… на BingX тощо)
+const STOCKLIKE=new Set(["QQQ","TQQQ","SQQQ","SPY","SOXS","SOXL","EWY","MU","NBIS","SNPS","NVIDIA","NVDA","TESLA","TSLA","AAPL","MSTR","GOOGL","AMZN","META","COIN","HOOD","JPM","DELL","CRCL","SKHYNIX","SKHY","TSM","SNDK","OPENAI","USOIL","UKOIL","SILVER","GOLD","NATGAS","COPPER","PLTR","AMD","INTC","ORCL","NFLX","BABA","MSFT","CRWV","CIRCLE","MSTU"]);
+const isTradSym=s=>{const b=String(s||"").replace(/^[A-Z]:/,"").replace(/_USDT$|USDT$/,"");return !!GROUP[s]||/STOCK$|^NC(SK|CO|SI|FX)|2USD$/.test(b)||STOCKLIKE.has(b);};
+function stratWhy(x,t,p){p=p||cfg;const km=p.kzmode||"london",z=kzAt(t);
+  if(km==="london"?z!=="L":km!=="off"&&!z)return km==="london"?L("поза Лондоном 09–12","outside London 09–12"):L("поза kill zone","outside kill zone");
+  const mx=+p.maxrr||0;if(mx>0&&+x.rr>=mx)return L(`RR ${(+x.rr).toFixed(1)}: від ${mx} ховаю`,`RR ${(+x.rr).toFixed(1)}: hidden from ${mx}`);
+  if(p.noncrypto==="hide"&&((x.group&&x.group!=="crypto")||isTradSym(x.symbol)))return L("не крипта","not crypto");
+  return "";}
+// «Так / Ні» → перемикач iOS (сам select лишається і зберігає значення)
+function enhanceSwitches(){if(window.BOT)return;
+  document.querySelectorAll("#v-settings select").forEach(sel=>{const v=[...sel.options].map(o=>o.value).sort().join();if(v!=="0,1"||sel.dataset.sw)return;
+    sel.dataset.sw=1;sel.classList.add("swsel");const b=document.createElement("button");b.type="button";b.className="sw";b.setAttribute("role","switch");
+    const lab=sel.closest("label");if(lab)b.setAttribute("aria-label",lab.firstChild?lab.firstChild.nodeValue.trim():"");
+    const paint=()=>b.setAttribute("aria-checked",sel.value==="1"?"true":"false");paint();
+    b.addEventListener("click",e=>{e.preventDefault();sel.value=sel.value==="1"?"0":"1";paint();sel.dispatchEvent(new Event("change"));});
+    sel.addEventListener("change",paint);sel.after(b);});}
 const WD=LANG==="en"?["Mon","Tue","Wed","Thu","Fri","Sat","Sun"]:["Пн","Вт","Ср","Чт","Пт","Сб","Нд"];
 function header(){const n=kyiv();
   $("clock").textContent=`${WD[n.wd]} ${String(n.hour).padStart(2,"0")}:${String(n.min).padStart(2,"0")} ${L("Київ","Kyiv")}`;
@@ -850,13 +1079,16 @@ function card(s){
   <details><summary>${L("Правила, причини і план","Rules, reasons and plan")}</summary>
     <h3>${L("Чек-лист правил","Rules checklist")} (${s.nOk}/${s.nAll})</h3>${ckList(s)}
     <h3>${L("Чому","Why")}</h3><ul>${s.reasons.map(x=>`<li>${esc(x)}</li>`).join("")}${s.warns.map(x=>`<li class="w">${esc(x)}</li>`).join("")}</ul>
-    <h3>${L("План","Plan")}</h3><ul>${s.plan.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>
+    <h3>${L("План","Plan")}</h3><ul>${s.plan.map(x=>`<li>${esc(x)}</li>`).join("")}${beLine(s)}</ul>
   </details></article>`;}
+// правило беззбитку з налаштувань «Стратегія»
+function beLine(s){const k=+cfg.be||0;if(!k||s.entry==null)return "";const p=s.entry+(s.dir==="LONG"?1:-1)*k*Math.abs(s.entry-s.sl);
+  return `<li>${esc(L(`Беззбиток: коли ціна дійде до ${PX(p,s.dec)} (+${k}R), переведи стоп на вхід ${PX(s.entry,s.dec)}.`,`Breakeven: when price reaches ${PX(p,s.dec)} (+${k}R), move the stop to entry ${PX(s.entry,s.dec)}.`))}</li>`;}
 function rcard(s){
-  return `<article class="card ${s.dir} ${s.state}">${head(s)}${meter(s)}${chart(s)}
+  return `<article class="card ${s.dir} ${s.state}">${head(s)}${s.why?`<div class="why">⚠ ${esc(s.why)}</div>`:""}${meter(s)}${chart(s)}
   <div class="radar">${s.plan.map(x=>`<p>${esc(x)}</p>`).join("")}</div>
   <details><summary>${L("Чек-лист правил","Rules checklist")} (${s.nOk}/${s.nAll})</summary>${ckList(s)}</details></article>`;}
-let last=null;
+let last=null,lastLog=[];
 function render(){
   if(!last)return;const {sigs}=last;
   const dirOk=s=>cfg.dir==="all"||s.dir===cfg.dir,btcOk=s=>!(cfg.btc==="hide"&&s.btcBad);
@@ -868,8 +1100,13 @@ function render(){
   sigs.forEach(s=>{if(s.state==="ENTER")s.life=sLife(s);});
   const fsSave=()=>{try{const cut=Date.now()-3*864e5;for(const k in FS)if(FS[k][0]<cut)delete FS[k];localStorage.setItem("smc-fs",JSON.stringify(FS));}catch(e){}};fsSave();
   const olds=sigs.filter(s=>s.state==="ENTER"&&s.life.late&&pass(s));
-  const acts=sigs.filter(s=>(s.state==="ENTER"&&!s.life.late||(waitIn&&s.state==="WAIT"))&&pass(s)).sort((x,y)=>x.state===y.state?SORT(x,y):x.state==="ENTER"?-1:1);
-  shownIds=new Set(acts.map(s=>s.id));
+  // у журнал іде все, що пройшло базові фільтри; у «Сетапи» і сповіщення — лише те, що пройшло ще й правила стратегії
+  lastLog=sigs.filter(s=>(s.state==="ENTER"&&!s.life.late||(waitIn&&s.state==="WAIT"))&&pass(s));
+  const sT=s=>s.life?s.life.t0:Date.now();
+  lastLog.forEach(s=>{s.why=stratWhy(s,sT(s));});
+  const acts=lastLog.filter(s=>!s.why).sort((x,y)=>x.state===y.state?SORT(x,y):x.state==="ENTER"?-1:1);
+  const outs=lastLog.filter(s=>s.why&&s.state==="ENTER").sort(SORT);
+  shownIds=new Set(lastLog.map(s=>s.id));
   const waits=waitIn?[]:sigs.filter(s=>s.state==="WAIT"&&pass(s)).sort(SORT);
   const watch=sigs.filter(s=>s.state==="WATCH"&&dirOk(s)&&btcOk(s)).sort((x,y)=>y.nOk-x.nOk);
   const skips=cfg.skips==="1"?sigs.filter(s=>s.state==="SKIP"&&dirOk(s)):[];
@@ -883,10 +1120,11 @@ function render(){
   $("setups").innerHTML=acts.length?acts.map(card).join(""):`<div class="empty">${L("Готових угод зараз немає","No ready trades right now")}${sigs.some(s=>s.state==="ENTER")?L(" під твої фільтри"," for your filters"):""}.${waits.length?"<br>"+L(`Ще ${waits.length} чекають ліміт: вони на радарі.`,`${waits.length} more wait for a limit fill: see Radar.`):""}<br>${L("Це нормально: менше угод, краще.","That's fine: fewer trades, better trades.")}</div>`;
   $("radar").innerHTML=(waits.length?`<div class="subh">${L("Чекають ліміт (ціна ще не в зоні)","Waiting for limit (price not in zone yet)")}</div>`+waits.map(card).join("")+`<div class="subh">${L("Чекають BOS","Waiting for BOS")}</div>`:"")+
     (watch.length?watch.map(rcard).join(""):`<div class="empty">${L("На радарі порожньо.","Radar is empty.")}</div>`)+
+    (outs.length?`<div class="subh">${L("Не за правилами стратегії","Outside your strategy rules")}</div><p class="note" style="grid-column:1/-1">${L("Ці сетапи бот записує для статистики, але входити по них твої правила не радять. Змінити правила: Налаштування → Стратегія.","The bot logs these for stats, but your rules say don't enter. Change rules: Settings → Strategy.")}</p>`+outs.map(rcard).join(""):"")+
     (skips.length?`<div class="subh">${L("Пропущені","Skipped")}</div>`+skips.map(rcard).join(""):"")+
     (olds.length&&cfg.skips==="1"?`<div class="subh">${L("Час на вхід вийшов","Entry time is over")}</div>`+olds.map(rcard).join(""):"");
   renderActive();
-  $("n-setups").textContent=acts.length||"";$("n-radar").textContent=(watch.length+waits.length)||"";
+  $("n-setups").textContent=acts.length||"";$("n-radar").textContent=(watch.length+waits.length+outs.length)||"";
   document.title=(acts.length?`(${acts.length}) `:"")+L("SMC Скрінер","SMC Screener");
   return acts;}
 function notifyNew(fresh){
@@ -976,7 +1214,7 @@ async function scan(){
         if(GROUP[s]&&raw.length>2&&raw.slice(-2).every(c=>c[5]===0))closed++;
         else if(h.length<60||biasOf(h.slice(0,-1))[0]==="flat")flat++;
         else{const [ctx,ltf]=(await Promise.all([klAny(ex,s,tfs[0],120),klAny(ex,s,tfs[2],300)])).map(clean);
-          const r=ltf.length>=60&&ctx.length>=10?analyze(s,ctx,h,ltf,now,Object.assign({},a,{tick:TICK[s],dec:decOf(TICK[s])})):null;if(r){r.group=GROUP[s]||"crypto";r.src=srcOf(s,ex);r.exk=s[1]===":"?null:xk;
+          const r=ltf.length>=60&&ctx.length>=10?analyze(s,ctx,h,ltf,now,Object.assign({},a,{tick:TICK[s],dec:decOf(TICK[s])})):null;if(r){r.group=GROUP[s]||(isTradSym(s)?"stocks":"crypto");r.src=srcOf(s,ex);r.exk=s[1]===":"?null:xk;
             const also=s[1]===":"?[]:where(s).filter(k=>k!==xk).map(k=>EX[k].name);if(also.length)r.also=also;sigs.push(r);}}}
       catch(e){errs++;}
       done++;$("prog").style.width=Math.round(done/syms.length*100)+"%";status(L(`Перевіряю ${done} з ${syms.length}…`,`Checking ${done} of ${syms.length}…`));});
@@ -993,7 +1231,7 @@ async function scan(){
     last={sigs};const acts=render();
     const fresh=acts.filter(s=>!seen.has(s.id));fresh.forEach(s=>seen.add(s.id));
     if(fresh.length)notifyNew(fresh);
-    jAdd(acts,ex,tfs,now);await updJournal();ghSync();
+    jAdd(lastLog,ex,tfs,now);await updJournal();ghSync();
     const t=kyiv();
     status(`${XK.map(k=>EX[k].name).join(" + ")}`+(xBad.length?` (${L("не відповідає","not responding")}: ${xBad.join(", ")})`:"")+` · ${String(t.hour).padStart(2,"0")}:${String(t.min).padStart(2,"0")} · ${L("перевірено","checked")} ${syms.length}, ${L("без тренду","no trend")} ${flat}`+(closed?`, ${L("ринок закритий","market closed")} ${closed}`:"")+(errs?`, ${L("помилок","errors")} ${errs}`:"")+(fresh.length?` · ${L("нових сетапів","new setups")}: ${fresh.length}`:""));
   }catch(e){status(L("Помилка: ","Error: ")+e.message,true);}
@@ -1032,9 +1270,20 @@ function sLife(s){const j=J.find(x=>x.id===s.id);const tf=j?j.tf:MODES[cfg.mode]
   return {t0,end,late,left:end-now};}
 function lifeBox(l){return `<div class="life go">⏱ ${L(`Сигнал ${hm(l.t0)} · діє до ${hm(l.end)} (ще ${leftF(l.left)}). Після цього не входимо.`,`Signal ${hm(l.t0)} · valid until ${hm(l.end)} (${leftF(l.left)} left). No entry after that.`)}</div>`;}
 // та сама угода на іншій біржі / під іншим тікером (напр. SNDK і SNDKSTOCK): рахуємо один раз
-function dupOf(x,list){const e=Math.abs(x.entry)||1,r=Math.abs(x.entry-x.sl)||e*1e-3;
-  return list.find(y=>y!==x&&y.id!==x.id&&y.dir===x.dir&&(y.t0<x.t0||(y.t0===x.t0&&(y.symbol.length<x.symbol.length||(y.symbol.length===x.symbol.length&&y.id<x.id))))&&x.t0-y.t0<2*36e5&&
-    Math.abs(y.entry-x.entry)/e<0.005&&Math.abs(y.sl-x.sl)<=0.25*r);}
+// ще й «родини»: PEPE / 1000PEPE (ціна x1000), QQQ / TQQQ / SQQQ (SQQQ — зворотний: SHORT SQQQ = LONG QQQ)
+const FAM={TQQQ:["QQQ",1],SQQQ:["QQQ",-1],QQQ:["QQQ",1],SOXL:["SOX",1],SOXS:["SOX",-1]};
+function baseOf(sym){let b=String(sym||"").replace(/^[A-Z]:/,"").replace(/_USDT$|USDT$/,"").replace(/STOCK$/,""),k=1;
+  const m=b.match(/^(1000000|10000|1000)([A-Z].*)$/);if(m){b=m[2];k=+m[1];}
+  const f=FAM[b];return f?{b:f[0],k:0,inv:f[1]}:{b,k,inv:1};}
+function dupOf(x,list){const bx=baseOf(x.symbol);
+  return list.find(y=>{if(y===x||y.id===x.id)return false;
+    if(!(y.t0<x.t0||(y.t0===x.t0&&(y.symbol.length<x.symbol.length||(y.symbol.length===x.symbol.length&&y.id<x.id)))))return false;
+    if(x.t0-y.t0>=2*36e5)return false;
+    const by=baseOf(y.symbol),same=bx.b===by.b;
+    if(same&&!bx.k&&!by.k)return (x.dir==="LONG"?1:-1)*bx.inv===(y.dir==="LONG"?1:-1)*by.inv;
+    if(y.dir!==x.dir)return false;
+    const sx=same?1/(bx.k||1):1,sy=same?1/(by.k||1):1,ex=x.entry*sx,e=Math.abs(ex)||1,r=Math.abs(x.entry-x.sl)*sx||e*1e-3;
+    return Math.abs(y.entry*sy-ex)/e<0.005&&Math.abs(y.sl*sy-x.sl*sx)<=0.25*r;});}
 // «Я увійшов»: позначка своїх угод. Зберігається на пристрої і, якщо є ключ GitHub, у спільному журналі
 let MY={};try{MY=JSON.parse(localStorage.getItem("smc-my")||"{}");}catch(e){}
 function isMine(j){const o=MY[j.id];if(o&&o[1]>=(j.mu||0))return !!o[0];return !!j.my;}
@@ -1046,7 +1295,7 @@ function setMine(id,v){const ts=Date.now();MY[id]=[v?1:0,ts];try{localStorage.se
   toast(v?L("Позначено як твою угоду","Marked as your trade"):L("Позначку знято","Mark removed"));}
 // компактний список сигналів бота, які ще «в роботі» (під картками сетапів)
 function renderActive(){const el=$("active");if(!el)return;const now=Date.now();
-  const rows=J.filter(j=>(j.st==="wait"||j.st==="open")&&now-j.t0<3*864e5&&!shownIds.has(j.id)&&!dupOf(j,J)).sort((a,b)=>b.t0-a.t0);
+  const rows=J.filter(j=>(j.st==="wait"||j.st==="open")&&now-j.t0<3*864e5&&!shownIds.has(j.id)&&!dupOf(j,J)&&(isMine(j)||!stratWhy(j,j.t0))).sort((a,b)=>b.t0-a.t0);
   if(!rows.length){el.innerHTML="";return;}
   el.innerHTML=`<div class="subh" style="margin-top:12px">${L("Сигнали бота в роботі","Bot signals in progress")}</div><div class="acts">`+rows.map(j=>{const F=v=>PX(v,j.dec),[c,t]=lifeLabel(j);
     const cell=(lab,v)=>`<div class="cell cp" tabindex="0" data-v="${F(v)}"><small>${lab}</small><b>${F(v)}</b></div>`;
@@ -1078,6 +1327,7 @@ function jMerge(a,b,cl){const m=new Map();
     if(w.mst==null&&l.mst!=null){w.mst=l.mst;w.mr=l.mr;w.mt=l.mt;}
     if((l.lpt||0)>(w.lpt||0)){w.lp=l.lp;w.lpt=l.lpt;}
     if((l.mu||0)>(w.mu||0)){w.my=l.my;w.mu=l.mu;}
+    if(!w.v&&l.v)w.v=l.v;
     if(l.alt&&(!w.alt||(["wait","open"].includes(w.alt.st)&&!["wait","open"].includes(l.alt.st))))w.alt=l.alt;
     m.set(x.id,w);}
   return [...m.values()].sort((p,q)=>p.t0-q.t0);}
@@ -1179,39 +1429,59 @@ function outcome(j,cs,maxBars){const L1=j.dir==="LONG",tfm=TFMS[j.tf],end=j.t0+m
     else{if(hitSL)return {st:"loss",tf1,t1:c[0],r:-1,px1:j.sl};
       if(hitTP)return {st:"win",tf1,t1:c[0],r:j.rr,px1:j.tp};}}
   return tf1==null?{st:"wait"}:{st:"open",tf1};}
+// що було б з іншим керуванням тієї самої угоди (від свічки наливу ліміту, ті самі вхід / SL):
+// be1 / be15 — стоп у беззбиток після +1R / +1.5R; p1 — 50% закрити на +1R, решта в беззбиток; tp15 — тейк 1.5R.
+// Порядок у свічці консервативний: спершу стоп, потім тейк; у свічці наливу рахується лише стоп (як в основному результаті).
+function mgmt(j,cs){if(!j.tf1||!(j.st==="win"||j.st==="loss"))return null;
+  const L1=j.dir==="LONG",sg=L1?1:-1,risk=Math.abs(j.entry-j.sl);if(!(risk>0))return null;
+  const bars=cs.filter(c=>c[0]>=j.tf1);if(!bars.length||bars[0][0]!==j.tf1)return null;
+  const lvl=k=>j.entry+sg*k*risk,hitUp=(c,p)=>L1?c[2]>=p:c[3]<=p,hitDn=(c,p)=>L1?c[3]<=p:c[2]>=p;
+  const run=o=>{let be=false,part=0;const tpR=o.tp||+j.rr,tp=o.tp?lvl(o.tp):j.tp;
+    for(let i=0;i<bars.length;i++){const c=bars[i];
+      if(hitDn(c,be?j.entry:j.sl))return +(part?part:(be?0:-1)).toFixed(2);
+      if(i===0)continue;
+      if(o.p&&!part&&hitUp(c,lvl(o.p))){part=0.5*o.p;be=true;}
+      else if(o.be&&!be&&hitUp(c,lvl(o.be)))be=true;
+      if(hitUp(c,tp))return +(part?part+0.5*tpR:tpR).toFixed(2);}
+    return null;};
+  const v={base:run({}),be1:run({be:1}),be15:run({be:1.5}),p1:run({p:1}),tp15:run({tp:1.5})};
+  return Object.values(v).some(x=>x==null)?null:v;}
 function sim(j,cs){const tfm=TFMS[j.tf];simMkt(j,cs);
   const bars=cs.filter(c=>c[0]+tfm>j.t0);if(!bars.length)return;
   if(bars[0][0]>j.t0+tfm){if(j.st==="wait"&&Date.now()-j.t0>EXP_BARS*tfm*3)j.st="nodata";return;}
   const lc=bars[bars.length-1];j.lp=lc[4];j.lpt=lc[0];
   const o=outcome(j,cs,WINB(j));
   j.st=o.st;for(const k of ["tf1","t1","r","px1"]){if(o[k]!=null)j[k]=o[k];else delete j[k];}
+  if(!j.v){const v=mgmt(j,cs);if(v)j.v=v;}
   // для нових записів: що було б, якби ліміт тримали 48 свічок (щоб з часом перевірити таймер)
   if(j.win&&o.st==="expired"){const a=outcome(j,cs,EXP_BARS);j.alt={st:a.st,r:a.r??null,tf1:a.tf1??null,t1:a.t1??null};}}
 let jBusy=false;
 async function updJournal(){
   if(!jWriter()){renderStats();return;}
   const altOpen=j=>j.st==="expired"&&j.win&&(!j.alt||j.alt.st==="wait"||j.alt.st==="open")&&Date.now()-j.t0<10*864e5;
-  const todo=J.filter(j=>j.st==="wait"||j.st==="open"||altOpen(j)||(j.p0!=null&&j.mst==null&&Date.now()-j.t0<9*864e5));if(jBusy||!todo.length){renderStats();return;}
+  const needV=j=>(j.st==="win"||j.st==="loss")&&!j.v&&j.tf1&&!j.nov&&Date.now()-j.t0<9*864e5;
+  const todo=J.filter(j=>j.st==="wait"||j.st==="open"||altOpen(j)||needV(j)||(j.p0!=null&&j.mst==null&&Date.now()-j.t0<9*864e5));if(jBusy||!todo.length){renderStats();return;}
   jBusy=true;
   try{await pool(todo,3,async j=>{
     try{const ex=EX[j.ex]||EX.bybit,tfm=TFMS[j.tf];
       const need=Math.min(1000,Math.max(20,Math.ceil((Date.now()-j.t0)/tfm)+3));
       const cs=clean(await klAny(ex,j.symbol,j.tf,need));
-      const before=j.st+"|"+j.mst+"|"+(j.alt?j.alt.st:"");
+      const before=j.st+"|"+j.mst+"|"+(j.alt?j.alt.st:"")+"|"+(j.v?1:0);
       if(cs.length&&cs[0][0]>j.t0+tfm&&need>=1000){if(j.st==="wait"||j.st==="open"){j.st="nodata";j.u=Date.now();}return;}
       if(j.st==="wait"||j.st==="open"||altOpen(j))sim(j,cs);else simMkt(j,cs);
-      if(j.st+"|"+j.mst+"|"+(j.alt?j.alt.st:"")!==before)j.u=Date.now();}catch(e){}});
+      if(needV(j)){const v=mgmt(j,cs);if(v)j.v=v;else if(cs.length&&cs[0][0]<=j.tf1)j.nov=1;}
+      if(j.st+"|"+j.mst+"|"+(j.alt?j.alt.st:"")+"|"+(j.v?1:0)!==before)j.u=Date.now();}catch(e){}});
     jSave();}finally{jBusy=false;}
   renderStats();}
 const JST=()=>LANG==="en"?{wait:"Waiting entry",open:"In position",win:"Take profit",loss:"Stop loss",nofill:"Left without entry",expired:"Entry time over",nodata:"No data"}
   :{wait:"Чекає вхід",open:"В позиції",win:"Тейк",loss:"Стоп",nofill:"Пішла без входу",expired:"Час на вхід вийшов",nodata:"Немає даних"};
-function agg(rows){const c=rows.filter(j=>j.st==="win"||j.st==="loss"),w=c.filter(j=>j.st==="win");
-  const sum=c.reduce((t,j)=>t+j.r,0),gp=w.reduce((t,j)=>t+j.r,0),gl=c.length-w.length;
+function agg(rows){const c=rows.filter(j=>j.st==="win"||j.st==="loss"),w=c.filter(j=>j.r>0);
+  const sum=c.reduce((t,j)=>t+j.r,0),gp=w.reduce((t,j)=>t+j.r,0),gl=c.reduce((t,j)=>t+(j.r<0?-j.r:0),0);
   return {n:c.length,w:w.length,wr:c.length?w.length/c.length:0,sum,avg:c.length?sum/c.length:0,pf:gl?gp/gl:(gp?Infinity:0)};}
 function table(title,groups){
   const rows=groups.filter(g=>g[1].length).map(([name,rs])=>{const a=agg(rs);
     return `<tr><td>${esc(name)}</td><td>${a.n}</td><td>${a.n?Math.round(a.wr*100)+"%":"–"}<span class="wr"><i style="width:${a.wr*100}%"></i></span></td><td class="${a.sum>0?"pos":a.sum<0?"neg":""}">${a.n?(a.sum>0?"+":"")+a.sum.toFixed(1):"–"}</td><td>${a.n?a.avg.toFixed(2):"–"}</td></tr>`;}).join("");
-  return rows?`<div class="subh">${title}</div><table class="tbl"><tr><th></th><th>${L("Угод","Trades")}</th><th>${L("Вінрейт","Winrate")}</th><th>R</th><th>${L("Сер. R","Avg R")}</th></tr>${rows}</table>`:"";}
+  return rows?`<section class="tblk"><div class="subh">${title}</div><table class="tbl"><tr><th></th><th>${L("Угод","Trades")}</th><th>${L("Вінрейт","Winrate")}</th><th>R</th><th>${L("Сер. R","Avg R")}</th></tr>${rows}</table></section>`:"";}
 function equity(c){if(c.length<2)return "";
   const W=440,H=120,pd=8;let acc=0;const pts=[0,...c.map(j=>acc+=j.r)];
   const mn=Math.min(0,...pts),mx=Math.max(0,...pts),rg=mx-mn||1;
@@ -1223,14 +1493,17 @@ function equity(c){if(c.length<2)return "";
   <polygon points="${x(0)},${y(0)} ${line} ${x(pts.length-1)},${y(0)}" fill="${col}" opacity=".12"/>
   <polyline points="${line}" fill="none" stroke="${col}" stroke-width="2"/>
   <text x="${W-6}" y="${Math.min(H-4,Math.max(12,y(acc)-5)).toFixed(1)}" text-anchor="end" font-size="11" font-family="ui-monospace,Consolas,monospace" fill="${col}">${acc>0?"+":""}${acc.toFixed(1)}R</text></svg>`;}
-let sMode="bot";
+let sMode="bot",sFilt="all";
 function renderStats(){
   const el=$("stats-body");if(!el)return;renderActive();
-  const B=sMode==="my"?J.filter(isMine):J.filter(j=>!dupOf(j,J)),nDup=J.length-J.filter(j=>!dupOf(j,J)).length;
+  const B0=sMode==="my"?J.filter(isMine):J.filter(j=>!dupOf(j,J)),nDup=J.length-J.filter(j=>!dupOf(j,J)).length;
+  const B=sFilt==="rules"?B0.filter(j=>!stratWhy(j,j.t0)):B0;
   const st=JST(),closed=B.filter(j=>j.st==="win"||j.st==="loss").sort((a,b)=>a.t1-b.t1),a=agg(B);
   const act=J.filter(j=>(j.st==="wait"||j.st==="open")&&!dupOf(j,J)).length;
   $("n-stats").textContent=act||"";
   const seg=`<div class="mkts" id="st-mode" style="margin-bottom:8px"><button type="button" data-m="bot" class="${sMode==="bot"?"on":""}">${L("Сигнали бота","Bot signals")} ${J.length-nDup}</button><button type="button" data-m="my" class="${sMode==="my"?"on":""}">${L("Мої угоди","My trades")} ${J.filter(isMine).length}</button></div>`+
+    `<div class="mkts" id="st-filt" style="margin-bottom:8px"><button type="button" data-f="all" class="${sFilt==="all"?"on":""}">${L("Усі сигнали","All signals")}</button><button type="button" data-f="rules" class="${sFilt==="rules"?"on":""}">${L("За моїми правилами","By my rules")} ${B0.filter(j=>!stratWhy(j,j.t0)).length}</button></div>`+
+    (sFilt==="rules"?`<p class="note">${L(`Лише сигнали, що проходять твої правила зі «Стратегії» (${({both:"kill zone Лондон і NY",london:"лише Лондон",off:"без фільтра часу"})[cfg.kzmode]||cfg.kzmode}${+cfg.maxrr?`, RR до ${cfg.maxrr}`:""}${cfg.noncrypto==="hide"?", лише крипта":""}).`,`Only signals that pass your Strategy rules (${({both:"London and NY kill zones",london:"London only",off:"no time filter"})[cfg.kzmode]||cfg.kzmode}${+cfg.maxrr?`, RR below ${cfg.maxrr}`:""}${cfg.noncrypto==="hide"?", crypto only":""}).`)}</p>`:"")+
     (sMode==="my"?`<p class="note">${L("Тут лише угоди, де ти натиснув «Я увійшов». Результат рахується по рівнях сигналу (вхід / SL / TP), а не по твоїй фактичній ціні входу.","Only trades you marked «I entered». Results use the signal levels (entry / SL / TP), not your actual fill.")}</p>`
     :nDup?`<p class="note">${L(`Дублікати не рахуються: ${nDup} (та сама угода на іншій біржі або під іншим тікером).`,`Duplicates excluded: ${nDup} (same trade on another exchange or ticker).`)}</p>`:"");
   if(!B.length){renderHist();el.innerHTML=seg+`<div class="empty">${sMode==="my"?L("Ще немає позначених угод. Натисни «Я увійшов» на картці сетапу або в історії.","No marked trades yet. Tap «I entered» on a setup card or in the history."):L("Журнал порожній. Щойно скрінер покаже сетап, він з'явиться тут.","Journal is empty. Setups will appear here once the screener shows them.")}</div>`;return;}
@@ -1249,6 +1522,12 @@ function renderStats(){
     <div class="tile"><small>${L("Без входу","No fill")}</small><b>${B.filter(j=>j.st==="nofill"||j.st==="expired").length}</b></div>
     <div class="tile"><small>${L("Сер. R","Avg R")}</small><b>${a.n?a.avg.toFixed(2):"–"}</b></div></div>
   ${equity(closed)}
+  <div class="tgrid">
+  ${(()=>{const V=B.filter(j=>j.v&&(j.st==="win"||j.st==="loss"));if(!V.length)return "";
+    const R=k=>V.map(j=>({st:"win",r:j.v[k]})).map(x=>(x.st=x.r>0?"win":"loss",x));
+    return table(L(`Керування позицією: що було б (пораховано ${V.length} з ${closed.length} закритих)`,`Position management: what if (computed for ${V.length} of ${closed.length} closed)`),
+      [[L("Як зараз: до тейку","As now: to TP"),R("base")],[L("Беззбиток після +1R","Breakeven after +1R"),R("be1")],[L("Беззбиток після +1.5R","Breakeven after +1.5R"),R("be15")],[L("50% на +1R, решта в беззбиток","50% at +1R, rest at breakeven"),R("p1")],[L("Тейк 1.5R","Take profit 1.5R"),R("tp15")]]).replace("</section>",
+      `<p class="note">${L("Ті самі угоди, той самий вхід і стоп, інший вихід. Вінрейт тут = частка угод у плюсі; беззбиток рахується як 0R. Старі угоди, для яких біржа вже не віддає свічки, не пораховані.","Same trades, same entry and stop, different exit. Winrate = share of trades in profit; breakeven counts as 0R. Old trades whose candles the exchange no longer serves are not included.")}</p></section>`);})()}
   ${table(L("За підтвердженими правилами","By confirmed rules"),by(bin,["≥85%","70–84%","55–69%","<55%"]))}
   ${table(L("За додатковими правилами","By extra rules"),(()=>{const E=B.filter(j=>j.oAll);const b=j=>{const p=j.oOk/j.oAll;return p>=.75?"≥75%":p>=.5?"50–74%":"<50%";};
     return ["≥75%","50–74%","<50%"].map(k=>[L("додаткових ","extra ")+k,E.filter(j=>b(j)===k)]);})())}
@@ -1264,10 +1543,10 @@ function renderStats(){
       [[L("Усі прострочені","All expired"),M],[L("Налились пізніше","Filled later"),M.filter(x=>x.st==="win"||x.st==="loss")]])+
       `<p class="note">${L(`Прострочених: ${X.length}. Якщо «налились пізніше» стабільно в плюсі, таймер можна подовжити.`,`Expired: ${X.length}. If «filled later» stays profitable, the timer can be extended.`)}</p>`;})()}
   ${table(L("За напрямком","By direction"),by(j=>j.dir,["LONG","SHORT"]))}
-  ${table(L("За ринком","By market"),Object.keys(GNAME).map(k=>[GNAME[k],B.filter(j=>j.group===k)]))}
-  ${table("Kill zone",[[L("В kill zone","In kill zone"),B.filter(j=>j.kz)],[L("Поза kill zone","Outside"),B.filter(j=>!j.kz)]])}
+  ${table(L("За ринком","By market"),Object.keys(GNAME).map(k=>[GNAME[k],B.filter(j=>(j.group==="crypto"&&isTradSym(j.symbol)?"stocks":j.group)===k)]))}
+  ${table("Kill zone",[[L("Лондон 09–12","London 09–12"),B.filter(j=>kzAt(j.t0)==="L")],[L("NY 14–17","NY 14–17"),B.filter(j=>kzAt(j.t0)==="N")],[L("Поза kill zone","Outside"),B.filter(j=>!kzAt(j.t0))]])}
   ${table(L("За днем тижня","By weekday"),wdN.map((n,i)=>[n,B.filter(j=>j.wd===i)]))}
-`;renderHist();}
+  </div>`;renderHist();}
 // ------------------------------------------------------------- історія угод
 let hF="all",hQ="",hN=30;const hC={};
 const tmF=t=>{if(!t)return "–";const d=new Date(t);return `${String(d.getDate()).padStart(2,"0")}.${String(d.getMonth()+1).padStart(2,"0")} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;};
@@ -1284,7 +1563,7 @@ function renderHist(){const el=$("hist-body");if(!el)return;
     const res=j.r!=null?(j.r>0?"+":"")+j.r.toFixed(1)+"R":"";
     const mres=j.st!=="win"&&j.st!=="loss"&&j.mst?`<small>${L("по ринку","market")} ${(j.mr>0?"+":"")+j.mr.toFixed(1)}R</small>`:"";
     const lf=lifeLabel(j),dp=dupOf(j,J);
-    return `<details class="hx ${j.st}" data-id="${esc(j.id)}"><summary><div><b>${esc(nice(j.symbol))} ${j.dir}</b>${dp?`<span class="dupt">${L("дубль","dup")}</span>`:""}${isMine(j)?`<span class="dupt" style="color:var(--long);border-color:var(--long)">${L("моя","mine")}</span>`:""}<small>${tmF(j.t0)} · ${j.cAll!=null?`${L("крит.","crit.")} ${j.cOk}/${j.cAll} · ${L("дод.","extra")} ${j.oOk}/${j.oAll}`:`${j.nOk}/${j.nAll} ${L("правил","rules")}`} · ${j.tier}</small></div>
+    return `<details class="hx ${j.st}" data-id="${esc(j.id)}"><summary><div><b>${esc(nice(j.symbol))} ${j.dir}</b>${dp?`<span class="dupt">${L("дубль","dup")}</span>`:""}${isMine(j)?`<span class="dupt" style="color:var(--long);border-color:var(--long)">${L("моя","mine")}</span>`:""}${stratWhy(j,j.t0)?`<span class="dupt" title="${esc(stratWhy(j,j.t0))}">${L("поза правилами","off rules")}</span>`:""}<small>${tmF(j.t0)} · ${j.cAll!=null?`${L("крит.","crit.")} ${j.cOk}/${j.cAll} · ${L("дод.","extra")} ${j.oOk}/${j.oAll}`:`${j.nOk}/${j.nAll} ${L("правил","rules")}`} · ${j.tier}</small></div>
       <div class="res" style="text-align:right"><b style="color:${j.st==="win"?"var(--long)":j.st==="loss"?"var(--short)":"inherit"}">${res}</b><small>${st[j.st]}</small>${mres}</div></summary>
       <div class="hd">${lf[1]?`<div class="life ${lf[0]}">${esc(lf[1])}</div>`:""}${dp?`<p class="note">${L(`Дубль ${esc(nice(dp.symbol))}: та сама угода, у статистиці рахується один раз.`,`Duplicate of ${esc(nice(dp.symbol))}: same trade, counted once in stats.`)}</p>`:""}
       <div class="row" style="justify-content:flex-end">${mineBtn(j.id)}</div><div class="hchart" data-id="${esc(j.id)}"><div class="note">${L("Завантажую графік…","Loading chart…")}</div></div>
@@ -1320,8 +1599,8 @@ $("hist-body").addEventListener("click",e=>{const b=e.target.closest("button");i
   if(b.dataset.hf){hF=b.dataset.hf;hN=30;renderHist();}
   else if(b.id==="h-more"){hN+=30;renderHist();}
   else if(b.id==="h-csv"){const st=JST(),q=v=>`"${String(v==null?"":v).replace(/"/g,'""')}"`;
-    const head=["signal","symbol","dir","tf","market","status","filled","closed","entry","sl","tp","exit","rr","result_R","rules_ok","rules_all","grade","score","kill_zone","weekday"];
-    const lines=J.slice().sort((a,b)=>a.t0-b.t0).map(j=>[tmF(j.t0),nice(j.symbol),j.dir,j.tf,j.group,st[j.st],j.tf1?tmF(j.tf1):"",j.t1&&(j.st==="win"||j.st==="loss")?tmF(j.t1):"",j.entry,j.sl,j.tp,j.px1==null?"":j.px1,j.rr,j.r==null?"":j.r,j.nOk,j.nAll,j.tier,j.score,j.kz?1:0,j.wd+1].map(q).join(";"));
+    const head=["signal","symbol","dir","tf","market","status","filled","closed","entry","sl","tp","exit","rr","result_R","rules_ok","rules_all","grade","score","kill_zone","weekday","by_my_rules","be1_R","p1_R","tp15_R"];
+    const lines=J.slice().sort((a,b)=>a.t0-b.t0).map(j=>[tmF(j.t0),nice(j.symbol),j.dir,j.tf,j.group,st[j.st],j.tf1?tmF(j.tf1):"",j.t1&&(j.st==="win"||j.st==="loss")?tmF(j.t1):"",j.entry,j.sl,j.tp,j.px1==null?"":j.px1,j.rr,j.r==null?"":j.r,j.nOk,j.nAll,j.tier,j.score,j.kz?1:0,j.wd+1,stratWhy(j,j.t0)?0:1,j.v?j.v.be1:"",j.v?j.v.p1:"",j.v?j.v.tp15:""].map(q).join(";"));
     const blob=new Blob(["﻿"+head.join(";")+"\n"+lines.join("\n")],{type:"text/csv"});
     const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="smc-history.csv";document.body.appendChild(a);a.click();a.remove();}});
 $("hist-body").addEventListener("input",e=>{if(e.target.id!=="h-q")return;hQ=e.target.value.trim().toUpperCase();const pos=e.target.selectionStart;
@@ -1329,7 +1608,7 @@ $("hist-body").addEventListener("input",e=>{if(e.target.id!=="h-q")return;hQ=e.t
 document.querySelectorAll("#st-seg button").forEach(b=>b.addEventListener("click",()=>{
   document.querySelectorAll("#st-seg button").forEach(x=>x.classList.toggle("on",x===b));
   $("stats-body").hidden=b.dataset.s!=="ov";$("hist-body").hidden=b.dataset.s!=="hist";}));
-$("stats-body").addEventListener("click",e=>{const b=e.target.closest("#st-mode button");if(!b)return;sMode=b.dataset.m;renderStats();});
+$("stats-body").addEventListener("click",e=>{const b=e.target.closest("#st-mode button,#st-filt button");if(!b)return;if(b.dataset.m)sMode=b.dataset.m;if(b.dataset.f)sFilt=b.dataset.f;renderStats();});
 $("j-upd").addEventListener("click",async()=>{toast(L("Оновлюю…","Updating…"));await updJournal();ghSync(true);});
 $("j-exp").addEventListener("click",()=>{const b=new Blob([JSON.stringify(J,null,1)],{type:"application/json"});
   const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="smc-journal.json";document.body.appendChild(a);a.click();a.remove();});
@@ -1406,7 +1685,7 @@ async function subsEdit(fn){const P="screener/subs.json";
   throw new Error(L("GitHub не зберіг зміни, спробуй ще раз","GitHub did not save, try again"));}
 const devName=()=>(isIOS?"iPhone":isAndroid?"Android":/Windows/.test(UA)?"Windows":/Mac/.test(UA)?"Mac":"device")+(standalone()?" app":"");
 async function pushRecord(sub,extra){return Object.assign({id:PS.id,at:Date.now(),dev:devName()},extra||{},
-  await sealSub({sub:sub.toJSON(),prefs:{tier:cfg.pushtier,dir:cfg.pushdir},lang:LANG}));}
+  await sealSub({sub:sub.toJSON(),prefs:{tier:cfg.pushtier,dir:cfg.pushdir,kz:cfg.kzmode,maxrr:cfg.maxrr,nc:cfg.noncrypto},lang:LANG}));}
 async function pushOn(){
   if(!pushOK()){pushCheck();return false;}
   if(!ghTok()||ghBad){pushMsg(L("Потрібен ключ GitHub на цьому пристрої (розділ «Спільна історія» нижче): через нього застосунок один раз записує, куди слати сповіщення. Встав ключ і натисни ще раз. Потім ключ можна стерти, сповіщення лишаться.","A GitHub token is needed on this device (section «Shared history» below): the app uses it once to register where to send notifications. Paste it and tap again. You can clear it afterwards, notifications stay on."),true);return false;}
