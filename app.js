@@ -711,11 +711,11 @@ function renderQT(all,last,keepCtl){
   const T=qtS(), ae=document.activeElement, box=document.getElementById('qtctl');
   if(!keepCtl&&!(ae&&ae.tagName==='INPUT'&&box.contains(ae))) qtControls(all);
   const R=qtCalc(all,last), q=(T.q||'').trim().toUpperCase();
-  // порядок, групи й вигляд — як у «Моїй таблиці»; спільні колонки показуються, якщо ввімкнені там
-  const mc=new Map(mainCols().map(c=>[c[0],c])), own=k=>{ const c=mc.get(k); return colVis(c)?[[k,c[1],c[2]||'',COLGROUP[k]]]:[]; };
+  // порядок, групи й вигляд — як у «Моїй таблиці»; набір колонок свій (кнопка ⚙ на цій сторінці)
+  const offC=colOff('test'), mc=new Map(mainCols().map(c=>[c[0],c])), own=k=>{ const c=mc.get(k); return [[k,c[1],c[2]||'',COLGROUP[k]]]; };
   const cols=[['rank','#','','id'],['coin','Монета','l','id'],['q','Бал','','id'],['fm','Форма','','id'],...own('lev'),...['n','spm','med','mean','cv'].flatMap(own),
     ['z0','<0%','','pct'],['z1','<'+QT_LO+'%','','pct'],['z2',QT_LO+'–'+QT_OK+'%','','pct'],['z3',QT_OK+'–'+(QT_TOP-1)+'%','','pct'],['z4',QT_TOP+'%+','','pct'],
-    ...['min','pnl','pnla','L','S'].flatMap(own)];
+    ...['min','pnl','pnla','L','S'].flatMap(own)].filter(c=>!offC.has(c[0]));
   if(!cols.some(c=>c[0]===QTSORT.k)) QTSORT={k:'q',d:-1};
   const kf={coin:r=>r.coin,q:r=>r.q,fm:r=>r.fm.k/r.fm.n*1000+r.fm.avg,n:r=>r.m.n,spm:r=>r.spm,med:r=>r.m.med,mean:r=>r.m.mean,cv:r=>r.m.cv??99,z0:r=>r.z[0]/r.m.n,z1:r=>r.z[1]/r.m.n,z2:r=>r.z[2]/r.m.n,z3:r=>r.z[3]/r.m.n,z4:r=>r.z[4]/r.m.n,
     min:r=>r.m.min,pnl:r=>r.pnl,pnla:r=>r.pnl/r.m.n,L:r=>r.L/r.m.n,S:r=>r.S/r.m.n}[QTSORT.k];
@@ -841,9 +841,9 @@ function renderTL(all,last,keepCtl){
   const T=TLC; const R=tlCalc(all,last);
   const showAll=document.getElementById('tlall').checked;
   const q=(T.q||'').trim().toUpperCase();
-  // спільні колонки — ті самі, що й у «Моїй таблиці» (видимість — кнопка ⚙)
-  const mc=new Map(mainCols().map(c=>[c[0],c])), own=k=>{ const c=mc.get(k); return colVis(c)?[[k,c[1],c[2]||'']]:[]; };
-  if(['neg','g0','g19','g35','g50','fm'].includes(TLSORT.k)&&!colVis(mc.get(TLSORT.k))||TLSORT.k==='ok'&&!showAll) TLSORT={k:'ratio',d:-1};
+  // набір колонок свій (кнопка ⚙ на цій сторінці)
+  const offC=colOff('toplist'), mc=new Map(mainCols().map(c=>[c[0],c])), own=k=>{ const c=mc.get(k); return [[k,c[1],c[2]||'']]; };
+  if(offC.has(TLSORT.k)||TLSORT.k==='ok'&&!showAll) TLSORT={k:'ratio',d:-1};
   const kf={coin:r=>r.coin,side:r=>r.side,count:r=>r.count,wins:r=>r.wins/r.count,maxSp:r=>r.maxSp,profit:r=>r.profit,hl:r=>r.hlUsed,ratio:r=>r.ratio,ok:r=>r.ok?1:0,neg:r=>r.m.neg/r.m.n,g0:r=>r.m.g0/r.m.n,g19:r=>r.m.g19/r.m.n,g35:r=>r.m.g35/r.m.n,g50:r=>r.m.g50/r.m.n,fm:r=>r.fm.k/r.fm.n*1000+r.fm.avg}[TLSORT.k];
   const sorted=R.rows.filter(r=>(showAll||r.ok)&&favOk(r.coin)&&(!q||r.coin.toUpperCase().includes(q)))
     .sort((a,b)=>{const x=kf(a),y=kf(b); return (x<y?-1:x>y?1:0)*TLSORT.d || b.ratio-a.ratio;});
@@ -851,7 +851,7 @@ function renderTL(all,last,keepCtl){
   const okN=R.rows.filter(r=>r.ok).length;
   document.getElementById('tltitle').textContent=`TopList (profit / hypLoss) — показано ${view.length}${topN&&sorted.length>topN?' (топ '+topN+')':''}; пройшли ${okN} з ${R.rows.length} пар монета+сторона`;
   const f2=x=>x.toFixed(2).replace('.',',');
-  const cols=[['#','#',''],['coin','Монета','l'],['side','Сторона','l'],...own('lev'),['count','Угод',''],['wins','Win ≥'+TLC.win+'%',''],['maxSp','Max спайк',''],['profit','Σ profit',''],['hl','Σ hypLoss',''],['ratio','Ratio',''],...['neg','g0','g19','g35','g50','fm'].flatMap(own)].concat(showAll?[['ok','Пройшла','l']]:[]);
+  const cols=[['#','#',''],['coin','Монета','l'],['side','Сторона','l'],...own('lev'),['count','Угод',''],['wins','Win ≥'+TLC.win+'%',''],['maxSp','Max спайк',''],['profit','Σ profit',''],['hl','Σ hypLoss',''],['ratio','Ratio',''],...['neg','g0','g19','g35','g50','fm'].flatMap(own)].filter(c=>!offC.has(c[0])).concat(showAll?[['ok','Пройшла','l']]:[]);
   const cell={'#':(r,i)=>i+1,coin:r=>`${favStar(r.coin)}<b>${esc(short(r.coin))}</b>${marksHtml(r.coin)}`,side:r=>sideTag(r.side),count:r=>r.count,wins:r=>`${Math.round(100*r.wins/r.count)}% (${r.wins})`,maxSp:r=>p1(r.maxSp),
     profit:r=>f2(r.profit),hl:r=>r.hl<TLC.lossFloor?`<span title="фактично ${f2(r.hl)}, підставлено ${TLC.lossFloor}">${f2(r.hlUsed)}*</span>`:f2(r.hlUsed),
     ratio:r=>`<span class="${r.ratio>=TLC.minRatio?'pos':'neg'}">${f2(r.ratio)}</span>`,ok:r=>r.ok?'<span class="st top">так</span>':'<span class="st bl">ні</span>',lev:r=>esc(r.lev)};
@@ -992,23 +992,36 @@ function mainCols(){
 const COL_EXT=new Set(['ds','freq','spm','med','mean','p25','p75','max','cv','wil','rec','min','e','pnl','pnla','pf','sh','dd','ser']);
 // видимість колонки: старі — видимі, якщо не в S.hideCols; нові (opt) — лише якщо в S.showCols
 function colVis(c){ return c[3]||(c[4]?(S.showCols||[]).includes(c[0]):!(S.hideCols||[]).includes(c[0])); }
+// У кожної таблиці свій набір колонок. «Моя таблиця» (і рядок у вікні монети) — S.hideCols/S.showCols; TopList і «Тестовий» —
+// список прихованих S.colP[сторінка]. Спершу він повторює «Мою таблицю», як було, поки вибір був спільний.
+const COL_PAGES={toplist:['TopList',()=>[['lev'],['count','Угод'],['wins','Win ≥'+TLC.win+'%'],['maxSp','Max спайк'],['profit','Σ profit'],['hl','Σ hypLoss'],['ratio','Ratio'],['neg'],['g0'],['g19'],['g35'],['g50'],['fm']]],
+  test:['Тестовий',()=>[['q','Бал'],['fm'],['lev'],['n'],['spm'],['med'],['mean'],['cv'],['z0','<0%'],['z1','<'+QT_LO+'%'],['z2',QT_LO+'–'+QT_OK+'%'],['z3',QT_OK+'–'+(QT_TOP-1)+'%'],['z4',QT_TOP+'%+'],['min'],['pnl'],['pnla'],['L'],['S']]]};
+function colOff(p){ S.colP=S.colP||{};
+  if(!Array.isArray(S.colP[p])){ const mc=new Map(mainCols().map(c=>[c[0],c])); S.colP[p]=COL_PAGES[p][1]().filter(([k,t])=>!t&&!colVis(mc.get(k))).map(c=>c[0]); }
+  return new Set(S.colP[p]); }
+const colPage=()=>Object.keys(COL_PAGES).find(p=>document.getElementById('pg-'+p).style.display!=='none')||'table';
 function buildColPanel(){
   const box=document.getElementById('colpanel'); if(!box||!CACHE[TAB]) return;
-  const hid=new Set(S.hideCols||[]);
-  const main=mainCols().filter(c=>!c[3]);
-  const opt=new Set(main.filter(c=>c[4]).map(c=>c[0]));
-  const setMain=off=>{ const o=new Set(off); S.hideCols=[...o].filter(k=>!opt.has(k)); S.showCols=[...opt].filter(k=>!o.has(k)); saveSettings(); render(); };
-  const ext=main.filter(c=>COL_EXT.has(c[0])), base=main.filter(c=>!COL_EXT.has(c[0]));
-  const list=a=>a.map(c=>`<label class="xchk"><input type="checkbox" data-k="${c[0]}" ${colVis(c)?'checked':''}> ${esc(c[1])}</label>`).join('');
-  box.querySelector('#cp-main').innerHTML=list(base); box.querySelector('#cp-ext').innerHTML=list(ext);
-  box.querySelector('#cp-count').textContent=`${main.filter(colVis).length} з ${main.length} увімкнено`;
-  box.querySelectorAll('#cp-main input,#cp-ext input').forEach(inp=>inp.onchange=()=>setMain([...box.querySelectorAll('#cp-main input:not(:checked),#cp-ext input:not(:checked)')].map(i=>i.dataset.k)));
+  const pg=colPage(), own=COL_PAGES[pg], mc=mainCols(), off0=own?colOff(pg):null;
+  // [ключ, назва, увімкнена]
+  const cols=own?own[1]().map(([k,t])=>[k,t||mc.find(c=>c[0]===k)[1],!off0.has(k)]):mc.filter(c=>!c[3]).map(c=>[c[0],c[1],colVis(c)]);
+  const set=off=>{ const o=new Set(off);
+    if(own) S.colP[pg]=[...o];
+    else { for(const p in COL_PAGES) colOff(p); // решта таблиць не мають змінитись разом із цією
+      const opt=mc.filter(c=>c[4]).map(c=>c[0]); S.hideCols=[...o].filter(k=>!opt.includes(k)); S.showCols=opt.filter(k=>!o.has(k)); }
+    saveSettings(); render(); buildColPanel(); };
+  const ext=cols.filter(c=>COL_EXT.has(c[0])), base=cols.filter(c=>!COL_EXT.has(c[0]));
+  const list=a=>a.map(c=>`<label class="xchk"><input type="checkbox" data-k="${c[0]}" ${c[2]?'checked':''}> ${esc(c[1])}</label>`).join('');
+  const g=id=>box.querySelector('#'+id), off=a=>a.filter(c=>!c[2]).map(c=>c[0]), keys=a=>a.map(c=>c[0]);
+  g('cp-title').textContent='Колонки: '+(own?own[0]:'Моя таблиця');
+  g('cp-main').innerHTML=list(base); g('cp-ext').innerHTML=list(ext); g('cp-exth').style.display=ext.length?'':'none';
+  g('cp-count').textContent=`${cols.filter(c=>c[2]).length} з ${cols.length} увімкнено · лише для цієї таблиці`;
+  box.querySelectorAll('.cp-list input').forEach(inp=>inp.onchange=()=>set([...box.querySelectorAll('.cp-list input:not(:checked)')].map(i=>i.dataset.k)));
   // «Всі» / «Жодної» — лише для свого списку, інший не чіпають
-  const off=a=>a.filter(c=>!colVis(c)).map(c=>c[0]), keys=a=>a.map(c=>c[0]);
-  box.querySelector('#cp-main-all').onclick=()=>setMain(off(ext));
-  box.querySelector('#cp-main-none').onclick=()=>setMain([...keys(base),...off(ext)]);
-  box.querySelector('#cp-ext-all').onclick=()=>setMain(off(base));
-  box.querySelector('#cp-ext-none').onclick=()=>setMain([...off(base),...keys(ext)]);
+  g('cp-main-all').onclick=()=>set(off(ext));
+  g('cp-main-none').onclick=()=>set([...keys(base),...off(ext)]);
+  g('cp-ext-all').onclick=()=>set(off(base));
+  g('cp-ext-none').onclick=()=>set([...off(base),...keys(ext)]);
 }
 document.getElementById('gear').onclick=()=>{ const p=document.getElementById('colpanel'); const open=p.classList.toggle('open'); if(open) buildColPanel(); };
 document.getElementById('cp-close').onclick=()=>document.getElementById('colpanel').classList.remove('open');

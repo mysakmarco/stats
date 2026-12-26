@@ -756,11 +756,11 @@ body.rowresizing{cursor:row-resize;user-select:none}
 <div id="modal"><div class="box" id="mbox"></div></div>
 <button id="gear" title="Колонки таблиці">⚙</button>
 <div id="colpanel">
-  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b style="font-size:15px">Колонки таблиці</b><button id="cp-close">✕</button></div>
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b id="cp-title" style="font-size:15px">Колонки таблиці</b><button id="cp-close">✕</button></div>
   <div class="muted" id="cp-count" style="font-size:12px;margin-bottom:12px"></div>
   <div class="cp-h"><b>Основні</b><span><button id="cp-main-all">Всі</button> <button id="cp-main-none">Жодної</button></span></div>
   <div id="cp-main" class="cp-list"></div>
-  <div class="cp-h" style="margin-top:16px"><b>Додаткові параметри</b><span><button id="cp-ext-all">Всі</button> <button id="cp-ext-none">Жодної</button></span></div>
+  <div class="cp-h" id="cp-exth" style="margin-top:16px"><b>Додаткові параметри</b><span><button id="cp-ext-all">Всі</button> <button id="cp-ext-none">Жодної</button></span></div>
   <div id="cp-ext" class="cp-list"></div>
 </div>
 <div class="toast" id="toast">Скопійовано</div>
@@ -781,6 +781,7 @@ function show(){let p=location.hash.slice(1); if(!P.includes(p)){ try{p=localSto
   if(p==='toplist'){ try{ if(TLARGS) renderTL(...TLARGS); }catch(e){} }
   if(p==='test'){ try{ if(TLARGS) renderQT(...TLARGS); }catch(e){} }
   if(p==='manual'){ try{ if(TLARGS) renderMan(); }catch(e){} }
+  try{ if(document.getElementById('colpanel').classList.contains('open')) buildColPanel(); }catch(e){}
   try{localStorage.setItem('moonstats_page',p);}catch(e){}}
 document.querySelectorAll('#pages button[data-p]').forEach(b=>b.onclick=()=>{ if(location.hash!=='#'+b.dataset.p) location.hash=b.dataset.p; else show(); window.scrollTo(0,0); });
 addEventListener('hashchange',show); show();})();
@@ -789,8 +790,8 @@ addEventListener('hashchange',show); show();})();
 <script src="inplay.js?v=20261220c"></script>
 <script src="dist.js?v=20261226c"></script>
 <script src="hist.js?v=20261224f"></script>
-<script src="app.js?v=20261227e"></script>
+<script src="app.js?v=20261227f"></script>
 <script src="manual.js?v=20261227c"></script>
-<script src="faq.js?v=20261227e"></script>
+<script src="faq.js?v=20261227f"></script>
 </body>
 </html>
