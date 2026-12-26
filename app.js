@@ -554,7 +554,7 @@ function renderAll(){
   const spikeTxt=(smax>0?`${smin}–${smax}%`:`від ${smin}%`).replace(/\./g,',');
   document.getElementById('sum').innerHTML=
     `<b>${esc(TAB)}</b> · спайки <b>${spikeTxt}</b> · ${cal?`<b>свій період</b>: ${manKUA(cal.from)} — ${cal.to?manKUA(cal.to):'…'}`:days>0?`<b>${days} дн.</b>: ${fDT(from)} — ${fDT(last)}`:`<b>весь період</b>: ${n?fDT(first):'—'} — ${fDT(last)}`}`+
-    ` · відлік від останньої події у файлі${S.noflush?` · <b>${S.flalt?'пролив: alternative':'без проливів'}</b> (прибрано ${R.flOut} под.)`:''}${S.side!=='all'?` · сторона <b>${S.side}</b>`:''}${((S.lev||{})[TAB]||[]).length?` · плече <b>${(S.lev[TAB]).map(x=>x+'x').join(', ')}</b>`:''}`;
+    ` · відлік від останньої події у файлі${S.noflush?` · <b>${S.flalt?'пролив: alternative':'пролив: classic'}</b> (прибрано ${R.flOut} под.)`:''}${S.side!=='all'?` · сторона <b>${S.side}</b>`:''}${((S.lev||{})[TAB]||[]).length?` · плече <b>${(S.lev[TAB]).map(x=>x+'x').join(', ')}</b>`:''}`;
   // таблиця монет
   const q=R.q; let view=rows.filter(r=>favOk(r.coin)&&(!q||r.coin.toUpperCase().includes(q)));
   const keyf={ds:r=>dsKey(r.coin),coin:r=>r.coin,n:r=>r.m.n,med:r=>r.m.med,cv:r=>r.m.cv??99,g0:r=>r.m.g0/r.m.n,g19:r=>r.m.g19/r.m.n,g35:r=>r.m.g35/r.m.n,g50:r=>r.m.g50/r.m.n,neg:r=>r.m.neg/r.m.n,min:r=>r.m.min,e:r=>r.m.e,pnl:r=>r.pnl,pnla:r=>r.pnla,mean:r=>r.m.mean,p25:r=>r.m.p25,p75:r=>r.m.p75,max:r=>r.m.max,wil:r=>r.wil,rec:r=>r.ad.rec.n?r.ad.rec.k/r.ad.rec.n:-1,fm:r=>r.fm.k/r.fm.n*1000+r.fm.avg,pf:r=>r.ad.pf??-1,sh:r=>r.ad.sh??-99,dd:r=>r.ad.dd,ser:r=>r.ad.ser,freq:r=>r.ad.freq,spm:r=>r.ad.spm,L:r=>(r.L?r.L.n:0)/r.m.n,S:r=>(r.S?r.S.n:0)/r.m.n};
@@ -909,7 +909,7 @@ function coinModal(coin,src){
   box.innerHTML=
     `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px"><h2 id="mttl" style="font-size:18px;margin:0"></h2><button id="mclose">Закрити</button></div>`+
     `<div id="mmk"></div>`+
-    `<div class="manq mbar"><div class="mqper" id="mbper"></div><div class="mqrow"><label>Спайк від</label><input id="mbmin" type="text" inputmode="decimal" placeholder="0"><label>до</label><input id="mbmax" type="text" inputmode="decimal" placeholder="∞"><span class="muted">%</span><span class="mbfl"><button id="mbflush" title="Прибрати проливи лише в цьому вікні (за 2 хв спайкнуло від 4% щонайменше 10% монет біржі, не менше 20)"></button><label class="flalt" title="${FLALT_T}"><input type="checkbox" id="mbflalt">alternative</label></span><button id="mbreset" title="Весь час, спайк і проливи зі сторінки">Скинути</button></div></div>`+
+    `<div class="manq mbar"><div class="mqper" id="mbper"></div><div class="mqrow"><label>Спайк від</label><input id="mbmin" type="text" inputmode="decimal" placeholder="0"><label>до</label><input id="mbmax" type="text" inputmode="decimal" placeholder="∞"><span class="muted">%</span><button id="mbflush" title="Проливи лише в цьому вікні: classic або alternative"></button><button id="mbreset" title="Весь час, спайк і проливи зі сторінки">Скинути</button></div></div>`+
     `<div class="tw" id="msumw" style="margin-bottom:12px"><table id="cmsum"></table></div>`+
     `<div id="mdist"></div>`+
     `<div class="tw evtw"></div>`+
@@ -925,8 +925,7 @@ function coinModal(coin,src){
   let deb=null; const typed=()=>{ MQ.smin=g('mbmin').value.trim(); MQ.smax=g('mbmax').value.trim(); clearTimeout(deb); deb=setTimeout(()=>{ if(window._lastCoin===coin) fill(); },250); };
   g('mbmin').oninput=g('mbmax').oninput=typed;
   g('mbreset').onclick=()=>{ clearTimeout(deb); MQ=init(); inputs(); bar(); fill(); };
-  g('mbflush').onclick=()=>{ MQ.noflush=!MQ.noflush; fill(); };
-  g('mbflalt').onchange=e=>{ MQ.noflush=true; MQ.alt=e.target.checked; fill(); };
+  g('mbflush').onclick=e=>{ e.stopPropagation(); manFlushMenu(e.currentTarget,()=>MQ.noflush?(MQ.alt?'alt':'all'):'',m=>{ MQ.noflush=!!m; MQ.alt=m==='alt'; fill(); }); };
   inputs(); bar();
   md.style.display='flex'; md.scrollTop=0;
   g('mclose').onclick=()=>{md.style.display='none';window._lastCoin=null;};
@@ -941,8 +940,7 @@ function coinModalFill(coin,keep){
   const side=MQ.src?MQ.src.side:S.side, levSet=new Set((MQ.src?MQ.src.levs:((S.lev||{})[TAB]||[])).map(String));
   let es=CACHE[TAB].ev.filter(e=>e.coin===coin&&(!rg||e.t>=rg[0]&&e.t<rg[1])&&!(cf!=null&&ct!=null&&e.t>=cf&&e.t<=ct)&&e.sp>=smin&&(!(smax>0)||e.sp<smax)&&(side==='all'||e.side===side)&&(!levSet.size||levSet.has(String(e.lev))));
   let flOut=0; if(MQ.noflush){ manFlushes(); const n=es.length, kp=MQ.alt?manFlKeep(CACHE[TAB].ev):null; es=es.filter(e=>!manInFlush(e.t)||!!kp&&kp.has(e)); flOut=n-es.length; }
-  { const b=document.getElementById('mbflush'); const on=MQ.noflush; b.classList.toggle('on',on); b.textContent=on?'✓ Без проливів':'Прибрати проливи';
-    document.getElementById('mbflalt').checked=MQ.alt; }
+  { const b=document.getElementById('mbflush'); b.classList.toggle('on',MQ.noflush); b.textContent=flLabel(MQ.noflush?(MQ.alt?'alt':'all'):''); }
   const XS=xSel(), XALL=(CACHE[TAB].xcols||[]), XI=XS.map(c=>XALL.indexOf(c));
   const cols=[['t','Дата','l',e=>e.t],['side','Сторона','l',e=>e.side],['lev','Плече','',levNum],['sp','Спайк','',e=>e.sp],['rb','Відкат','',e=>e.rb],
     ...XS.map((c,i)=>['x:'+c.label,c.label,'',e=>e.x?e.x[XI[i]]:null])];
@@ -960,7 +958,7 @@ function coinModalFill(coin,keep){
     tw.querySelectorAll('.evl').forEach(b=>b.onclick=()=>manGoEvent(rows[+b.dataset.i]));
   };
   const pl=(MAN_PER.find(p=>p[0]===MQ.per)||[])[2]||manKUA(MQ.from)+' — '+(MQ.to?manKUA(MQ.to):'…');
-  const flt=[`спайки ${(smax>0?`${smin}–${smax}%`:`від ${smin}%`).replace(/\./g,',')}`,side!=='all'?side:'',levSet.size?'плече '+[...levSet].map(x=>x+'x').join(', '):'',pl,MQ.noflush?(MQ.alt?'пролив: alternative':'без проливів'):''].filter(Boolean).join(' · ');
+  const flt=[`спайки ${(smax>0?`${smin}–${smax}%`:`від ${smin}%`).replace(/\./g,',')}`,side!=='all'?side:'',levSet.size?'плече '+[...levSet].map(x=>x+'x').join(', '):'',pl,MQ.noflush?(MQ.alt?'пролив: alternative':'пролив: classic'):''].filter(Boolean).join(' · ');
   document.getElementById('mttl').innerHTML=`${esc(coin)} · ${esc(TAB)} · ${esc(flt)} <span class="muted" style="font-weight:400;font-size:13px">подій: ${es.length}${flOut?` · прибрано ${flOut}`:''}</span>`;
   document.getElementById('mmk').innerHTML=marksLine(coin); dsFill(coin);
   // той самий рядок, що й у головній таблиці (ті самі видимі колонки)
@@ -1131,21 +1129,17 @@ function syncControls(){
   buttons('tops',TOPS,S.top,v=>{S.top=v;saveSettings();syncControls();render();});
   paintFlushBtn();
 }
-function paintFlushBtn(){ const n=typeof manFlushes==='function'?manFlushes().length:'';
-  if(typeof mkPaintBtn==='function') mkPaintBtn(); if(typeof ipPaintBtn==='function') ipPaintBtn(); for(const id of ['mtflush','gflush','mqflush']){ const b=document.getElementById(id); if(!b) continue; const on=!!S.noflush; b.classList.toggle('on',on);
-    b.textContent=id==='gflush'?(on?'Flush dump: on':'Flush dump: off'):(on?'✓ Проливи прибрано':'Прибрати проливи'); }
-  { const b=document.getElementById('gflalt'); if(b){ b.checked=!!S.flalt; b.parentElement.title=FLALT_T; } }
-  for(const id of ['gflist']){ const l=document.getElementById(id); if(l) l.textContent=n+' ▾'; } }
-// два типи: 'all' — прибрати весь пролив; 'alt' — галка alternative у тій самій кнопці (що лишається, рахує manFlKeep у manual.js). Галка вмикає й сам фільтр; зняли — звичайний тип
-const FLALT_T='alternative: у проливі для кожної монети лишаються перша подія і кожна наступна, у якої спайк більший за попередній. Решта прибирається';
+function paintFlushBtn(){ if(typeof mkPaintBtn==='function') mkPaintBtn(); if(typeof ipPaintBtn==='function') ipPaintBtn();
+  const b=document.getElementById('gflush'); if(b){ b.classList.toggle('on',!!S.noflush); b.textContent=flLabel(flMode()); } }
+// два типи, вибір у меню кнопки (manFlushMenu), увімкнено не більше одного: 'all' (classic) — прибрати весь пролив;
+// 'alt' (alternative) — лишити першу подію й нові максимуми спайку (manFlKeep у manual.js)
+const flLabel=m=>'Flush dump: '+(m==='alt'?'alternative':m?'classic':'off')+' ▾';
 function flMode(){ return S.noflush?(S.flalt?'alt':'all'):''; }
-function setFlush(on,alt){ S.noflush=on; S.flalt=alt; const n=flMode(); saveSettings(); paintFlushBtn(); render(); toast(n==='alt'?'Проливи: alternative на всіх сторінках':n?'Проливи прибрано на всіх сторінках':'Проливи знову враховано'); }
-document.getElementById('gflush').onclick=()=>setFlush(!S.noflush,!!S.flalt);
-{ const b=document.getElementById('gflalt'); if(b) b.onchange=()=>setFlush(true,b.checked); }
+function setFlush(m){ S.noflush=!!m; S.flalt=m==='alt'; saveSettings(); paintFlushBtn(); render(); toast(m==='alt'?'Проливи: alternative на всіх сторінках':m?'Проливи: classic на всіх сторінках':'Проливи знову враховано'); }
+document.getElementById('gflush').onclick=e=>{ e.stopPropagation(); if(typeof manFlushMenu==='function') manFlushMenu(e.currentTarget,flMode,setFlush); };
 { const b=document.getElementById('mkbtn'); if(b){ b.onclick=e=>{ e.stopPropagation(); mkMenu(b); }; mkPaintBtn(); } }
 { const b=document.getElementById('gonebtn'); if(b) b.onclick=mkGoneToggle; }
 { const b=document.getElementById('ipbtn'); if(b){ b.onclick=e=>{ e.stopPropagation(); ipMenu(b); }; ipPaintBtn(); } }
-document.getElementById('gflist').onclick=e=>{ e.stopPropagation(); if(typeof manFlushMenu==='function') manFlushMenu(e.currentTarget); };
 function buildSettings(){
   const box=document.getElementById('settings');
   const GR=[['Пороги колонок',['negT','g0T','good','g35T','g50T']],['E (умовне)',['k','m']]];

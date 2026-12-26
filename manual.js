@@ -186,7 +186,7 @@ function manViewMenu(anchor){
 
 // ---------- Меню колонки ----------
 function manClose(){ const m=document.getElementById('fmenu'); if(m) m.remove(); removeEventListener('pointerdown',manOut,true); removeEventListener('keydown',manEsc,true); }
-function manOut(e){ const m=document.getElementById('fmenu'); if(m&&!m.contains(e.target)&&!e.target.closest('.fbtn,#fvbtn,#gflist')) manClose(); }
+function manOut(e){ const m=document.getElementById('fmenu'); if(m&&!m.contains(e.target)&&!e.target.closest('.fbtn,#fvbtn,#gflush,#mbflush')) manClose(); }
 function manEsc(e){ if(e.key==='Escape'){ e.stopPropagation(); manClose(); } }
 function manPop(k,html,anchor,left){
   const m=document.createElement('div'); m.id='fmenu'; m.dataset.k=k; m.innerHTML=html; document.body.appendChild(m);
@@ -449,7 +449,7 @@ function manCoinModal(coin){
   const q=manQ(), per=(MAN_PER.find(p=>p[0]===(q.per||'all'))||[])[2];
   const fl=[q.per==='custom'?'період '+manKUA(q.from)+' — '+(q.to?manKUA(q.to):'…'):'період: '+(per||'весь час'),
     (manNum(q.smin)!=null||manNum(q.smax)!=null)?'спайк '+(manNum(q.smin)!=null?'від '+manFmt(manNum(q.smin)):'')+(manNum(q.smax)!=null?' до '+manFmt(manNum(q.smax)):'')+'%':'',
-    S.noflush?(S.flalt?'пролив: alternative':'без проливів'):'',
+    S.noflush?(S.flalt?'пролив: alternative':'пролив: classic'):'',
     ...Object.keys(manCur().f).filter(k=>k!=='coin').map(k=>manTitle(k)+': '+manFDesc(k,manCur().f[k]))].filter(Boolean).join(' · ');
   // ритм
   const gaps=[]; let maxGap=0, maxGapAt=null; for(let i=1;i<n;i++){ const g=es[i].t-es[i-1].t; gaps.push(g); if(g>maxGap){ maxGap=g; maxGapAt=[es[i-1].t,es[i].t]; } }
@@ -561,24 +561,27 @@ function manFlushes(){
 }
 function manInFlush(t){ const w=MAN_FL.w; let lo=0, hi=w.length-1;
   while(lo<=hi){ const m=(lo+hi)>>1; if(t<w[m].a) hi=m-1; else if(t>w[m].b) lo=m+1; else return true; } return false; }
-// alternative: у кожному проливі для кожної монети лишаються перша подія і кожна наступна, у якої спайк
-// більший за попередню подію цієї монети (попередня — будь-яка, і прибрана теж; сторона не враховується).
+// alternative: у кожному проливі для кожної монети й кожної сторони окремо лишаються перша подія і лише нові максимуми —
+// події, у яких спайк більший за всі попередні в цьому проливі.
 let MAN_FLK={ev:null,w:null,set:null};
 function manFlKeep(ev){ const w=MAN_FL.w; if(MAN_FLK.ev===ev&&MAN_FLK.w===w) return MAN_FLK.set;
   const set=new Set(), inn=[]; for(let i=ev.length-1;i>=0;i--) if(manInFlush(ev[i].t)) inn.push(ev[i]); // дані йдуть від нових до старих
-  inn.sort((a,b)=>a.t-b.t); let k=0, prev=new Map();
-  for(const e of inn){ while(e.t>w[k].b){ k++; prev=new Map(); } const p=prev.get(e.coin); if(p===undefined||e.sp>p) set.add(e); prev.set(e.coin,e.sp); }
+  inn.sort((a,b)=>a.t-b.t); let k=0, top=new Map();
+  for(const e of inn){ while(e.t>w[k].b){ k++; top=new Map(); } const c=e.coin+'|'+e.side, p=top.get(c); if(p===undefined||e.sp>p){ set.add(e); top.set(c,e.sp); } }
   MAN_FLK={ev,w,set}; return set; }
-function manFlushMenu(anchor){
+// меню кнопки: вибір типу (get/put — для всього сайту або лише для вікна монети) і список знайдених проливів
+function manFlushMenu(anchor,get,put){
   const was=document.getElementById('fmenu'); manClose(); if(was&&was.dataset.k==='#flush') return;
   const w=manFlushes().slice().reverse(), near=MAN_FL.near;
   const dir=l=>l>=60?'<span class="pos">вниз (Long)</span>':l<=40?'<span class="neg">памп (Short)</span>':'в обидва боки';
   const row=(x,ok)=>`<div class="flr${ok?'':' no'}"><span class="mono">(${MAN_WD[new Date(x.a+(ok?MAN_FLPAD:0)).getUTCDay()]}) ${manDT(x.a+(ok?MAN_FLPAD:0)).slice(5,21)}</span><span>${manDur(x.b-x.a)}</span><span>${ok?x.n+' под.':''}</span><span>${dir(x.long)}</span><span class="flwhy">${ok?esc(x.srcs.join(' · ')):esc(x.src)+': '+x.max+' мон. ('+x.share.toFixed(1).replace('.',',')+'%) — '+(x.max<MAN_FLMIN?'менше '+MAN_FLMIN+' монет':'менше '+MAN_FLSHARE+'% ринку')}</span></div>`;
   const st=MAN_GFL.st==='loading'?'<div class="muted fhint" style="padding:0 6px">Ще підтягую Binance…</div>':MAN_GFL.st==='err'?'<div class="muted fhint" style="padding:0 6px">Binance не завантажився — рахую лише по цій біржі.</div>':'';
-  manPop('#flush',`<div class="ft">Проливи · ${w.length}</div>`+
-    `<div class="muted fhint" style="padding:0 6px 4px">Пролив — коли за 2 хв спайкнуло (від ${MAN_FLSP}%) щонайменше ${MAN_FLSHARE}% усіх монет біржі і не менше ${MAN_FLMIN} монет. Шукаю по відкритій біржі${typeof EXCH!=='undefined'&&EXCH!=='binance'?' і по Binance':''}; прибирається весь сплеск ±1 хв. Галка alternative лишає для кожної монети першу подію і кожну, у якої спайк більший за попередній.</div>`+st+
+  const opt=(k,t,d)=>`<label class="flopt"><input type="checkbox" data-fm="${k}"${get()===k?' checked':''}><b>${t}</b><span class="muted">${d}</span></label>`;
+  const m=manPop('#flush',`<div class="ft">Прибрати проливи</div>`+opt('all','classic','весь пролив')+opt('alt','alternative','лишити першу подію і нові максимуми спайку, Long і Short окремо')+`<hr><div class="ft">Проливи · ${w.length}</div>`+
+    `<div class="muted fhint" style="padding:0 6px 4px">Пролив — коли за 2 хв спайкнуло (від ${MAN_FLSP}%) щонайменше ${MAN_FLSHARE}% усіх монет біржі і не менше ${MAN_FLMIN} монет. Шукаю по відкритій біржі${typeof EXCH!=='undefined'&&EXCH!=='binance'?' і по Binance':''}; прибирається весь сплеск ±1 хв.</div>`+st+
     (w.length?`<div class="flist flw">${w.map(x=>row(x,true)).join('')}</div>`:'<div class="muted" style="padding:6px">Проливів не знайдено.</div>')+
     (near.length?`<div class="ft muted" style="margin-top:6px">Схожі сплески — не пролив</div><div class="flist flw">${near.map(x=>row(x,false)).join('')}</div>`:''),anchor,true);
+  m.onchange=e=>{ const k=e.target.dataset.fm; if(!k) return; put(e.target.checked?k:''); m.querySelectorAll('[data-fm]').forEach(x=>x.checked=get()===x.dataset.fm); };
 }
 
 // app.js міг намалювати «Тестовий» до завантаження цього файлу — перемалювати з повними кнопками періоду й календарем
