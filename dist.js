@@ -5,7 +5,7 @@
 // Повтори тієї самої монети й сторони з паузою до 60 с — одна серія, одне спрацювання. Проливи не рахуються.
 // Серія береться в розрахунок, лише якщо попередній відкат монети ≥ 25% — після слабкого відкату не ставимо.
 // Спайк Long у таблиці рахується від дна, тому переводимо: S/(1+S/100).
-const DS={take:.7,cost:.17,over:.05,gap:60000,win:90,minN:10,maxSp:60,skipR:25,sum:[100,200,300]};
+const DS={take:.7,cost:.17,over:.05,gap:60000,win:90,last:15,minN:5,maxSp:60,skipR:25,sum:[100,200,300]};
 const DS_Z=[[4,7],[8,11],[11]];
 // Драбинки, з яких монета обирає свою, від ближчої до дальшої. Відступи близько 3–4%. Остання — базова, коли своїх угод мало.
 const DS_ALT=[[4,8,12],[4.5,8,12],[5,8,12],[5.5,8.5,12.5],[6,9,13],[6.5,9.5,13.5],[7,10,14]], DS_BASE=DS_ALT.length-1;
@@ -43,11 +43,12 @@ function dsStat(eps,L,W){
     h.legs.forEach((g,i)=>{ if(g===null) return; z[i].n++; z[i].sum+=g; z[i].usd+=W[i]*g/100; if(g>0) z[i].win++; }); }
   return {L,eps:eps.length,n,win,usd,cap,min,z,pct:cap?usd/cap*100:null};
 }
-// Драбинка монети: та, що за останні DS.win днів дала на ній найбільше $. Ближча за базову потребує від DS.minN спрацювань і плюса.
+// Драбинка монети: та, що дала на ній найбільше $ за останні DS.win днів, але не менше ніж за останні DS.last спайків від 4%. Ближча за базову потребує від DS.minN спрацювань і плюса.
 function dsBest(eps,now,W){
-  const a=eps.filter(p=>p.t>=now-DS.win*864e5), st=DS_ALT.map(L=>dsStat(a,L,W)); let b=DS_BASE;
+  const h=eps.filter(p=>dsHit(p,DS_ALT[0],W)); let i0=h.length; while(i0>0&&h[i0-1].t>=now-DS.win*864e5) i0--;
+  const a=h.slice(Math.min(i0,Math.max(0,h.length-DS.last))), st=DS_ALT.map(L=>dsStat(a,L,W)); let b=DS_BASE;
   for(let i=0;i<DS_BASE;i++) if(st[i].n>=DS.minN&&st[i].usd>0&&st[i].usd>st[b].usd) b=i;
-  return {i:b,L:DS_ALT[b],st};
+  return {i:b,L:DS_ALT[b],st,n:a.length,from:a.length?a[0].t:0};
 }
 if(typeof module!=='undefined') module.exports={DS,DS_ALT,dsEpisodes,dsHit,dsUsd,dsStat,dsBest};
 
@@ -90,16 +91,18 @@ function dsFill(coin){
     `<div class="zd">${dsN(r.L[i])}%${i?` <span class="zgap">+${dsN(+(r.L[i]-r.L[i-1]).toFixed(1))}% від зони ${i}</span>`:''}</div><label class="zs">$<input type="text" inputmode="decimal" data-zi="${i}" value="${dsN(DSW[i])}" title="Сума ліміту в цій зоні"> <span class="muted">${NM[i]}</span></label>`+
     `<div class="zr">${z.n?`спрацювала ${dsRaz(z.n)}<br><b>${Math.round(100*z.win/z.n)}%</b> у плюс, разом <b class="${dsC(z.usd)}">${ds$(z.usd)}</b>`:'на цій монеті ще не спрацьовувала'}</div></div>`;
   const st=r.b.st, me=st[r.b.i], bs=st[DS_BASE], near=st[0], nm=L=>L.map(dsN).join(' / ');
-  const why=r.b.i<DS_BASE?`За останні ${DS.win} днів на цій монеті найбільше дала <b>${nm(me.L)}</b>: ${dsRaz(me.n)}, <b class="pos">${ds$(me.usd)}</b>. Дальша ${nm(bs.L)} дала ${ds$(bs.usd)}.`:
-    near.n<DS.minN?`За останні ${DS.win} днів монета дійшла до 4% лише ${dsRaz(near.n)}, треба від ${DS.minN}. Тому стоїть базова драбинка ${nm(bs.L)}.`:
-    `За останні ${DS.win} днів ближчі ліміти на цій монеті заробили менше або були в мінусі: ${nm(near.L)} дала ${ds$(near.usd)}, ${nm(bs.L)} — ${ds$(bs.usd)}.`;
+  const per=r.b.n?`За останні ${r.b.n} ${r.b.n%10===1&&r.b.n%100!==11?'спайк':r.b.n%10>1&&r.b.n%10<5&&(r.b.n%100<12||r.b.n%100>14)?'спайки':'спайків'} (з ${fDT(r.b.from)})`:'';
+  const why=!r.b.n?`Своїх спайків від 4% ще немає, тому стоїть базова ${nm(bs.L)}.`:
+    r.b.i<DS_BASE?`${per} на цій монеті найбільше дала <b>${nm(me.L)}</b>: ${dsRaz(me.n)}, <b class="pos">${ds$(me.usd)}</b>. Дальша ${nm(bs.L)} дала ${ds$(bs.usd)}.`:
+    near.n<DS.minN?`${per} даних замало, треба від ${DS.minN}. Тому стоїть базова ${nm(bs.L)}.`:
+    `${per} ближчі ліміти заробили менше або були в мінусі: ${nm(near.L)} дала ${ds$(near.usd)}, ${nm(bs.L)} — ${ds$(bs.usd)}.`;
   const alt=(q,i)=>`<tr class="${i===r.b.i?'on':''}"><td class="l">${nm(q.L)}%</td><td>${q.n}</td><td>${q.n?Math.round(100*q.win/q.n)+'%':'—'}</td><td class="${dsC(q.usd)}">${ds$(q.usd)}</td><td class="${dsC(q.pct)}">${dsP(q.pct)}</td><td class="${dsC(q.min)}">${q.n?ds$(q.min):'—'}</td></tr>`;
   box.innerHTML=`<div class="dsh"><b>Куди ставити ліміти</b><span class="seg">${[['all','Обидві сторони'],['Long','Long'],['Short','Short']].map(([v,t])=>`<button data-ds="${v}" class="${v===x?'on':''}">${t}</button>`).join('')}</span></div>`+
     (l&&(!HY||SRC&&SRC.live)?`<div class="dst ${bad?'bad':'ok'}"><b>${bad?'Зараз краще пропустити':'Можна ставити'}</b> — останній відкат ${p1(l.rb)}, ${bad?'а треба від':'це не менше'} ${DS.skipR}% <span class="muted">(${fDT(l.t)})</span></div>`:'')+
     `<div class="zw">${why}</div>`+
     `<div class="zg">${r.z.map(zone).join('')}</div>`+
     `<div class="zt">${r.n?`Усі зони разом: <b>${dsRaz(r.n)}</b> спрацювало, <b>${Math.round(100*r.win/r.n)}%</b> у плюс, підсумок <b class="${dsC(r.usd)}">${ds$(r.usd)}</b> (${dsP(r.pct)} на вкладене), найгірша угода ${ds$(r.min)}`:'За цей період монета не доходила до зони 1.'}</div>`+
-    `<details ${DSUI.open?'open':''}><summary>Ближчі й дальші драбинки за останні ${DS.win} днів</summary><div class="tw"><table class="zalt"><thead><tr><th class="l">Зони 1 / 2 / 3</th><th>Спрацювань</th><th>У плюс</th><th>Разом</th><th>На вкладене</th><th>Найгірша</th></tr></thead><tbody>${st.map(alt).join('')}</tbody></table></div><div class="muted dsn">Стоїть та, що дала найбільше $. Ближчій за 7 / 10 / 14 треба ще від ${DS.minN} спрацювань і плюс. Від періоду у вікні вибір не залежить.</div></details>`+
+    `<details ${DSUI.open?'open':''}><summary>Ближчі й дальші драбинки на цих самих спайках</summary><div class="tw"><table class="zalt"><thead><tr><th class="l">Зони 1 / 2 / 3</th><th>Спрацювань</th><th>У плюс</th><th>Разом</th><th>На вкладене</th><th>Найгірша</th></tr></thead><tbody>${st.map(alt).join('')}</tbody></table></div><div class="muted dsn">Стоїть та, що дала найбільше $. Ближчій за 7 / 10 / 14 треба ще від ${DS.minN} спрацювань і плюс. Від періоду у вікні вибір не залежить.</div></details>`+
     `<div class="muted dsn">Вихід на 70% відкату, витрати 0,17%, без стопа. Враховано лише спайки після відкату від ${DS.skipR}%, без проливів. Повільні проходи ціни крізь ліміт у даних не видно, тому реальний результат буде нижчим.${EXCH==='binance'?'':' Модель перевірено лише на Binance.'}</div>`;
   box.querySelectorAll('[data-ds]').forEach(b=>b.onclick=()=>{ DSUI.side=b.dataset.ds; dsFill(coin); });
   box.querySelectorAll('[data-zi]').forEach(inp=>inp.onchange=()=>{ const v=mqNum(inp.value); if(!(v>0)){ inp.value=dsN(DSW[+inp.dataset.zi]); return; }
