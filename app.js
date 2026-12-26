@@ -148,7 +148,7 @@ const DEF={
   minN:5, top:20, days:10, side:'all',
   spike:{Events:4,_other:0.5},
   // стандартний набір колонок: Плече, N, <0%, ≥0%, ≥25%, ≥35%, ≥50%, Форма, Long %, Short %
-  hideCols:['med','cv','min','e','pnl','pnla'], showCols:[]
+  hideCols:['ds','med','cv','min','e','pnl','pnla'], showCols:[], colv:2
 };
 const SET_FIELDS=[
   // «Дані з дати», «Вирізати шматок», «Виключені монети» прибрано з панелі; діють збережені значення (за замовчуванням — DEF)
@@ -163,7 +163,9 @@ const SET_FIELDS=[
 const nf=x=>String(+x||0).replace('.',',');
 const lNeg=()=>'<'+nf(S.negT)+'%', lG0=()=>'≥'+nf(S.g0T)+'%', lGood=()=>'≥'+nf(S.good)+'%', lG35=()=>'≥'+nf(S.g35T)+'%', lG50=()=>'≥'+nf(S.g50T)+'%';
 let S=structuredClone(DEF);
-function loadSettings(){ try{ const s=VAULT.settings||null; if(s) return Object.assign(structuredClone(DEF),s,s.dateFrom==='2026-06-01'?{dateFrom:''}:{},{spike:Object.assign({},DEF.spike,s.spike||{})}); }catch(e){} return structuredClone(DEF); }
+// 27.12.2026: додаткові параметри (COL_EXT) один раз ховаються і в збережених налаштуваннях; далі діє вибір у панелі колонок
+function colMigrate(s){ if(s.colv>=2) return s; return Object.assign({},s,{colv:2,showCols:[],hideCols:[...new Set([...(s.hideCols||[]),...DEF.hideCols])]}); }
+function loadSettings(){ try{ const s=VAULT.settings?colMigrate(VAULT.settings):null; if(s) return Object.assign(structuredClone(DEF),s,s.dateFrom==='2026-06-01'?{dateFrom:''}:{},{spike:Object.assign({},DEF.spike,s.spike||{})}); }catch(e){} return structuredClone(DEF); }
 function saveSettings(){ VAULT.settings=S; persist(); }
 
 // ================= Стан =================
@@ -986,6 +988,8 @@ function mainCols(){
   // 5-й елемент true — нова колонка, прихована за замовчуванням (вмикається в панелі колонок)
   return [['rank','#','',true],['coin','Монета','l',true],['lev','Плече'],['ds','Зони 1 / 2 / 3, %'],['n','N'],['freq','Подій/добу','',false,true],['spm','Сер. спайк','',false,true],['med','Медіана'],['mean','Середнє','',false,true],['p25','P25','',false,true],['p75','P75','',false,true],['max','Макс.','',false,true],['cv','CV'],['neg',lNeg()],['g0',lG0()],['g19',lGood()],['g35',lG35()],['g50',lG50()],['wil','Надійна '+lGood(),'',false,true],['rec','Останні 10','',false,true],['fm','Форма'],['min','Мін.'],['e','E'],['pnl','Профіт Σ'],['pnla','Профіт сер.'],['pf','PF','',false,true],['sh','Sharpe','',false,true],['dd','Просадка','',false,true],['ser','Серія мінусів','',false,true],['L','Long %','cL'],['S','Short %','cS']];
 }
+// «Додаткові параметри» в панелі колонок: приховані за замовчуванням
+const COL_EXT=new Set(['ds','freq','spm','med','mean','p25','p75','max','cv','wil','rec','min','e','pnl','pnla','pf','sh','dd','ser']);
 // видимість колонки: старі — видимі, якщо не в S.hideCols; нові (opt) — лише якщо в S.showCols
 function colVis(c){ return c[3]||(c[4]?(S.showCols||[]).includes(c[0]):!(S.hideCols||[]).includes(c[0])); }
 function buildColPanel(){
@@ -996,13 +1000,19 @@ function buildColPanel(){
   const opt=new Set(main.filter(c=>c[4]).map(c=>c[0]));
   const setMain=off=>{ const o=new Set(off); S.hideCols=[...o].filter(k=>!opt.has(k)); S.showCols=[...opt].filter(k=>!o.has(k)); saveSettings(); render(); };
   const setX=arr=>{ S.xcols=S.xcols||{}; S.xcols[TAB]=arr; saveSettings(); render(); };
-  box.querySelector('#cp-main').innerHTML=main.map(c=>{const [k,t]=c; return `<label class="xchk"><input type="checkbox" data-k="${k}" ${colVis(c)?'checked':''}> ${esc(t)}${c[4]?' <span class="muted">нова</span>':''}</label>`;}).join('');
+  const ext=main.filter(c=>COL_EXT.has(c[0])), base=main.filter(c=>!COL_EXT.has(c[0]));
+  const list=a=>a.map(c=>`<label class="xchk"><input type="checkbox" data-k="${c[0]}" ${colVis(c)?'checked':''}> ${esc(c[1])}</label>`).join('');
+  box.querySelector('#cp-main').innerHTML=list(base); box.querySelector('#cp-ext').innerHTML=list(ext);
   box.querySelector('#cp-x').innerHTML=all.length?all.map(c=>`<label class="xchk"><input type="checkbox" data-l="${esc(c.label)}" ${xsel.has(c.label)?'checked':''}> ${esc(c.label)}</label>`).join(''):'<span class="muted">На цій вкладці додаткових метрик немає.</span>';
   box.querySelector('#cp-count').textContent=`${main.filter(colVis).length+xsel.size} з ${main.length+all.length} увімкнено`;
-  box.querySelectorAll('#cp-main input').forEach(inp=>inp.onchange=()=>setMain([...box.querySelectorAll('#cp-main input:not(:checked)')].map(i=>i.dataset.k)));
+  box.querySelectorAll('#cp-main input,#cp-ext input').forEach(inp=>inp.onchange=()=>setMain([...box.querySelectorAll('#cp-main input:not(:checked),#cp-ext input:not(:checked)')].map(i=>i.dataset.k)));
   box.querySelectorAll('#cp-x input').forEach(inp=>inp.onchange=()=>setX([...box.querySelectorAll('#cp-x input:checked')].map(i=>i.dataset.l)));
-  box.querySelector('#cp-main-all').onclick=()=>setMain([]);
-  box.querySelector('#cp-main-none').onclick=()=>setMain(main.map(c=>c[0]));
+  // «Всі» / «Жодної» — лише для свого списку, інший не чіпають
+  const off=a=>a.filter(c=>!colVis(c)).map(c=>c[0]), keys=a=>a.map(c=>c[0]);
+  box.querySelector('#cp-main-all').onclick=()=>setMain(off(ext));
+  box.querySelector('#cp-main-none').onclick=()=>setMain([...keys(base),...off(ext)]);
+  box.querySelector('#cp-ext-all').onclick=()=>setMain(off(base));
+  box.querySelector('#cp-ext-none').onclick=()=>setMain([...off(base),...keys(ext)]);
   box.querySelector('#cp-x-all').onclick=()=>setX(all.map(c=>c.label));
   box.querySelector('#cp-x-none').onclick=()=>setX([]);
 }
