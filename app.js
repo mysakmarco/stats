@@ -192,7 +192,7 @@ function parseX(v,pct){
 }
 function medianOf(a){ const v=a.filter(x=>x!=null&&Number.isFinite(x)).sort((x,y)=>x-y); const n=v.length; if(!n) return null; return n%2?v[(n-1)/2]:(v[n/2-1]+v[n/2])/2; }
 function fx(v,pct){ if(v==null) return '—'; const a=Math.abs(v); const d=pct?2:(a>=100?0:a>=10?1:2); return (v<0?'−':'')+a.toFixed(d).replace('.',',')+(pct?'%':''); }
-function xSel(){ const all=(CACHE[TAB]&&CACHE[TAB].xcols)||[]; const saved=(S.xcols||{})[TAB]; return saved?all.filter(c=>saved.includes(c.label)):all; }
+function xSel(){ return []; } // «Доп. метрики» (інші колонки аркуша) прибрано з таблиці й панелі колонок 27.12.2026
 async function loadTab(name){
   if(CACHE[name]) return CACHE[name];
   if(BOOK&&BOOK.server) return CACHE[name]=await BOOK.loadTab(name);
@@ -995,26 +995,20 @@ function colVis(c){ return c[3]||(c[4]?(S.showCols||[]).includes(c[0]):!(S.hideC
 function buildColPanel(){
   const box=document.getElementById('colpanel'); if(!box||!CACHE[TAB]) return;
   const hid=new Set(S.hideCols||[]);
-  const all=CACHE[TAB].xcols||[]; const xsel=new Set(xSel().map(c=>c.label));
   const main=mainCols().filter(c=>!c[3]);
   const opt=new Set(main.filter(c=>c[4]).map(c=>c[0]));
   const setMain=off=>{ const o=new Set(off); S.hideCols=[...o].filter(k=>!opt.has(k)); S.showCols=[...opt].filter(k=>!o.has(k)); saveSettings(); render(); };
-  const setX=arr=>{ S.xcols=S.xcols||{}; S.xcols[TAB]=arr; saveSettings(); render(); };
   const ext=main.filter(c=>COL_EXT.has(c[0])), base=main.filter(c=>!COL_EXT.has(c[0]));
   const list=a=>a.map(c=>`<label class="xchk"><input type="checkbox" data-k="${c[0]}" ${colVis(c)?'checked':''}> ${esc(c[1])}</label>`).join('');
   box.querySelector('#cp-main').innerHTML=list(base); box.querySelector('#cp-ext').innerHTML=list(ext);
-  box.querySelector('#cp-x').innerHTML=all.length?all.map(c=>`<label class="xchk"><input type="checkbox" data-l="${esc(c.label)}" ${xsel.has(c.label)?'checked':''}> ${esc(c.label)}</label>`).join(''):'<span class="muted">На цій вкладці додаткових метрик немає.</span>';
-  box.querySelector('#cp-count').textContent=`${main.filter(colVis).length+xsel.size} з ${main.length+all.length} увімкнено`;
+  box.querySelector('#cp-count').textContent=`${main.filter(colVis).length} з ${main.length} увімкнено`;
   box.querySelectorAll('#cp-main input,#cp-ext input').forEach(inp=>inp.onchange=()=>setMain([...box.querySelectorAll('#cp-main input:not(:checked),#cp-ext input:not(:checked)')].map(i=>i.dataset.k)));
-  box.querySelectorAll('#cp-x input').forEach(inp=>inp.onchange=()=>setX([...box.querySelectorAll('#cp-x input:checked')].map(i=>i.dataset.l)));
   // «Всі» / «Жодної» — лише для свого списку, інший не чіпають
   const off=a=>a.filter(c=>!colVis(c)).map(c=>c[0]), keys=a=>a.map(c=>c[0]);
   box.querySelector('#cp-main-all').onclick=()=>setMain(off(ext));
   box.querySelector('#cp-main-none').onclick=()=>setMain([...keys(base),...off(ext)]);
   box.querySelector('#cp-ext-all').onclick=()=>setMain(off(base));
   box.querySelector('#cp-ext-none').onclick=()=>setMain([...off(base),...keys(ext)]);
-  box.querySelector('#cp-x-all').onclick=()=>setX(all.map(c=>c.label));
-  box.querySelector('#cp-x-none').onclick=()=>setX([]);
 }
 document.getElementById('gear').onclick=()=>{ const p=document.getElementById('colpanel'); const open=p.classList.toggle('open'); if(open) buildColPanel(); };
 document.getElementById('cp-close').onclick=()=>document.getElementById('colpanel').classList.remove('open');
