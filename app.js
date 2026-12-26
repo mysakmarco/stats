@@ -275,11 +275,11 @@ function cleaned(name){
   const from=parseDt(S.dateFrom), cf=parseDt(S.cutFrom), ct=parseDt(S.cutTo);
   const ipSet=S.noinplay&&typeof ipFind==='function'?ipFind(ipBase(name)):null; let rmIp=0;
   // «Прибрати проливи» (S.noflush) — один перемикач для всього сайту; проливи шукає manual.js
-  const fl=S.noflush&&typeof manFlushes==='function'; if(fl) manFlushes();
+  const fl=S.noflush&&typeof manFlushes==='function'; if(fl) manFlushes(); const flKeep=fl&&S.flalt?manFlKeep(raw.ev):null;
   let rmEx=0,rmOld=0,rmCut=0,rmFl=0,rmMk=0; const out=[];
   const mkOn=typeof mkHideSet==='function'&&mkHideSet().any, mkMemo=new Map(), exS=new Set(ex.flatMap(x=>[x,x+'USDT']));
   for(const e of raw.ev){
-    if(fl&&manInFlush(e.t)){rmFl++;continue;}
+    if(fl&&manInFlush(e.t)&&!(flKeep&&flKeep.has(e))){rmFl++;continue;}
     if(mkOn&&mkHidden(e.coin,mkMemo)){rmMk++;continue;}
     if(ipSet&&ipSet.has(e.coin)){rmIp++;continue;}
     if(exS.has(e.cu)){rmEx++;continue;}
@@ -535,7 +535,7 @@ function renderAll(){
   const minN=Math.max(1,+S.minN||1);
   // Рядки монет залежать лише від подій і порогів. Сортування, пошук, «Топ», зірочка й вайтліст їх не міняють — тоді беремо готові.
   const rk=JSON.stringify([TAB,EXCH,ev.length,n&&ev[0].t,n&&ev[n-1].t,c.ev.length,from,to,smin,smax,S.side,(S.lev||{})[TAB],minN,S.good,S.negT,S.g0T,S.g35T,S.g50T,S.k,S.m,S.exclude,S.cutFrom,S.cutTo,S.dateFrom]);
-  const same=ROWM&&ROWM.raw===CACHE[TAB]&&ROWM.k===rk&&ROWM.sum===c.rmFl+'|'+c.rmMk+'|'+c.rmIp;
+  const same=ROWM&&ROWM.raw===CACHE[TAB]&&ROWM.k===rk&&ROWM.sum===flMode()+c.rmFl+'|'+c.rmMk+'|'+c.rmIp;
   if(!same){
     const first=ev.length?ev.reduce((m,e)=>e.t<m?e.t:m,Infinity):last;
     const coinsAll=new Map(); for(const e of ev){ (coinsAll.get(e.coin)||coinsAll.set(e.coin,[]).get(e.coin)).push(e); }
@@ -544,7 +544,7 @@ function renderAll(){
       if(es.length<minN){skC++;skE+=es.length;continue;}
       rows.push(coinRow(coin,es,spanDays));
     }
-    ROWM={raw:CACHE[TAB],k:rk,sum:c.rmFl+'|'+c.rmMk+'|'+c.rmIp,first,coinsAll,rows,skC,skE,mk:false};
+    ROWM={raw:CACHE[TAB],k:rk,sum:flMode()+c.rmFl+'|'+c.rmMk+'|'+c.rmIp,first,coinsAll,rows,skC,skE,mk:false};
   }
   const {first,coinsAll,rows,skC,skE}=ROWM;
 
@@ -554,7 +554,7 @@ function renderAll(){
   const spikeTxt=(smax>0?`${smin}–${smax}%`:`від ${smin}%`).replace(/\./g,',');
   document.getElementById('sum').innerHTML=
     `<b>${esc(TAB)}</b> · спайки <b>${spikeTxt}</b> · ${cal?`<b>свій період</b>: ${manKUA(cal.from)} — ${cal.to?manKUA(cal.to):'…'}`:days>0?`<b>${days} дн.</b>: ${fDT(from)} — ${fDT(last)}`:`<b>весь період</b>: ${n?fDT(first):'—'} — ${fDT(last)}`}`+
-    ` · відлік від останньої події у файлі${S.noflush?` · <b>без проливів</b> (прибрано ${R.flOut} под.)`:''}${S.side!=='all'?` · сторона <b>${S.side}</b>`:''}${((S.lev||{})[TAB]||[]).length?` · плече <b>${(S.lev[TAB]).map(x=>x+'x').join(', ')}</b>`:''}`;
+    ` · відлік від останньої події у файлі${S.noflush?` · <b>${S.flalt?'пролив: альтернативний прорахунок':'без проливів'}</b> (прибрано ${R.flOut} под.)`:''}${S.side!=='all'?` · сторона <b>${S.side}</b>`:''}${((S.lev||{})[TAB]||[]).length?` · плече <b>${(S.lev[TAB]).map(x=>x+'x').join(', ')}</b>`:''}`;
   // таблиця монет
   const q=R.q; let view=rows.filter(r=>favOk(r.coin)&&(!q||r.coin.toUpperCase().includes(q)));
   const keyf={ds:r=>dsKey(r.coin),coin:r=>r.coin,n:r=>r.m.n,med:r=>r.m.med,cv:r=>r.m.cv??99,g0:r=>r.m.g0/r.m.n,g19:r=>r.m.g19/r.m.n,g35:r=>r.m.g35/r.m.n,g50:r=>r.m.g50/r.m.n,neg:r=>r.m.neg/r.m.n,min:r=>r.m.min,e:r=>r.m.e,pnl:r=>r.pnl,pnla:r=>r.pnla,mean:r=>r.m.mean,p25:r=>r.m.p25,p75:r=>r.m.p75,max:r=>r.m.max,wil:r=>r.wil,rec:r=>r.ad.rec.n?r.ad.rec.k/r.ad.rec.n:-1,fm:r=>r.fm.k/r.fm.n*1000+r.fm.avg,pf:r=>r.ad.pf??-1,sh:r=>r.ad.sh??-99,dd:r=>r.ad.dd,ser:r=>r.ad.ser,freq:r=>r.ad.freq,spm:r=>r.ad.spm,L:r=>(r.L?r.L.n:0)/r.m.n,S:r=>(r.S?r.S.n:0)/r.m.n};
@@ -904,12 +904,12 @@ function coinModal(coin,src){
   const md=document.getElementById('modal'), box=document.getElementById('mbox');
   // оновлення даних при відкритому вікні: фільтри, поле вводу й місце прокрутки не чіпаємо
   if(MQ&&md.style.display==='flex'&&window._lastCoin===coin&&box.querySelector('.evtw')){ coinModalFill(coin,box.querySelector('.evtw').scrollTop); return; }
-  const init=()=>({per:'all',from:'',to:'',smin:String(src?src.smin:LAST.smin).replace('.',','),smax:(src?src.smax:LAST.smax)>0?String(src?src.smax:LAST.smax).replace('.',','):'',noflush:!!S.noflush,src});
+  const init=()=>({per:'all',from:'',to:'',smin:String(src?src.smin:LAST.smin).replace('.',','),smax:(src?src.smax:LAST.smax)>0?String(src?src.smax:LAST.smax).replace('.',','):'',noflush:flMode(),src});
   MQ=init(); window._lastCoin=coin; { const sd=src?src.side:S.side; DSUI.side=sd==='Long'||sd==='Short'?sd:'all'; }
   box.innerHTML=
     `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px"><h2 id="mttl" style="font-size:18px;margin:0"></h2><button id="mclose">Закрити</button></div>`+
     `<div id="mmk"></div>`+
-    `<div class="manq mbar"><div class="mqper" id="mbper"></div><div class="mqrow"><label>Спайк від</label><input id="mbmin" type="text" inputmode="decimal" placeholder="0"><label>до</label><input id="mbmax" type="text" inputmode="decimal" placeholder="∞"><span class="muted">%</span><button id="mbflush" title="Прибрати проливи лише в цьому вікні (за 2 хв спайкнуло від 4% щонайменше 10% монет біржі, не менше 20)"></button><button id="mbreset" title="Весь час, спайк і проливи зі сторінки">Скинути</button></div></div>`+
+    `<div class="manq mbar"><div class="mqper" id="mbper"></div><div class="mqrow"><label>Спайк від</label><input id="mbmin" type="text" inputmode="decimal" placeholder="0"><label>до</label><input id="mbmax" type="text" inputmode="decimal" placeholder="∞"><span class="muted">%</span><button id="mbflush" title="Прибрати проливи лише в цьому вікні (за 2 хв спайкнуло від 4% щонайменше 10% монет біржі, не менше 20)"></button><button id="mbflalt" title="${FLALT_T}"></button><button id="mbreset" title="Весь час, спайк і проливи зі сторінки">Скинути</button></div></div>`+
     `<div class="tw" id="msumw" style="margin-bottom:12px"><table id="cmsum"></table></div>`+
     `<div id="mdist"></div>`+
     `<div class="tw evtw"></div>`+
@@ -925,7 +925,8 @@ function coinModal(coin,src){
   let deb=null; const typed=()=>{ MQ.smin=g('mbmin').value.trim(); MQ.smax=g('mbmax').value.trim(); clearTimeout(deb); deb=setTimeout(()=>{ if(window._lastCoin===coin) fill(); },250); };
   g('mbmin').oninput=g('mbmax').oninput=typed;
   g('mbreset').onclick=()=>{ clearTimeout(deb); MQ=init(); inputs(); bar(); fill(); };
-  g('mbflush').onclick=()=>{ MQ.noflush=!MQ.noflush; fill(); };
+  g('mbflush').onclick=()=>{ MQ.noflush=MQ.noflush==='all'?'':'all'; fill(); };
+  g('mbflalt').onclick=()=>{ MQ.noflush=MQ.noflush==='alt'?'':'alt'; fill(); };
   inputs(); bar();
   md.style.display='flex'; md.scrollTop=0;
   g('mclose').onclick=()=>{md.style.display='none';window._lastCoin=null;};
@@ -939,8 +940,9 @@ function coinModalFill(coin,keep){
   const cf=parseDt(S.cutFrom), ct=parseDt(S.cutTo);
   const side=MQ.src?MQ.src.side:S.side, levSet=new Set((MQ.src?MQ.src.levs:((S.lev||{})[TAB]||[])).map(String));
   let es=CACHE[TAB].ev.filter(e=>e.coin===coin&&(!rg||e.t>=rg[0]&&e.t<rg[1])&&!(cf!=null&&ct!=null&&e.t>=cf&&e.t<=ct)&&e.sp>=smin&&(!(smax>0)||e.sp<smax)&&(side==='all'||e.side===side)&&(!levSet.size||levSet.has(String(e.lev))));
-  let flOut=0; if(MQ.noflush){ manFlushes(); const n=es.length; es=es.filter(e=>!manInFlush(e.t)); flOut=n-es.length; }
-  { const b=document.getElementById('mbflush'); b.classList.toggle('on',MQ.noflush); b.textContent=MQ.noflush?'✓ Без проливів':'Прибрати проливи'; }
+  let flOut=0; if(MQ.noflush){ manFlushes(); const n=es.length, kp=MQ.noflush==='alt'?manFlKeep(CACHE[TAB].ev):null; es=es.filter(e=>!manInFlush(e.t)||!!kp&&kp.has(e)); flOut=n-es.length; }
+  { const b=document.getElementById('mbflush'); const on=MQ.noflush==='all'; b.classList.toggle('on',on); b.textContent=on?'✓ Без проливів':'Прибрати проливи';
+    const a=document.getElementById('mbflalt'), ao=MQ.noflush==='alt'; a.classList.toggle('on',ao); a.textContent=(ao?'✓ ':'')+'Пролив альтернативний прорахунок'; }
   const XS=xSel(), XALL=(CACHE[TAB].xcols||[]), XI=XS.map(c=>XALL.indexOf(c));
   const cols=[['t','Дата','l',e=>e.t],['side','Сторона','l',e=>e.side],['lev','Плече','',levNum],['sp','Спайк','',e=>e.sp],['rb','Відкат','',e=>e.rb],
     ...XS.map((c,i)=>['x:'+c.label,c.label,'',e=>e.x?e.x[XI[i]]:null])];
@@ -958,7 +960,7 @@ function coinModalFill(coin,keep){
     tw.querySelectorAll('.evl').forEach(b=>b.onclick=()=>manGoEvent(rows[+b.dataset.i]));
   };
   const pl=(MAN_PER.find(p=>p[0]===MQ.per)||[])[2]||manKUA(MQ.from)+' — '+(MQ.to?manKUA(MQ.to):'…');
-  const flt=[`спайки ${(smax>0?`${smin}–${smax}%`:`від ${smin}%`).replace(/\./g,',')}`,side!=='all'?side:'',levSet.size?'плече '+[...levSet].map(x=>x+'x').join(', '):'',pl,MQ.noflush?'без проливів':''].filter(Boolean).join(' · ');
+  const flt=[`спайки ${(smax>0?`${smin}–${smax}%`:`від ${smin}%`).replace(/\./g,',')}`,side!=='all'?side:'',levSet.size?'плече '+[...levSet].map(x=>x+'x').join(', '):'',pl,MQ.noflush==='alt'?'пролив: альтернативний прорахунок':MQ.noflush?'без проливів':''].filter(Boolean).join(' · ');
   document.getElementById('mttl').innerHTML=`${esc(coin)} · ${esc(TAB)} · ${esc(flt)} <span class="muted" style="font-weight:400;font-size:13px">подій: ${es.length}${flOut?` · прибрано ${flOut}`:''}</span>`;
   document.getElementById('mmk').innerHTML=marksLine(coin); dsFill(coin);
   // той самий рядок, що й у головній таблиці (ті самі видимі колонки)
@@ -1130,12 +1132,16 @@ function syncControls(){
   paintFlushBtn();
 }
 function paintFlushBtn(){ const n=typeof manFlushes==='function'?manFlushes().length:'';
-  if(typeof mkPaintBtn==='function') mkPaintBtn(); if(typeof ipPaintBtn==='function') ipPaintBtn(); for(const id of ['mtflush','gflush','mqflush']){ const b=document.getElementById(id); if(!b) continue; b.classList.toggle('on',!!S.noflush);
-    b.textContent=id==='gflush'?(S.noflush?'Flush dump: on':'Flush dump: off'):(S.noflush?'✓ Проливи прибрано':'Прибрати проливи'); }
+  if(typeof mkPaintBtn==='function') mkPaintBtn(); if(typeof ipPaintBtn==='function') ipPaintBtn(); for(const id of ['mtflush','gflush','mqflush']){ const b=document.getElementById(id); if(!b) continue; const on=flMode()==='all'; b.classList.toggle('on',on);
+    b.textContent=id==='gflush'?(on?'Flush dump: on':'Flush dump: off'):(on?'✓ Проливи прибрано':'Прибрати проливи'); }
+  { const b=document.getElementById('gflalt'); if(b){ const on=flMode()==='alt'; b.classList.toggle('on',on); b.textContent='Пролив альтернативний прорахунок: '+(on?'on':'off'); b.title=FLALT_T; } }
   for(const id of ['gflist']){ const l=document.getElementById(id); if(l) l.textContent=n+' ▾'; } }
-// один перемикач проливів для всіх сторінок
-function toggleFlush(){ S.noflush=!S.noflush; saveSettings(); paintFlushBtn(); render(); toast(S.noflush?'Проливи прибрано на всіх сторінках':'Проливи знову враховано'); }
-document.getElementById('gflush').onclick=toggleFlush;
+// два типи: 'all' — прибрати весь пролив; 'alt' — альтернативний прорахунок (що лишається, рахує manFlKeep у manual.js); увімкнено може бути лише один
+const FLALT_T='Альтернативний прорахунок: у проливі для кожної монети лишаються перша подія і кожна наступна, у якої спайк більший за попередній. Решта прибирається';
+function flMode(){ return S.noflush?(S.flalt?'alt':'all'):''; }
+function toggleFlush(m){ const n=flMode()===m?'':m; S.noflush=!!n; S.flalt=n==='alt'; saveSettings(); paintFlushBtn(); render(); toast(n==='alt'?'Пролив: альтернативний прорахунок на всіх сторінках':n?'Проливи прибрано на всіх сторінках':'Проливи знову враховано'); }
+document.getElementById('gflush').onclick=()=>toggleFlush('all');
+{ const b=document.getElementById('gflalt'); if(b) b.onclick=()=>toggleFlush('alt'); }
 { const b=document.getElementById('mkbtn'); if(b){ b.onclick=e=>{ e.stopPropagation(); mkMenu(b); }; mkPaintBtn(); } }
 { const b=document.getElementById('gonebtn'); if(b) b.onclick=mkGoneToggle; }
 { const b=document.getElementById('ipbtn'); if(b){ b.onclick=e=>{ e.stopPropagation(); ipMenu(b); }; ipPaintBtn(); } }

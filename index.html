@@ -98,6 +98,8 @@ nav button.on{background:var(--bg);color:var(--text);border-color:var(--line);fo
 #pages button{border-radius:9px;border:1px solid transparent;background:transparent;color:var(--muted);padding:7px 16px;font-weight:600}
 #pages button:hover{color:var(--text);background:var(--panel2)}
 #pages #gflwrap{margin-left:auto}
+/* довга назва «Пролив альтернативний прорахунок»: рядок кнопок переноситься, а не вилазить за край */
+@media(min-width:721px){#pages#pages#pages{flex-wrap:wrap;height:auto;overflow:visible;row-gap:6px}}
 #pages #gflist{border-color:var(--line);color:var(--muted);padding:6px 9px;font-weight:600}
 #pages #gflush{font-weight:600;font-size:12.5px;padding:6px 12px;border-color:var(--line);color:var(--muted)}
 #pages button.on{background:var(--panel2);border-color:var(--line);color:var(--text);top:0}
@@ -232,7 +234,7 @@ summary{cursor:pointer;font-weight:600}
 #cmsum th{cursor:default}
 #mbox .mbar{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:8px 18px;max-width:none}
 #mbox .mbar>div{justify-content:flex-start;margin:0}
-#modal #mbflush.on{background:color-mix(in srgb,var(--bad) 16%,transparent);border-color:var(--bad);color:var(--bad)}
+#modal :is(#mbflush,#mbflalt).on{background:color-mix(in srgb,var(--bad) 16%,transparent);border-color:var(--bad);color:var(--bad)}
 .mbar .mqrow input{width:64px}
 .evtw{max-height:max(260px,calc(100vh - 350px))}
 .evtbl thead th{z-index:1}
@@ -456,7 +458,7 @@ body.rowresizing{cursor:row-resize;user-select:none}
 .mqrow label{color:var(--muted)}
 .mqrow input{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:7px;padding:6px 8px;font:inherit}
 #mqcoin{width:230px;max-width:100%}
-.mqfl{display:inline-flex}.mqfl button:first-child{border-radius:7px 0 0 7px}.mqfl button:last-child{border-radius:0 7px 7px 0;margin-left:-1px;font-family:var(--mono);font-size:12px}
+.mqfl{display:inline-flex}.mqfl button:first-child{border-radius:7px 0 0 7px}.mqfl #gflalt{border-radius:0;margin-left:-1px}.mqfl button:last-child{border-radius:0 7px 7px 0;margin-left:-1px;font-family:var(--mono);font-size:12px}
 #mtflush.on,#mqflush.on{background:var(--bad);border-color:var(--bad);color:#fff}
 #fmenu .flw{max-height:320px;padding:2px 8px;overflow-x:hidden}
 #fmenu[data-k="#flush"]{width:640px;max-width:calc(100vw - 16px)}
@@ -563,14 +565,14 @@ body.rowresizing{cursor:row-resize;user-select:none}
 :root[data-theme=mtd] #pages button{font-weight:700}
 :root[data-theme=mtd] .card .l,:root[data-theme=mtd] .grp>label{letter-spacing:0}
 /* перемикачі Проливи / Варни / Inplay: вимкнено (монети враховано) — червоні, увімкнено (прибрано) — зелені */
-#pages :is(#gflush,#gflist,#mkbtn,#ipbtn,#gonebtn){white-space:nowrap;flex-shrink:0;font-weight:700;font-size:12.5px;padding:6px 12px;border:1px solid var(--bad);color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,transparent)}
+#pages :is(#gflush,#gflalt,#gflist,#mkbtn,#ipbtn,#gonebtn){white-space:nowrap;flex-shrink:0;font-weight:700;font-size:12.5px;padding:6px 12px;border:1px solid var(--bad);color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,transparent)}
 #pages #gflist{padding:6px 9px}
 #pages :is(#mkbtn,#ipbtn,#gonebtn){margin-left:8px}
 #pages #mkbtn{display:inline-flex;align-items:center;gap:2px}
-#pages :is(#gflush,#gflist,#mkbtn,#ipbtn,#gonebtn):hover{color:var(--bad);background:color-mix(in srgb,var(--bad) 20%,transparent)}
-#pages :is(#gflush,#mkbtn,#ipbtn,#gonebtn).on,#pages #gflwrap:has(#gflush.on) #gflist{border-color:var(--good);color:var(--good);background:color-mix(in srgb,var(--good) 12%,transparent)}
-#pages :is(#gflush,#mkbtn,#ipbtn,#gonebtn).on:hover,#pages #gflwrap:has(#gflush.on) #gflist:hover{color:var(--good);background:color-mix(in srgb,var(--good) 22%,transparent)}
-:root[data-theme=light] #pages :is(#gflush,#mkbtn,#ipbtn,#gonebtn).on,:root[data-theme=light] #pages #gflwrap:has(#gflush.on) #gflist{border-color:var(--good);color:var(--good)}
+#pages :is(#gflush,#gflalt,#gflist,#mkbtn,#ipbtn,#gonebtn):hover{color:var(--bad);background:color-mix(in srgb,var(--bad) 20%,transparent)}
+#pages :is(#gflush,#gflalt,#mkbtn,#ipbtn,#gonebtn).on,#pages #gflwrap:has(:is(#gflush,#gflalt).on) #gflist{border-color:var(--good);color:var(--good);background:color-mix(in srgb,var(--good) 12%,transparent)}
+#pages :is(#gflush,#gflalt,#mkbtn,#ipbtn,#gonebtn).on:hover,#pages #gflwrap:has(:is(#gflush,#gflalt).on) #gflist:hover{color:var(--good);background:color-mix(in srgb,var(--good) 22%,transparent)}
+:root[data-theme=light] #pages :is(#gflush,#gflalt,#mkbtn,#ipbtn,#gonebtn).on,:root[data-theme=light] #pages #gflwrap:has(:is(#gflush,#gflalt).on) #gflist{border-color:var(--good);color:var(--good)}
 #pages #mkbtn.on.part{border-color:#ffcc1a;color:#ffcc1a;background:color-mix(in srgb,#ffcc1a 10%,transparent)}
 #pages #mkbtn.on.part:hover{color:#ffcc1a;background:color-mix(in srgb,#ffcc1a 20%,transparent)}
 
@@ -589,7 +591,7 @@ body.rowresizing{cursor:row-resize;user-select:none}
   :root:is([data-theme=mt],[data-theme=mtd]) #pages::before{display:none}
   #pages>button[data-p],:root:is([data-theme=mt],[data-theme=mtd]) #pages>button[data-p]{flex:1 1 auto;padding:7px 6px;font-size:11.5px;letter-spacing:.2px}
   #pages #gflwrap{margin-left:0;display:inline-flex}
-  #pages :is(#gflush,#gflist,#mkbtn,#ipbtn,#gonebtn){font-size:11px;padding:6px 8px}
+  #pages :is(#gflush,#gflalt,#gflist,#mkbtn,#ipbtn,#gonebtn){font-size:11px;padding:6px 8px}
   #pages :is(#mkbtn,#ipbtn,#gonebtn){margin-left:0}
   #pages #faqbtn{padding:6px 10px}
   :root:is([data-theme=mt],[data-theme=mtd]) #theme,#theme{margin-left:0}
@@ -612,8 +614,9 @@ body.rowresizing{cursor:row-resize;user-select:none}
   #mttl{font-size:14px!important;line-height:1.35}
   #mcal{max-width:calc(100vw - 16px)}
   #colpanel{width:100%;max-width:100vw}
-  #pages :is(#gflush,#gflist,#mkbtn,#ipbtn,#gonebtn){font-size:10.5px!important;padding:5px 6px!important;letter-spacing:0!important}
-  #pages #gflwrap{gap:0}
+  #pages :is(#gflush,#gflalt,#gflist,#mkbtn,#ipbtn,#gonebtn){font-size:10.5px!important;padding:5px 6px!important;letter-spacing:0!important}
+  #pages #gflwrap{gap:0;max-width:100%}
+  #pages #gflwrap #gflalt{flex-shrink:1;min-width:0;white-space:normal;line-height:1.2}
   select#theme{font-size:11.5px!important;padding:4px 6px;max-width:130px;flex:0 0 auto}
   #pages #faqbtn{font-size:11px}
   #modal{z-index:12}
@@ -650,7 +653,7 @@ body.rowresizing{cursor:row-resize;user-select:none}
   Google сам оновлює опубліковану версію при змінах (із затримкою до ~5 хв). Увага: опубліковане посилання може відкрити будь-хто, у кого воно є.
   У розширенні можна спершу спробувати звичайне посилання на таблицю (з адресного рядка): якщо ти увійшов у Google в цьому Chrome і маєш доступ, воно може завантажитись без публікації.</div>
 </div>
-<nav id="pages"><button data-p="table">Моя таблиця</button><button data-p="toplist">TopList</button><button data-p="test">Тестовий</button><button data-p="manual">Ручний</button><span class="mqfl" id="gflwrap"><button id="gflush" title="Прибрати проливи на всіх сторінках (за 2 хв спайкнуло від 4% щонайменше 10% монет біржі, не менше 20)">Flush dump: off</button><button id="gflist" title="Список знайдених проливів">▾</button></span><button id="mkbtn" title="Прибрати з розрахунків монети з червоним або жовтим значком">Warn: off ▾</button><button id="ipbtn" title="Прибрати монети, які часто ходили лише короткий період (inplay-сесія), а після нього майже не ходять">Inplay: off ▾</button><button id="gonebtn">Delist: off</button><span id="livest2" class="livest2"></span><button id="faqbtn" title="Довідка по сайту">FAQ</button><select id="theme" title="Вигляд сайту"><option value="mt">Вигляд: MT</option><option value="mtd">Вигляд: MT темний</option><option value="dark">Вигляд: темний</option><option value="black">Вигляд: чорний</option><option value="light">Вигляд: світлий</option></select></nav>
+<nav id="pages"><button data-p="table">Моя таблиця</button><button data-p="toplist">TopList</button><button data-p="test">Тестовий</button><button data-p="manual">Ручний</button><span class="mqfl" id="gflwrap"><button id="gflush" title="Прибрати проливи на всіх сторінках (за 2 хв спайкнуло від 4% щонайменше 10% монет біржі, не менше 20)">Flush dump: off</button><button id="gflalt">Пролив альтернативний прорахунок: off</button><button id="gflist" title="Список знайдених проливів">▾</button></span><button id="mkbtn" title="Прибрати з розрахунків монети з червоним або жовтим значком">Warn: off ▾</button><button id="ipbtn" title="Прибрати монети, які часто ходили лише короткий період (inplay-сесія), а після нього майже не ходять">Inplay: off ▾</button><button id="gonebtn">Delist: off</button><span id="livest2" class="livest2"></span><button id="faqbtn" title="Довідка по сайту">FAQ</button><select id="theme" title="Вигляд сайту"><option value="mt">Вигляд: MT</option><option value="mtd">Вигляд: MT темний</option><option value="dark">Вигляд: темний</option><option value="black">Вигляд: чорний</option><option value="light">Вигляд: світлий</option></select></nav>
 <nav id="tabs"></nav>
 <main>
   <div id="empty">Завантажую таблицю... Якщо дані не з'явились, натисни «Оновити зараз» або відкрий xlsx вручну.</div>
@@ -793,8 +796,8 @@ addEventListener('hashchange',show); show();})();
 <script src="inplay.js?v=20261220c"></script>
 <script src="dist.js?v=20261226c"></script>
 <script src="hist.js?v=20261224f"></script>
-<script src="app.js?v=20261224m"></script>
-<script src="manual.js?v=20261224e"></script>
-<script src="faq.js?v=20261226c"></script>
+<script src="app.js?v=20261227a"></script>
+<script src="manual.js?v=20261227a"></script>
+<script src="faq.js?v=20261227a"></script>
 </body>
 </html>

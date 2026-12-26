@@ -100,7 +100,7 @@ function renderMan(){
   const med=rb.length?(rb.length%2?rb[(rb.length-1)/2]:(rb[rb.length/2-1]+rb[rb.length/2])/2):null;
   const share=f=>{ if(!rb.length) return '—'; let n=0; for(const v of rb) if(f(v)) n++; return Math.round(100*n/rb.length)+'%'; };
   const flOut=S.noflush&&typeof LAST!=='undefined'&&LAST&&LAST.c?LAST.c.rmFl||0:0;
-  document.getElementById('mansum').innerHTML=`Подій: <b>${rows.length}</b> з ${all.length}${flOut?` <span class="muted">(проливи прибрали ${flOut})</span>`:''} · монет: <b>${new Set(rows.map(e=>e.coin)).size}</b> · медіана відкату: <b>${med==null?'—':p1(med)}</b> · ≥21%: <b>${share(v=>v>=21)}</b> · ≥35%: <b>${share(v=>v>=35)}</b> · &lt;0%: <b class="neg">${share(v=>v<0)}</b>`;
+  document.getElementById('mansum').innerHTML=`Подій: <b>${rows.length}</b> з ${all.length}${flOut?` <span class="muted">(${S.flalt?'альтернативний прорахунок прибрав':'проливи прибрали'} ${flOut})</span>`:''} · монет: <b>${new Set(rows.map(e=>e.coin)).size}</b> · медіана відкату: <b>${med==null?'—':p1(med)}</b> · ≥21%: <b>${share(v=>v>=21)}</b> · ≥35%: <b>${share(v=>v>=35)}</b> · &lt;0%: <b class="neg">${share(v=>v<0)}</b>`;
   // подія, відкрита з вікна монети: має бути серед показаних рядків
   if(MAN_HIT){ const i=rows.findIndex(e=>manKey(e)===MAN_HIT); if(i>=MAN_LIMIT) MAN_LIMIT=Math.ceil((i+1)/MAN_STEP)*MAN_STEP; }
   const shown=rows.slice(0,MAN_LIMIT);
@@ -449,7 +449,7 @@ function manCoinModal(coin){
   const q=manQ(), per=(MAN_PER.find(p=>p[0]===(q.per||'all'))||[])[2];
   const fl=[q.per==='custom'?'період '+manKUA(q.from)+' — '+(q.to?manKUA(q.to):'…'):'період: '+(per||'весь час'),
     (manNum(q.smin)!=null||manNum(q.smax)!=null)?'спайк '+(manNum(q.smin)!=null?'від '+manFmt(manNum(q.smin)):'')+(manNum(q.smax)!=null?' до '+manFmt(manNum(q.smax)):'')+'%':'',
-    S.noflush?'без проливів':'',
+    S.noflush?(S.flalt?'пролив: альтернативний прорахунок':'без проливів'):'',
     ...Object.keys(manCur().f).filter(k=>k!=='coin').map(k=>manTitle(k)+': '+manFDesc(k,manCur().f[k]))].filter(Boolean).join(' · ');
   // ритм
   const gaps=[]; let maxGap=0, maxGapAt=null; for(let i=1;i<n;i++){ const g=es[i].t-es[i-1].t; gaps.push(g); if(g>maxGap){ maxGap=g; maxGapAt=[es[i-1].t,es[i].t]; } }
@@ -561,6 +561,14 @@ function manFlushes(){
 }
 function manInFlush(t){ const w=MAN_FL.w; let lo=0, hi=w.length-1;
   while(lo<=hi){ const m=(lo+hi)>>1; if(t<w[m].a) hi=m-1; else if(t>w[m].b) lo=m+1; else return true; } return false; }
+// Альтернативний прорахунок: у кожному проливі для кожної монети лишаються перша подія і кожна наступна, у якої спайк
+// більший за попередню подію цієї монети (попередня — будь-яка, і прибрана теж; сторона не враховується).
+let MAN_FLK={ev:null,w:null,set:null};
+function manFlKeep(ev){ const w=MAN_FL.w; if(MAN_FLK.ev===ev&&MAN_FLK.w===w) return MAN_FLK.set;
+  const set=new Set(), inn=[]; for(let i=ev.length-1;i>=0;i--) if(manInFlush(ev[i].t)) inn.push(ev[i]); // дані йдуть від нових до старих
+  inn.sort((a,b)=>a.t-b.t); let k=0, prev=new Map();
+  for(const e of inn){ while(e.t>w[k].b){ k++; prev=new Map(); } const p=prev.get(e.coin); if(p===undefined||e.sp>p) set.add(e); prev.set(e.coin,e.sp); }
+  MAN_FLK={ev,w,set}; return set; }
 function manFlushMenu(anchor){
   const was=document.getElementById('fmenu'); manClose(); if(was&&was.dataset.k==='#flush') return;
   const w=manFlushes().slice().reverse(), near=MAN_FL.near;
@@ -568,7 +576,7 @@ function manFlushMenu(anchor){
   const row=(x,ok)=>`<div class="flr${ok?'':' no'}"><span class="mono">(${MAN_WD[new Date(x.a+(ok?MAN_FLPAD:0)).getUTCDay()]}) ${manDT(x.a+(ok?MAN_FLPAD:0)).slice(5,21)}</span><span>${manDur(x.b-x.a)}</span><span>${ok?x.n+' под.':''}</span><span>${dir(x.long)}</span><span class="flwhy">${ok?esc(x.srcs.join(' · ')):esc(x.src)+': '+x.max+' мон. ('+x.share.toFixed(1).replace('.',',')+'%) — '+(x.max<MAN_FLMIN?'менше '+MAN_FLMIN+' монет':'менше '+MAN_FLSHARE+'% ринку')}</span></div>`;
   const st=MAN_GFL.st==='loading'?'<div class="muted fhint" style="padding:0 6px">Ще підтягую Binance…</div>':MAN_GFL.st==='err'?'<div class="muted fhint" style="padding:0 6px">Binance не завантажився — рахую лише по цій біржі.</div>':'';
   manPop('#flush',`<div class="ft">Проливи · ${w.length}</div>`+
-    `<div class="muted fhint" style="padding:0 6px 4px">Пролив — коли за 2 хв спайкнуло (від ${MAN_FLSP}%) щонайменше ${MAN_FLSHARE}% усіх монет біржі і не менше ${MAN_FLMIN} монет. Шукаю по відкритій біржі${typeof EXCH!=='undefined'&&EXCH!=='binance'?' і по Binance':''}; прибирається весь сплеск ±1 хв.</div>`+st+
+    `<div class="muted fhint" style="padding:0 6px 4px">Пролив — коли за 2 хв спайкнуло (від ${MAN_FLSP}%) щонайменше ${MAN_FLSHARE}% усіх монет біржі і не менше ${MAN_FLMIN} монет. Шукаю по відкритій біржі${typeof EXCH!=='undefined'&&EXCH!=='binance'?' і по Binance':''}; прибирається весь сплеск ±1 хв. «Альтернативний прорахунок» лишає для кожної монети першу подію і кожну, у якої спайк більший за попередній.</div>`+st+
     (w.length?`<div class="flist flw">${w.map(x=>row(x,true)).join('')}</div>`:'<div class="muted" style="padding:6px">Проливів не знайдено.</div>')+
     (near.length?`<div class="ft muted" style="margin-top:6px">Схожі сплески — не пролив</div><div class="flist flw">${near.map(x=>row(x,false)).join('')}</div>`:''),anchor,true);
 }
