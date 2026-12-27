@@ -665,26 +665,57 @@ function qtAllTime(all,T,smin,smax,levSet){
     const u=qtU(e.rb); let o=by.get(e.coin); if(!o) by.set(e.coin,o={s:0,n:0}); o.s+=u; o.n++; s0+=u; n0++; }
   const rows=[]; for(const [coin,o] of by) if(o.n>=QT_MIN) rows.push({coin,n:o.n,q:(o.s+QT_K*s0/n0)/(o.n+QT_K)});
   for(const x of rows) x.v=qtScore(x.q); QTA={all,key,m:new Map(rows.map(x=>[x.coin,x]))}; return QTA.m; }
-// «Оцінка» — зважене середнє якості (U) за всю історію, від вибраного періоду не залежить:
-// вага події вдвічі менша кожні QT_HL днів; серія (та сама монета й сторона, пауза до 60 с) важить як одна подія;
-// мало свіжих подій — тягнеться до ринку (QT_K). Підібрано на Binance 2023–06.2026, перевірено на Binance 07–12.2026 і Bybit:
-// зв'язок з якістю наступних 30 днів 0,31 / 0,34 / 0,26 проти 0,28 / 0,31 / 0,24 у «Балу» за 30 днів.
-const QT_HL=21, QT_SER=60000;
+// «Оцінка» 0–100 — одна формула з усіх параметрів монети, від вибраного періоду не залежить. 6 блоків, вага — QTB.
+// Свіжі блоки: вага події вдвічі менша кожні QT_HL день; «Уся історія» — без згасання. Серія (та сама монета й сторона, пауза до 60 с) важить як одна подія.
+// Кожен параметр стягується до ринку (QT_K подій) і переводиться в 0–100 на сталій шкалі [погано, добре]. Гроші ділимо на середній спайк ринку (NM), щоб шкала підходила будь-якій вкладці.
+// Перевірка на архіві 2023–2026 (зв'язок з доходом наступних 30 днів, у дужках — попередня версія): Binance 0,33 (0,30), Bybit 0,31 (0,28), Bitget 0,41 (0,38), Gate 0,33 (0,29).
+const QT_HL=21, QT_SER=60000, QT_SP=5.6;
+const QTB=[['Добрі відкати',20,{g25:1,g35:1,g50:1}],['Розмір відкату',20,{med:2,p75:2,mean:1,p25:1}],['Профіт',20,{pnl:2,pf:1,sh:1}],['Мінуси і ризик',10,{pos:2,cv:1,e:1,min:.5,ser:.5,dd:.5}],['Форма',10,{l10:2,fm:1}],['Уся історія',20,{pnlA:1,medA:1,g25A:1,pfA:1}]];
+const QTSC={g25:[.35,.8],g35:[.2,.7],g50:[.1,.55],pos:[.8,1],mean:[20,50],med:[17,55],p25:[4,36],p75:[33,72],cv:[-1.15,-.5],pf:[2.2,3.9],pnl:[1.1,3.1],sh:[.4,1.6],e:[-.3,.6],l10:[.1,1],fm:[0,1],min:[-45,30],ser:[-3,0],dd:[-4,0]};
 let QTM={all:null,key:'',m:null};
 function qtMark(all,last,T,smin,smax,levSet){
   const key=[last,smin,smax,T.side,[...levSet].join(',')].join('|'); if(QTM.all===all&&QTM.key===key) return QTM.m;
-  const by=new Map(), from=last-QT_HL*14*DAY; // старіші події важать менше 0,01% — на результат не впливають
-  for(const e of all){ if(!(e.t>=from)||!(e.sp>=smin)||(smax>0&&e.sp>=smax)||(T.side!=='all'&&e.side!==T.side)||(levSet.size&&!levSet.has(String(e.lev)))||!Number.isFinite(e.rb)) continue;
+  const by=new Map(), KS=['g25','g35','g50','pos','mean','m2','pnl','p2','loss','gain'], QS=['med','p25','p75'], H=new Float64Array(2001);
+  for(let i=all.length-1;i>=0;i--){ const e=all[i]; // дані йдуть від нових до старих
+    if(!(e.t<=last)||!(e.sp>=smin)||(smax>0&&e.sp>=smax)||(T.side!=='all'&&e.side!==T.side)||(levSet.size&&!levSet.has(String(e.lev)))||!Number.isFinite(e.rb)) continue;
     let a=by.get(e.coin); if(!a) by.set(e.coin,a=[]); a.push(e); }
-  const m=new Map(); let S0=0,W0=0;
-  for(const [coin,a] of by){ a.sort((x,y)=>x.t-y.t); let s=0,w=0; const cur={}; // cur[сторона] — відкрита серія
-    const close=c=>{ s+=c.s/c.n; w+=c.w/c.n; };
-    for(const e of a){ const g=Math.pow(.5,(last-e.t)/DAY/QT_HL); let c=cur[e.side];
-      if(c&&e.t-c.t<=QT_SER){ c.s+=g*qtU(e.rb); c.w+=g; c.n++; c.t=e.t; } else { if(c) close(c); cur[e.side]={s:g*qtU(e.rb),w:g,n:1,t:e.t}; } }
-    for(const k in cur) close(cur[k]);
-    m.set(coin,{s,w}); S0+=s; W0+=w; }
-  const u0=W0?S0/W0:0; for(const o of m.values()) o.v=qtScore(o.q=(o.s+QT_K*u0)/(o.w+QT_K));
-  m.mkt=qtScore(u0); QTM={all,key,m}; return m; }
+  let ns=0,nw=0; const F=new Map();
+  for(const [coin,a] of by){
+    for(let i=1;i<a.length;i++) if(a[i].t<a[i-1].t){ a.sort((x,y)=>x.t-y.t); break; }
+    const id=new Int32Array(a.length), cnt=[], cur={}; // серії
+    a.forEach((e,i)=>{ const c=cur[e.side]; if(c&&e.t-c.t<=QT_SER){ c.t=e.t; id[i]=c.id; cnt[c.id]++; } else { cur[e.side]={t:e.t,id:cnt.length}; id[i]=cnt.length; cnt.push(1); } });
+    const f={}; F.set(coin,f);
+    for(const tag of ['','A']){
+      let W=0; const z={}; for(const k of KS) z[k]=0; H.fill(0);
+      for(let i=0;i<a.length;i++){ const e=a[i], age=(last-e.t)/DAY; if(!tag&&age>QT_HL*14) continue;
+        const w=(tag?1:Math.pow(.5,age/QT_HL))/cnt[id[i]], x=Math.max(-100,Math.min(100,e.rb)), v=netPct(e); W+=w;
+        if(!tag){ ns+=w*e.sp; nw+=w; }
+        if(e.rb>=25) z.g25+=w; if(e.rb>=35) z.g35+=w; if(e.rb>=50) z.g50+=w; if(e.rb>=0) z.pos+=w;
+        z.mean+=w*x; z.m2+=w*x*x; z.pnl+=w*v; z.p2+=w*v*v; if(v>=0) z.gain+=w*v; else z.loss-=w*v; H[Math.round((x+100)*10)]+=w; }
+      { const q=[['p25',.25],['med',.5],['p75',.75]]; let c=0,k=0; for(let i=0;i<2001&&k<3;i++){ if(!H[i]) continue; c+=H[i]; while(k<3&&c>=q[k][1]*W-1e-12) f[q[k++][0]+tag]=i/10-100; } while(k<3) f[q[k++][0]+tag]=0; }
+      f['W'+tag]=W; for(const k of KS) f[k+tag]=z[k]; }
+    const l=a.slice(-10), l3=a.slice(-3); f.l10=l.filter(e=>e.rb>=25).length/l.length; f.fm=l3.filter(e=>e.rb>=QT_LO).length/l3.length;
+    let mn=Infinity,s=0,ms=0,c=0,pk=0,dd=0; for(let i=a.length-1;i>=0&&a[i].t>=last-90*DAY;i--) f.i90=i; // останні 90 днів
+    if(f.i90!=null) for(let i=f.i90;i<a.length;i++){ const e=a[i]; if(e.rb<mn) mn=e.rb; if(e.rb<0){ if(++s>ms) ms=s; } else s=0; c+=netPct(e); if(c>pk) pk=c; if(c-pk<dd) dd=c-pk; }
+    f.min=mn<Infinity?Math.max(-100,mn):20; f.ser=-ms; f.ddv=dd; f.n=a.length; f.on=a.length>=3&&last-a[a.length-1].t<=60*DAY; }
+  // ринок: монети з подіями за останні 60 днів
+  const NM=nw?ns/nw/QT_SP:1, M={}, on=[...F.values()].filter(f=>f.on);
+  for(const tag of ['','A']){ let W=0; for(const f of on) W+=f['W'+tag]; for(const k of KS){ let x=0; for(const f of on) x+=f[k+tag]; M[k+tag]=W?x/W:0; }
+    for(const k of QS){ const v=on.map(f=>f[k+tag]).sort((a,b)=>a-b); M[k+tag]=v.length?v[v.length>>1]:0; } }
+  const full=f=>{ const x={l10:f.l10,fm:f.fm,min:f.min,ser:f.ser,dd:f.ddv/NM};
+    for(const tag of ['','A']){ const W=f['W'+tag], s=k=>(f[k+tag]+QT_K*M[k+tag])/(W+QT_K);
+      for(const k of ['g25','g35','g50','pos','mean']) x[k+tag]=s(k); for(const k of QS) x[k+tag]=(f[k+tag]*W+QT_K*M[k+tag])/(W+QT_K);
+      const p=s('pnl')/NM, sd=Math.sqrt(Math.max(0,s('m2')-s('mean')**2));
+      x['pnl'+tag]=p; x['cv'+tag]=-Math.min(3,sd/Math.max(5,s('mean'))); x['pf'+tag]=Math.log((s('gain')/NM+.05)/(s('loss')/NM+.05));
+      x['sh'+tag]=p/Math.sqrt(Math.max(.01,s('p2')/NM/NM-p*p)); x['e'+tag]=s('g25')-.5*(s('pos')-s('g25'))-3*(1-s('pos')); }
+    let v=0,vw=0; const b=QTB.map(([,w,o])=>{ let t=0,tw=0; for(const k in o){ const [lo,hi]=QTSC[k]||QTSC[k.slice(0,-1)]; t+=o[k]*Math.max(0,Math.min(1,(x[k]-lo)/(hi-lo))); tw+=o[k]; } v+=w*t/tw; vw+=w; return 100*t/tw; });
+    return {v:100*v/vw,b,w:f.W,n:f.n,x}; };
+  const m=new Map(); for(const [coin,f] of F) m.set(coin,full(f));
+  { const v=[]; for(const [coin,f] of F) if(f.on) v.push(m.get(coin).v); v.sort((a,b)=>a-b); m.mkt=v.length?v[v.length>>1]:50; }
+  QTM={all,key,m}; return m; }
+const qtMarkCls=v=>v>=65?'pos':v<45?'neg':'';
+const qtMarkTip=(k,mkt)=>`Оцінка ${Math.round(k.v)} (звичайна монета зараз ${Math.round(mkt)})\n`+QTB.map(([t,w],i)=>`${t}: ${Math.round(k.b[i])} · вага ${w}%`).join('\n')+(k.w<3?'\nМало свіжих подій — свіжі блоки близькі до ринку':'');
+const qtMarkLine=(k,mkt)=>`<div class="qtmk">Оцінка <b class="${qtMarkCls(k.v)}">${Math.round(k.v)}</b> <span class="muted">(звичайна монета ${Math.round(mkt)})</span> = `+QTB.map(([t,w],i)=>`<span>${t} <b class="${qtMarkCls(k.b[i])}">${Math.round(k.b[i])}</b> <span class="muted">×${w}%</span></span>`).join(' + ')+`</div>`;
 function qtCalc(all,last){
   const T=qtS(), smin=+(T.smin[TAB]??spikeDef(TAB)), smax=+(T.smax[TAB]||0), rg=qtRange(T), from=rg?rg[0]:-Infinity, to=rg?rg[1]:Infinity;
   const levSet=new Set((T.lev[TAB]||[]).map(String)), by=new Map(); let s0=0,n0=0;
@@ -699,7 +730,7 @@ function qtCalc(all,last){
     rows.push({coin,q:(o.s+QT_K*s0/n0)/(o.es.length+QT_K),m:metrics(o.es.map(e=>e.rb)),z:[r=>r<0,r=>r<QT_LO,r=>r>=QT_LO&&r<QT_OK,r=>r>=QT_OK&&r<QT_TOP,r=>r>=QT_TOP].map(f=>o.es.filter(e=>f(e.rb)).length),pnl:o.es.reduce((a,e)=>a+netPct(e),0),fm:qtForm(o.es),spm:o.es.reduce((a,e)=>a+e.sp,0)/o.es.length,
       L:o.es.filter(e=>e.side==='Long').length,S:o.es.filter(e=>e.side==='Short').length,lev:[...new Set(o.es.map(e=>e.lev).filter(Boolean))].sort((a,b)=>(+a||1e9)-(+b||1e9)).join(', ')});
   }
-  const A=qtAllTime(all,T,smin,smax,levSet), M=qtMark(all,last,T,smin,smax,levSet); for(const r of rows){ r.v=qtScore(r.q); r.all=A.get(r.coin)||null; r.mark=M.get(r.coin)||{v:M.mkt,q:0,w:0}; }
+  const A=qtAllTime(all,T,smin,smax,levSet), M=qtMark(all,last,T,smin,smax,levSet); for(const r of rows){ r.v=qtScore(r.q); r.all=A.get(r.coin)||null; r.mark=M.get(r.coin); }
   return {rows,mkt:M.mkt,few,n0,from,to,smin,smax};
 }
 // «Форма»: останні простріли монети у вибірці (новіші праворуч). k — скільки з останніх QT_FN відкатились ≥ QT_LO%.
@@ -755,7 +786,7 @@ function renderQT(all,last,keepCtl){
   const pc=(k,n)=>`<td>${Math.round(100*k/n)}%<span class="ct"> (${k})</span></td>`, pr=v=>`<td class="${v<0?'neg':'pos'}">${sg2(v)}%</td>`;
   const cell={rank:(r,i)=>`<td class="rk">${i+1}</td>`,coin:r=>`<td class="l">${favStar(r.coin)}<b>${esc(short(r.coin))}</b>${marksHtml(r.coin)}</td>`,q:r=>`<td title="Q ${sg2(r.q)}"><b>${Math.round(r.v)}</b></td>`,
     qa:r=>r.all?`<td title="За всю історію: Q ${sg2(r.all.q)}, подій ${r.all.n}"><b>${Math.round(r.all.v)}</b><span class="ct"> (${r.all.n})</span></td>`:'<td>—</td>',
-    qm:r=>`<td class="${r.mark.v>=65?'pos':r.mark.v<45?'neg':''}" title="Зважене середнє: свіжі події важать більше. Свіжих подій, з урахуванням ваги: ${f1(r.mark.w)}${r.mark.w<3?' — мало, оцінка близька до ринку':''}. Ринок зараз: ${Math.round(R.mkt)}"><b>${Math.round(r.mark.v)}</b></td>`,
+    qm:r=>`<td class="${qtMarkCls(r.mark.v)}" title="${esc(qtMarkTip(r.mark,R.mkt))}"><b>${Math.round(r.mark.v)}</b></td>`,
     fm:r=>fmCell(r.fm),lev:r=>`<td class="lv">${esc(r.lev)}</td>`,
     n:r=>`<td>${r.m.n}</td>`,spm:r=>`<td>${p1(r.spm)}</td>`,med:r=>`<td>${p1(r.m.med)}</td>`,mean:r=>`<td>${p1(r.m.mean)}</td>`,cv:r=>`<td>${cvs(r.m.cv)}</td>`,
     z0:r=>hcell(r.z[0],r.m.n,r.z[0]?'neg':'',true),z1:r=>hcell(r.z[1],r.m.n,r.z[1]?'neg':'',true),z2:r=>pc(r.z[2],r.m.n),z3:r=>hcell(r.z[3],r.m.n),z4:r=>hcell(r.z[4],r.m.n),
@@ -772,11 +803,11 @@ function renderQT(all,last,keepCtl){
       tests:favTests({side:T.side,levs:(T.lev[TAB]||[]).map(String),smin:R.smin,smax:R.smax,from:R.from,to:R.to,per:'період '+qtPerTxt(T)}),
       late:coin=>{ const i=sorted.findIndex(r=>r.coin===coin); return i<0?'немає даних про відкат':`не в топ-${+T.top}: місце ${i+1} з ${sorted.length}`; }})+'</tbody>';
   document.querySelectorAll('#qt th[data-k]').forEach(th=>th.onclick=()=>{const k=th.dataset.k; if(k==='rank'||k==='lev') return; if(QTSORT.k===k) QTSORT.d=-QTSORT.d; else QTSORT={k,d:(k==='coin'||k==='cv'||k==='z0'||k==='z1')?1:-1}; renderQT(all,last,true);});
-  document.querySelectorAll('#qt tr.click').forEach(tr=>tr.onclick=()=>coinModal(tr.dataset.c,{side:T.side,levs:(T.lev[TAB]||[]).map(String),smin:R.smin,smax:R.smax}));
+  document.querySelectorAll('#qt tr.click').forEach(tr=>tr.onclick=()=>coinModal(tr.dataset.c,{side:T.side,levs:(T.lev[TAB]||[]).map(String),smin:R.smin,smax:R.smax,mark:[(R.rows.find(r=>r.coin===tr.dataset.c)||{}).mark,R.mkt]}));
   document.getElementById('qtnote').innerHTML=`Період: ${qtPerTxt(T)} (${Number.isFinite(R.from)?fDT(R.from):'від початку даних'} — ${Number.isFinite(R.to)?fDT(R.to-60000):'зараз'}). Фільтри цієї сторінки окремі від «Моєї таблиці». Клік по монеті — детальна статистика. Подій: ${R.n0}; монет з менш ніж ${QT_MIN} подіями (без балу): ${R.few}.<br>`+
     `Бал 0–100 — якість відкатів монети, з іншими не порівнюється. Орієнтир: якщо монета завжди відкатується на 25% — бал 42, 30% — 57, 35% — 73, 40% — 88, від 50% — 100; мінуси сильно знижують. Шкала: Q ${sg2(QT_S0)} → 0, ${sg2(QT_S1)} → 100. Q = (Σ U + ${QT_K}·U₀) / (n + ${QT_K}); U = (V + (R − ${QT_LO})/${QT_HI-QT_LO}) / 2. V: мінус → −3; 0–${QT_LO}% → −1 (погано); ${QT_LO}–${QT_HI}% → плавно від 0 до +1 (${QT_LO}% — лише мінімум); від ${QT_HI}% → +1. R — відкат у межах −50…60%. «&lt;${QT_LO}%» включає і мінуси; «${QT_OK}–${QT_TOP-1}%» — від ${QT_OK}% до ${QT_TOP}% (не включно). U₀ — середнє U всіх подій: монети з малою кількістю подій підтягуються до нього.<br>`+
     `«Бал весь час» — той самий розрахунок за всю історію (фільтри спайку, сторони й плеча діють, період — ні); у дужках кількість подій.<br>`+
-    `«Оцінка» — зважене середнє якості відкатів, від вибраного періоду не залежить: вага події вдвічі менша кожні ${QT_HL} день, серія спайків з паузою до 60 с рахується як одна подія, монета з малою кількістю свіжих подій тягнеться до ринку (зараз ${Math.round(R.mkt)}). Шкала та сама; від 65 — зелена, менше 45 — червона.<br>`+
+    `«Оцінка» — одна формула з усіх параметрів: ${QTB.map(([t,w])=>t.toLowerCase()+' '+w+'%').join(', ')}. Від вибраного періоду не залежить: свіжі події важать більше (вдвічі менше кожні ${QT_HL} день), історія — окремий блок. Звичайна монета зараз ${Math.round(R.mkt)}; від 65 — зелена, менше 45 — червона. Розклад по блоках — у підказці на цифрі й у вікні монети.<br>`+
     `«Форма» — останні ${QT_FS} відкатів монети у вибірці (новіші праворуч, ${QT_FN} останні яскравіші): зелений ≥${QT_LO}%, жовтий 0–${QT_LO}%, червоний — мінус. Число — скільки з останніх ${QT_FN} добрі. У бал не входить: це окрема колонка для порівняння, бо даних для надійної перевірки поки мало.`;
 }
 
@@ -999,7 +1030,7 @@ function coinModalFill(coin,keep){
   const pl=(MAN_PER.find(p=>p[0]===MQ.per)||[])[2]||manKUA(MQ.from)+' — '+(MQ.to?manKUA(MQ.to):'…');
   const flt=[`спайки ${(smax>0?`${smin}–${smax}%`:`від ${smin}%`).replace(/\./g,',')}`,side!=='all'?side:'',levSet.size?'плече '+[...levSet].map(x=>x+'x').join(', '):'',pl,MQ.noflush?(MQ.alt?'пролив: alternative':'пролив: classic'):''].filter(Boolean).join(' · ');
   document.getElementById('mttl').innerHTML=`${esc(coin)} · ${esc(TAB)} · ${esc(flt)} <span class="muted" style="font-weight:400;font-size:13px">подій: ${es.length}${flOut?` · прибрано ${flOut}`:''}</span>`;
-  document.getElementById('mmk').innerHTML=marksLine(coin); dsFill(coin);
+  document.getElementById('mmk').innerHTML=marksLine(coin)+(MQ.src&&MQ.src.mark&&MQ.src.mark[0]?qtMarkLine(...MQ.src.mark):''); dsFill(coin);
   // той самий рядок, що й у головній таблиці (ті самі видимі колонки)
   document.getElementById('msumw').style.display=es.length?'':'none';
   if(es.length){
