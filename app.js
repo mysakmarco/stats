@@ -147,7 +147,7 @@ const DEF={
   negT:0, g0T:0, good:25, g35T:35, g50T:50, k:3, m:0.5,
   minN:5, top:20, days:10, side:'all',
   spike:{Events:4,_other:0.5},
-  // стандартний набір колонок: Плече, Форма, N, <0%, ≥0%, ≥25%, ≥35%, ≥50%, Long %, Short %
+  // стандартний набір колонок: Плече, N, <0%, ≥0%, ≥25%, ≥35%, ≥50%, Форма, Long %, Short %
   hideCols:['ds','med','cv','min','e','pnl','pnla'], showCols:[], colv:2
 };
 const SET_FIELDS=[
@@ -353,7 +353,7 @@ function hcell(k,n,cls,bad){
   const a=n?k/n:0, h=HEAT&&k>0;
   return `<td class="${cls||''}${h?(bad?' hb':' ht'):''}"${h?` style="--a:${Math.max(4,Math.round(a*38))}%"`:''}>${Math.round(100*k/n)}%<span class="ct"> (${k})</span></td>`;
 }
-const COLGROUP={rank:'id',coin:'id',lev:'id',fm:'id',n:'smp',freq:'smp',spm:'smp',med:'smp',mean:'smp',p25:'smp',p75:'smp',max:'smp',cv:'smp',neg:'pct',g0:'pct',g19:'pct',g35:'pct',g50:'pct',wil:'pct',rec:'pct',min:'res',e:'res',pnl:'res',pnla:'res',pf:'res',sh:'res',dd:'res',ser:'res',L:'side',S:'side',ds:'lim'};
+const COLGROUP={rank:'id',coin:'id',lev:'id',fm:'pct',n:'smp',freq:'smp',spm:'smp',med:'smp',mean:'smp',p25:'smp',p75:'smp',max:'smp',cv:'smp',neg:'pct',g0:'pct',g19:'pct',g35:'pct',g50:'pct',wil:'pct',rec:'pct',min:'res',e:'res',pnl:'res',pnla:'res',pf:'res',sh:'res',dd:'res',ser:'res',L:'side',S:'side',ds:'lim'};
 const colGroupLabel=g=>({id:'',smp:'Вибірка',pct:'Частка подій з відкатом',res:'Ризик і результат',side:'Сторони',lim:'Ліміти',x:'Доп. метрики (медіана)'})[g]??'';
 const p1=x=>x.toFixed(1).replace('.',',')+'%';
 const sg=x=>(x<0?'−':'+')+Math.abs(x).toFixed(1).replace('.',',')+'%';
@@ -1054,7 +1054,7 @@ function netPct(e){ let lev=LEVN.get(e.lev); if(lev===undefined) LEVN.set(e.lev,
 function mainCols(){
   // [ключ, назва, клас, завжди видима]
   // 5-й елемент true — нова колонка, прихована за замовчуванням (вмикається в панелі колонок)
-  return [['rank','#','',true],['coin','Монета','l',true],['lev','Плече'],['fm','Форма'],['ds','Зони 1 / 2 / 3, %'],['n','N'],['freq','Подій/добу','',false,true],['spm','Сер. спайк','',false,true],['med','Медіана'],['mean','Середнє','',false,true],['p25','P25','',false,true],['p75','P75','',false,true],['max','Макс.','',false,true],['cv','CV'],['neg',lNeg()],['g0',lG0()],['g19',lGood()],['g35',lG35()],['g50',lG50()],['wil','Надійна '+lGood(),'',false,true],['rec','Останні 10','',false,true],['min','Мін.'],['e','E'],['pnl','Профіт Σ'],['pnla','Профіт сер.'],['pf','PF','',false,true],['sh','Sharpe','',false,true],['dd','Просадка','',false,true],['ser','Серія мінусів','',false,true],['L','Long %','cL'],['S','Short %','cS']];
+  return [['rank','#','',true],['coin','Монета','l',true],['lev','Плече'],['ds','Зони 1 / 2 / 3, %'],['n','N'],['freq','Подій/добу','',false,true],['spm','Сер. спайк','',false,true],['med','Медіана'],['mean','Середнє','',false,true],['p25','P25','',false,true],['p75','P75','',false,true],['max','Макс.','',false,true],['cv','CV'],['neg',lNeg()],['g0',lG0()],['g19',lGood()],['g35',lG35()],['g50',lG50()],['wil','Надійна '+lGood(),'',false,true],['rec','Останні 10','',false,true],['fm','Форма'],['min','Мін.'],['e','E'],['pnl','Профіт Σ'],['pnla','Профіт сер.'],['pf','PF','',false,true],['sh','Sharpe','',false,true],['dd','Просадка','',false,true],['ser','Серія мінусів','',false,true],['L','Long %','cL'],['S','Short %','cS']];
 }
 // «Додаткові параметри» в панелі колонок: приховані за замовчуванням
 const COL_EXT=new Set(['ds','freq','spm','med','mean','p25','p75','max','cv','wil','rec','min','e','pnl','pnla','pf','sh','dd','ser']);
