@@ -665,6 +665,26 @@ function qtAllTime(all,T,smin,smax,levSet){
     const u=qtU(e.rb); let o=by.get(e.coin); if(!o) by.set(e.coin,o={s:0,n:0}); o.s+=u; o.n++; s0+=u; n0++; }
   const rows=[]; for(const [coin,o] of by) if(o.n>=QT_MIN) rows.push({coin,n:o.n,q:(o.s+QT_K*s0/n0)/(o.n+QT_K)});
   for(const x of rows) x.v=qtScore(x.q); QTA={all,key,m:new Map(rows.map(x=>[x.coin,x]))}; return QTA.m; }
+// «Оцінка» — зважене середнє якості (U) за всю історію, від вибраного періоду не залежить:
+// вага події вдвічі менша кожні QT_HL днів; серія (та сама монета й сторона, пауза до 60 с) важить як одна подія;
+// мало свіжих подій — тягнеться до ринку (QT_K). Підібрано на Binance 2023–06.2026, перевірено на Binance 07–12.2026 і Bybit:
+// зв'язок з якістю наступних 30 днів 0,31 / 0,34 / 0,26 проти 0,28 / 0,31 / 0,24 у «Балу» за 30 днів.
+const QT_HL=21, QT_SER=60000;
+let QTM={all:null,key:'',m:null};
+function qtMark(all,last,T,smin,smax,levSet){
+  const key=[last,smin,smax,T.side,[...levSet].join(',')].join('|'); if(QTM.all===all&&QTM.key===key) return QTM.m;
+  const by=new Map(), from=last-QT_HL*14*DAY; // старіші події важать менше 0,01% — на результат не впливають
+  for(const e of all){ if(!(e.t>=from)||!(e.sp>=smin)||(smax>0&&e.sp>=smax)||(T.side!=='all'&&e.side!==T.side)||(levSet.size&&!levSet.has(String(e.lev)))||!Number.isFinite(e.rb)) continue;
+    let a=by.get(e.coin); if(!a) by.set(e.coin,a=[]); a.push(e); }
+  const m=new Map(); let S0=0,W0=0;
+  for(const [coin,a] of by){ a.sort((x,y)=>x.t-y.t); let s=0,w=0; const cur={}; // cur[сторона] — відкрита серія
+    const close=c=>{ s+=c.s/c.n; w+=c.w/c.n; };
+    for(const e of a){ const g=Math.pow(.5,(last-e.t)/DAY/QT_HL); let c=cur[e.side];
+      if(c&&e.t-c.t<=QT_SER){ c.s+=g*qtU(e.rb); c.w+=g; c.n++; c.t=e.t; } else { if(c) close(c); cur[e.side]={s:g*qtU(e.rb),w:g,n:1,t:e.t}; } }
+    for(const k in cur) close(cur[k]);
+    m.set(coin,{s,w}); S0+=s; W0+=w; }
+  const u0=W0?S0/W0:0; for(const o of m.values()) o.v=qtScore(o.q=(o.s+QT_K*u0)/(o.w+QT_K));
+  m.mkt=qtScore(u0); QTM={all,key,m}; return m; }
 function qtCalc(all,last){
   const T=qtS(), smin=+(T.smin[TAB]??spikeDef(TAB)), smax=+(T.smax[TAB]||0), rg=qtRange(T), from=rg?rg[0]:-Infinity, to=rg?rg[1]:Infinity;
   const levSet=new Set((T.lev[TAB]||[]).map(String)), by=new Map(); let s0=0,n0=0;
@@ -679,8 +699,8 @@ function qtCalc(all,last){
     rows.push({coin,q:(o.s+QT_K*s0/n0)/(o.es.length+QT_K),m:metrics(o.es.map(e=>e.rb)),z:[r=>r<0,r=>r<QT_LO,r=>r>=QT_LO&&r<QT_OK,r=>r>=QT_OK&&r<QT_TOP,r=>r>=QT_TOP].map(f=>o.es.filter(e=>f(e.rb)).length),pnl:o.es.reduce((a,e)=>a+netPct(e),0),fm:qtForm(o.es),spm:o.es.reduce((a,e)=>a+e.sp,0)/o.es.length,
       L:o.es.filter(e=>e.side==='Long').length,S:o.es.filter(e=>e.side==='Short').length,lev:[...new Set(o.es.map(e=>e.lev).filter(Boolean))].sort((a,b)=>(+a||1e9)-(+b||1e9)).join(', ')});
   }
-  const A=qtAllTime(all,T,smin,smax,levSet); for(const r of rows){ r.v=qtScore(r.q); r.all=A.get(r.coin)||null; r.avg=r.all?(r.v+r.all.v)/2:r.v; }
-  return {rows,few,n0,from,to,smin,smax};
+  const A=qtAllTime(all,T,smin,smax,levSet), M=qtMark(all,last,T,smin,smax,levSet); for(const r of rows){ r.v=qtScore(r.q); r.all=A.get(r.coin)||null; r.mark=M.get(r.coin)||{v:M.mkt,q:0,w:0}; }
+  return {rows,mkt:M.mkt,few,n0,from,to,smin,smax};
 }
 // «Форма»: останні простріли монети у вибірці (новіші праворуч). k — скільки з останніх QT_FN відкатились ≥ QT_LO%.
 const QT_FN=3, QT_FS=5;
@@ -726,16 +746,16 @@ function renderQT(all,last,keepCtl){
   const R=qtCalc(all,last), q=(T.q||'').trim().toUpperCase();
   // порядок, групи й вигляд — як у «Моїй таблиці»; набір колонок свій (кнопка ⚙ на цій сторінці)
   const offC=colOff('test'), mc=new Map(mainCols().map(c=>[c[0],c])), own=k=>{ const c=mc.get(k); return [[k,c[1],c[2]||'',COLGROUP[k]]]; };
-  const cols=[['rank','#','','id'],['coin','Монета','l','id'],['q','Бал','','id'],['qa','Бал весь час','','id'],['qm','Середній бал','','id'],['fm','Форма','','id'],...own('lev'),...['n','spm','med','mean','cv'].flatMap(own),
+  const cols=[['rank','#','','id'],['coin','Монета','l','id'],['qm','Оцінка','','id'],['q','Бал','','id'],['qa','Бал весь час','','id'],['fm','Форма','','id'],...own('lev'),...['n','spm','med','mean','cv'].flatMap(own),
     ['z0','<0%','','pct'],['z1','<'+QT_LO+'%','','pct'],['z2',QT_LO+'–'+QT_OK+'%','','pct'],['z3',QT_OK+'–'+(QT_TOP-1)+'%','','pct'],['z4',QT_TOP+'%+','','pct'],
     ...['min','pnl','pnla','L','S'].flatMap(own)].filter(c=>!offC.has(c[0]));
   if(!cols.some(c=>c[0]===QTSORT.k)) QTSORT={k:'q',d:-1};
-  const kf={coin:r=>r.coin,q:r=>r.q,qa:r=>r.all?r.all.q:-99,qm:r=>r.avg,fm:r=>r.fm.k/r.fm.n*1000+r.fm.avg,n:r=>r.m.n,spm:r=>r.spm,med:r=>r.m.med,mean:r=>r.m.mean,cv:r=>r.m.cv??99,z0:r=>r.z[0]/r.m.n,z1:r=>r.z[1]/r.m.n,z2:r=>r.z[2]/r.m.n,z3:r=>r.z[3]/r.m.n,z4:r=>r.z[4]/r.m.n,
+  const kf={coin:r=>r.coin,q:r=>r.q,qa:r=>r.all?r.all.q:-99,qm:r=>r.mark.v,fm:r=>r.fm.k/r.fm.n*1000+r.fm.avg,n:r=>r.m.n,spm:r=>r.spm,med:r=>r.m.med,mean:r=>r.m.mean,cv:r=>r.m.cv??99,z0:r=>r.z[0]/r.m.n,z1:r=>r.z[1]/r.m.n,z2:r=>r.z[2]/r.m.n,z3:r=>r.z[3]/r.m.n,z4:r=>r.z[4]/r.m.n,
     min:r=>r.m.min,pnl:r=>r.pnl,pnla:r=>r.pnl/r.m.n,L:r=>r.L/r.m.n,S:r=>r.S/r.m.n}[QTSORT.k];
   const pc=(k,n)=>`<td>${Math.round(100*k/n)}%<span class="ct"> (${k})</span></td>`, pr=v=>`<td class="${v<0?'neg':'pos'}">${sg2(v)}%</td>`;
   const cell={rank:(r,i)=>`<td class="rk">${i+1}</td>`,coin:r=>`<td class="l">${favStar(r.coin)}<b>${esc(short(r.coin))}</b>${marksHtml(r.coin)}</td>`,q:r=>`<td title="Q ${sg2(r.q)}"><b>${Math.round(r.v)}</b></td>`,
     qa:r=>r.all?`<td title="За всю історію: Q ${sg2(r.all.q)}, подій ${r.all.n}"><b>${Math.round(r.all.v)}</b><span class="ct"> (${r.all.n})</span></td>`:'<td>—</td>',
-    qm:r=>`<td title="(${Math.round(r.v)} + ${Math.round(r.all?r.all.v:r.v)}) / 2"><b>${Math.round(r.avg)}</b></td>`,
+    qm:r=>`<td class="${r.mark.v>=65?'pos':r.mark.v<45?'neg':''}" title="Зважене середнє: свіжі події важать більше. Свіжих подій, з урахуванням ваги: ${f1(r.mark.w)}${r.mark.w<3?' — мало, оцінка близька до ринку':''}. Ринок зараз: ${Math.round(R.mkt)}"><b>${Math.round(r.mark.v)}</b></td>`,
     fm:r=>fmCell(r.fm),lev:r=>`<td class="lv">${esc(r.lev)}</td>`,
     n:r=>`<td>${r.m.n}</td>`,spm:r=>`<td>${p1(r.spm)}</td>`,med:r=>`<td>${p1(r.m.med)}</td>`,mean:r=>`<td>${p1(r.m.mean)}</td>`,cv:r=>`<td>${cvs(r.m.cv)}</td>`,
     z0:r=>hcell(r.z[0],r.m.n,r.z[0]?'neg':'',true),z1:r=>hcell(r.z[1],r.m.n,r.z[1]?'neg':'',true),z2:r=>pc(r.z[2],r.m.n),z3:r=>hcell(r.z[3],r.m.n),z4:r=>hcell(r.z[4],r.m.n),
@@ -755,7 +775,8 @@ function renderQT(all,last,keepCtl){
   document.querySelectorAll('#qt tr.click').forEach(tr=>tr.onclick=()=>coinModal(tr.dataset.c,{side:T.side,levs:(T.lev[TAB]||[]).map(String),smin:R.smin,smax:R.smax}));
   document.getElementById('qtnote').innerHTML=`Період: ${qtPerTxt(T)} (${Number.isFinite(R.from)?fDT(R.from):'від початку даних'} — ${Number.isFinite(R.to)?fDT(R.to-60000):'зараз'}). Фільтри цієї сторінки окремі від «Моєї таблиці». Клік по монеті — детальна статистика. Подій: ${R.n0}; монет з менш ніж ${QT_MIN} подіями (без балу): ${R.few}.<br>`+
     `Бал 0–100 — якість відкатів монети, з іншими не порівнюється. Орієнтир: якщо монета завжди відкатується на 25% — бал 42, 30% — 57, 35% — 73, 40% — 88, від 50% — 100; мінуси сильно знижують. Шкала: Q ${sg2(QT_S0)} → 0, ${sg2(QT_S1)} → 100. Q = (Σ U + ${QT_K}·U₀) / (n + ${QT_K}); U = (V + (R − ${QT_LO})/${QT_HI-QT_LO}) / 2. V: мінус → −3; 0–${QT_LO}% → −1 (погано); ${QT_LO}–${QT_HI}% → плавно від 0 до +1 (${QT_LO}% — лише мінімум); від ${QT_HI}% → +1. R — відкат у межах −50…60%. «&lt;${QT_LO}%» включає і мінуси; «${QT_OK}–${QT_TOP-1}%» — від ${QT_OK}% до ${QT_TOP}% (не включно). U₀ — середнє U всіх подій: монети з малою кількістю подій підтягуються до нього.<br>`+
-    `«Бал весь час» — той самий розрахунок за всю історію (фільтри спайку, сторони й плеча діють, період — ні); у дужках кількість подій. «Середній бал» = («Бал» + «Бал весь час») / 2.<br>`+
+    `«Бал весь час» — той самий розрахунок за всю історію (фільтри спайку, сторони й плеча діють, період — ні); у дужках кількість подій.<br>`+
+    `«Оцінка» — зважене середнє якості відкатів, від вибраного періоду не залежить: вага події вдвічі менша кожні ${QT_HL} день, серія спайків з паузою до 60 с рахується як одна подія, монета з малою кількістю свіжих подій тягнеться до ринку (зараз ${Math.round(R.mkt)}). Шкала та сама; від 65 — зелена, менше 45 — червона.<br>`+
     `«Форма» — останні ${QT_FS} відкатів монети у вибірці (новіші праворуч, ${QT_FN} останні яскравіші): зелений ≥${QT_LO}%, жовтий 0–${QT_LO}%, червоний — мінус. Число — скільки з останніх ${QT_FN} добрі. У бал не входить: це окрема колонка для порівняння, бо даних для надійної перевірки поки мало.`;
 }
 
@@ -1011,7 +1032,7 @@ function colVis(c){ return c[3]||(c[4]?(S.showCols||[]).includes(c[0]):!(S.hideC
 // У кожної таблиці свій набір колонок. «Моя таблиця» (і рядок у вікні монети) — S.hideCols/S.showCols; TopList і «Тестовий» —
 // список прихованих S.colP[сторінка]. Спершу він повторює «Мою таблицю», як було, поки вибір був спільний.
 const COL_PAGES={toplist:['TopList',()=>[['lev'],['count','Угод'],['wins','Win ≥'+TLC.win+'%'],['maxSp','Max спайк'],['profit','Σ profit'],['hl','Σ hypLoss'],['ratio','Ratio'],['neg'],['g0'],['g19'],['g35'],['g50'],['fm']]],
-  test:['Тестовий',()=>[['q','Бал'],['qa','Бал весь час'],['qm','Середній бал'],['fm'],['lev'],['n'],['spm'],['med'],['mean'],['cv'],['z0','<0%'],['z1','<'+QT_LO+'%'],['z2',QT_LO+'–'+QT_OK+'%'],['z3',QT_OK+'–'+(QT_TOP-1)+'%'],['z4',QT_TOP+'%+'],['min'],['pnl'],['pnla'],['L'],['S']]]};
+  test:['Тестовий',()=>[['qm','Оцінка'],['q','Бал'],['qa','Бал весь час'],['fm'],['lev'],['n'],['spm'],['med'],['mean'],['cv'],['z0','<0%'],['z1','<'+QT_LO+'%'],['z2',QT_LO+'–'+QT_OK+'%'],['z3',QT_OK+'–'+(QT_TOP-1)+'%'],['z4',QT_TOP+'%+'],['min'],['pnl'],['pnla'],['L'],['S']]]};
 function colOff(p){ S.colP=S.colP||{};
   if(!Array.isArray(S.colP[p])){ const mc=new Map(mainCols().map(c=>[c[0],c])); S.colP[p]=COL_PAGES[p][1]().filter(([k,t])=>!t&&!colVis(mc.get(k))).map(c=>c[0]); }
   return new Set(S.colP[p]); }
