@@ -10,7 +10,8 @@ import {loadKey, openSub, send} from "./push.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const MERGE = process.argv[2] === "--merge";   // node bot.mjs --merge ours.json theirs.json
-const JPATH = (MERGE ? process.argv[3] : process.argv[2]) || path.join(here, "journal.json");
+const BACKFILL = process.argv[2] === "--backfill";   // node bot.mjs --backfill journal.json: дорахувати m2 / v для старих угод
+const JPATH = (MERGE || BACKFILL ? process.argv[3] : process.argv[2]) || path.join(here, "journal.json");
 const SPATH = process.argv[3] || path.join(path.dirname(JPATH), "bot-status.json");
 const html = fs.readFileSync(path.join(here, "index.html"), "utf8");
 const code = html.match(/<script>([\s\S]*)<\/script>/)[1];
@@ -63,7 +64,7 @@ const ctx = {
   navigator: {}, btoa, atob,
   NodeFilter: {SHOW_TEXT: 4}, location: {reload() {}}, isSecureContext: true, addEventListener() {},
 };
-ctx.window = ctx; ctx.self = ctx; ctx.top = MERGE ? {} : ctx; ctx.BOT = true;
+ctx.window = ctx; ctx.self = ctx; ctx.top = MERGE || BACKFILL ? {} : ctx; ctx.BOT = true;
 vm.createContext(ctx);
 // код сторінки сам запускає scan() при завантаженні (window.self===window.top)
 vm.runInContext(code, ctx, {filename: "index.html"});
@@ -75,6 +76,40 @@ if (MERGE) {
   const J = ev("jMerge")(prev.trades, other.trades, cl);
   fs.writeFileSync(JPATH, ev("jText")(cl, J));
   console.log(`merged: ${J.length} trades`);
+  process.exit(0);
+}
+
+if (BACKFILL) {
+  // свічки: спершу з тієї ж біржі (до ~1000 свічок назад), інакше історія OKX (крипта)
+  const okxHist = async j => {
+    if (/^[A-Z]:/.test(j.symbol)) return [];
+    const inst = j.symbol.replace(/USDT$/, "").replace(/STOCK$/, "") + "-USDT-SWAP";
+    let after = (j.m2t || j.t1 || j.t0) + 3 * 86400e3, out = [];
+    for (let n = 0; n < 15; n++) {
+      try {
+        const d = await (await realFetch(`https://www.okx.com/api/v5/market/history-candles?instId=${inst}&bar=15m&after=${after}&limit=100`, {signal: AbortSignal.timeout(10000)})).json();
+        if (!d.data || !d.data.length) break;
+        for (const r of d.data) out.push([+r[0], +r[1], +r[2], +r[3], +r[4], +r[5]]);
+        after = +d.data[d.data.length - 1][0];
+        if (after < j.t0 - 2 * 9e5) break;
+      } catch (e) { break; }
+    }
+    return out.sort((a, b) => a[0] - b[0]);
+  };
+  const T = prev.trades, simM2 = ev("simM2"), mgmt = ev("mgmt"), klAny = ev("klAny"), EX = ev("EX"), clean = ev("clean"), TFMS = ev("TFMS");
+  let m2n = 0, vn = 0, miss = 0;
+  for (const j of T) {
+    const wantM2 = j.p0 != null && j.m2 == null, wantV = (j.st === "win" || j.st === "loss") && j.tf1 && !j.v;
+    if (!wantM2 && !wantV) continue;
+    let cs = [];
+    try { const need = Math.min(1000, Math.ceil((Date.now() - j.t0) / (TFMS[j.tf] || 9e5)) + 5); cs = clean(await klAny(EX[j.ex] || EX.bitget, j.symbol, j.tf, need)); } catch (e) {}
+    if (!cs.length || cs[0][0] > j.t0) cs = await okxHist(j);
+    if (!cs.length || cs[0][0] > j.t0) { miss++; continue; }
+    if (wantM2) { simM2(j, cs); if (j.m2 != null) { m2n++; j.u = Date.now(); } }
+    if (wantV) { const v = mgmt(j, cs); if (v && Math.abs(v.base - j.r) < 0.02) { j.v = v; vn++; j.u = Date.now(); } }
+  }
+  fs.writeFileSync(JPATH, ev("jText")(prev.cleared, T));
+  console.log(`backfill: m2 ${m2n}, v ${vn}, no candles ${miss}`);
   process.exit(0);
 }
 

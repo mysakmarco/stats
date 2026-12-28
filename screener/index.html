@@ -1437,6 +1437,7 @@ function jMerge(a,b,cl){const m=new Map();
     if((l.lpt||0)>(w.lpt||0)){w.lp=l.lp;w.lpt=l.lpt;}
     if((l.mu||0)>(w.mu||0)){w.my=l.my;w.mu=l.mu;}
     if(!w.v&&l.v)w.v=l.v;
+    if(w.m2==null&&l.m2!=null){w.m2=l.m2;w.m2t=l.m2t;}
     if(l.alt&&(!w.alt||(["wait","open"].includes(w.alt.st)&&!["wait","open"].includes(l.alt.st))))w.alt=l.alt;
     m.set(x.id,w);}
   return [...m.values()].sort((p,q)=>p.t0-q.t0);}
@@ -1527,6 +1528,14 @@ function simMkt(j,cs){if(j.p0==null||j.mst!=null)return;const L1=j.dir==="LONG";
   for(const c of cs){if(c[0]<=j.t0)continue;
     if(L1?c[3]<=j.sl:c[2]>=j.sl){j.mst="loss";j.mr=-1;j.mt=c[0];return;}
     if(L1?c[2]>=j.tp:c[3]<=j.tp){j.mst="win";j.mr=+(Math.abs(j.tp-j.p0)/Math.abs(j.p0-j.sl)).toFixed(2);j.mt=c[0];return;}}}
+// те саме, але чесніше: рахує і решту свічки, в якій з'явився сигнал (раніше вона пропускалась),
+// у цій свічці стоп перевіряється першим. До сигналу ціна не могла бути за SL чи TP (інакше сетапу б не було),
+// тож дотик SL/TP у цій свічці — це вже після сигналу. m2 — результат у R, m2t — час.
+function simM2(j,cs){if(j.p0==null||j.m2!=null)return;const L1=j.dir==="LONG",tfm=TFMS[j.tf]||9e5,rk=Math.abs(j.p0-j.sl);if(!(rk>0))return;
+  if(!cs.length||cs[0][0]>j.t0)return;
+  for(const c of cs){if(c[0]+tfm<=j.t0)continue;
+    if(L1?c[3]<=j.sl:c[2]>=j.sl){j.m2=-1;j.m2t=c[0];return;}
+    if(L1?c[2]>=j.tp:c[3]<=j.tp){j.m2=+(Math.abs(j.tp-j.p0)/rk).toFixed(2);j.m2t=c[0];return;}}}
 // результат сигналу з нуля, якщо ліміт тримати maxBars свічок від сигналу
 function outcome(j,cs,maxBars){const L1=j.dir==="LONG",tfm=TFMS[j.tf],end=j.t0+maxBars*tfm;let tf1=null;
   for(const c of cs){if(c[0]+tfm<=j.t0)continue;const hi=c[2],lo=c[3];
@@ -1569,17 +1578,19 @@ async function updJournal(){
   if(!jWriter()){renderStats();return;}
   const altOpen=j=>j.st==="expired"&&j.win&&(!j.alt||j.alt.st==="wait"||j.alt.st==="open")&&Date.now()-j.t0<10*864e5;
   const needV=j=>(j.st==="win"||j.st==="loss")&&!j.v&&j.tf1&&!j.nov&&Date.now()-j.t0<9*864e5;
-  const todo=J.filter(j=>j.st==="wait"||j.st==="open"||altOpen(j)||needV(j)||(j.p0!=null&&j.mst==null&&Date.now()-j.t0<9*864e5));if(jBusy||!todo.length){renderStats();return;}
+  const needM2=j=>j.p0!=null&&j.m2==null&&!j.nom2&&Date.now()-j.t0<9*864e5;
+  const todo=J.filter(j=>j.st==="wait"||j.st==="open"||altOpen(j)||needV(j)||needM2(j)||(j.p0!=null&&j.mst==null&&Date.now()-j.t0<9*864e5));if(jBusy||!todo.length){renderStats();return;}
   jBusy=true;
   try{await pool(todo,3,async j=>{
     try{const ex=EX[j.ex]||EX.bybit,tfm=TFMS[j.tf];
       const need=Math.min(1000,Math.max(20,Math.ceil((Date.now()-j.t0)/tfm)+3));
       const cs=clean(await klAny(ex,j.symbol,j.tf,need));
-      const before=j.st+"|"+j.mst+"|"+(j.alt?j.alt.st:"")+"|"+(j.v?1:0);
+      const before=j.st+"|"+j.mst+"|"+(j.alt?j.alt.st:"")+"|"+(j.v?1:0)+"|"+j.m2;
       if(cs.length&&cs[0][0]>j.t0+tfm&&need>=1000){if(j.st==="wait"||j.st==="open"){j.st="nodata";j.u=Date.now();}return;}
       if(j.st==="wait"||j.st==="open"||altOpen(j))sim(j,cs);else simMkt(j,cs);
       if(needV(j)){const v=mgmt(j,cs);if(v)j.v=v;else if(cs.length&&cs[0][0]<=j.tf1)j.nov=1;}
-      if(j.st+"|"+j.mst+"|"+(j.alt?j.alt.st:"")+"|"+(j.v?1:0)!==before)j.u=Date.now();}catch(e){}});
+      if(needM2(j))simM2(j,cs);
+      if(j.st+"|"+j.mst+"|"+(j.alt?j.alt.st:"")+"|"+(j.v?1:0)+"|"+j.m2!==before)j.u=Date.now();}catch(e){}});
     jSave();}finally{jBusy=false;}
   renderStats();}
 const JST=()=>LANG==="en"?{wait:"Waiting entry",open:"In position",win:"Take profit",loss:"Stop loss",nofill:"Left without entry",expired:"Entry time over",nodata:"No data"}
@@ -1608,7 +1619,9 @@ function renderStats(){
   const B1=sFilt==="rules"?B0.filter(j=>!stratWhy(j,j.t0)):B0;
   // вхід по ринку: результат угоди = результат з ціни сигналу (mst / mr), лімітка тут не важлива
   const MK=cfg.entry==="market"&&sMode!=="my";
-  const B=MK?B1.map(j=>Object.assign({},j,(j.mst==="win"||j.mst==="loss")?{st:j.mst,r:j.mr,t1:j.mt||j.t1}:{st:j.st==="wait"||j.st==="open"?j.st:"open"})):B1;
+  // m2 — чесний розрахунок (з рештою свічки сигналу); старий mst/mr лише якщо m2 ще не пораховано
+  const mR=j=>j.m2!=null?{st:j.m2>0?"win":"loss",r:j.m2,t1:j.m2t}:(j.mst==="win"||j.mst==="loss")?{st:j.mst,r:j.mr,t1:j.mt||j.t1}:null;
+  const B=MK?B1.map(j=>{const m=mR(j);return Object.assign({},j,m?m:{st:j.st==="wait"||j.st==="open"?j.st:"open"});}):B1;
   const st=JST(),closed=B.filter(j=>j.st==="win"||j.st==="loss").sort((a,b)=>a.t1-b.t1),a=agg(B);
   const act=J.filter(j=>(j.st==="wait"||j.st==="open")&&!dupOf(j,J)).length;
   $("n-stats").textContent=act||"";
@@ -1631,7 +1644,7 @@ function renderStats(){
     <div class="hm3"><div><small>${L("Угод","Trades")}</small><b>${a.n}</b></div><div><small>${L("Вінрейт","Winrate")}</small><b>${a.n?Math.round(a.wr*100)+"%":"–"}</b></div><div><small>PF</small><b>${a.n?(a.pf===Infinity?"∞":a.pf.toFixed(2)):"–"}</b></div><div><small>${L("Сер. R","Avg R")}</small><b>${a.n?(a.avg>0?"+":"")+a.avg.toFixed(2):"–"}</b></div></div></div>
   <div class="minis"><span>${L("В позиції","Open")} <b>${B.filter(j=>j.st==="open").length}</b></span><span>${L("Чекають","Waiting")} <b>${B.filter(j=>j.st==="wait").length}</b></span>${MK?"":`<span>${L("Без входу","No fill")} <b>${B.filter(j=>j.st==="nofill"||j.st==="expired").length}</b></span>`}</div>
   <div class="tgrid">
-  ${table(L("Тип входу: лімітка проти ринку (ті самі сигнали)","Entry type: limit vs market (same signals)"),[[L("Лімітка в зоні","Limit in the zone"),B1],[L("По ринку одразу","Market right away"),B1.map(j=>(j.mst==="win"||j.mst==="loss")?{st:j.mst,r:j.mr}:{st:"open"})]])}
+  ${table(L("Тип входу: лімітка проти ринку (ті самі сигнали)","Entry type: limit vs market (same signals)"),[[L("Лімітка в зоні","Limit in the zone"),B1],[L("По ринку одразу","Market right away"),B1.map(j=>mR(j)||{st:"open"})]])}
   ${(()=>{const V=B1.filter(j=>j.v&&(j.st==="win"||j.st==="loss")),closed=B1.filter(j=>j.st==="win"||j.st==="loss");if(!V.length)return "";
     const R=k=>V.map(j=>({st:"win",r:j.v[k]})).map(x=>(x.st=x.r>0?"win":"loss",x));
     return table(L(`Керування позицією для лімітки: що було б (пораховано ${V.length} з ${closed.length} закритих)`,`Position management: what if (computed for ${V.length} of ${closed.length} closed)`),

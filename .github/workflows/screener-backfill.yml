@@ -1,0 +1,40 @@
+name: screener-backfill
+# Разовий дорахунок для старих угод журналу: m2 (вхід по ринку з урахуванням свічки сигналу)
+# і v (варіанти керування). Запуск вручну: Actions → screener-backfill → Run workflow.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: screener-backfill
+  cancel-in-progress: false
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Backfill and push
+        run: |
+          git fetch --depth 1 origin screener-data
+          git worktree add -B screener-data data FETCH_HEAD
+          cd data
+          git config user.name "screener-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          node ../screener/bot.mjs --backfill screener/journal.json
+          git add screener/journal.json
+          git commit -q -m "backfill: m2 / v for older trades" || exit 0
+          for i in 1 2 3 4 5 6; do
+            git push -q origin HEAD:screener-data && exit 0
+            sleep $((i*4))
+            git fetch -q --depth 1 origin screener-data
+            git show FETCH_HEAD:screener/journal.json > /tmp/remote.json
+            node ../screener/bot.mjs --merge screener/journal.json /tmp/remote.json
+            git reset -q --soft FETCH_HEAD
+            git add screener/journal.json
+            git commit -q -m "backfill: m2 / v for older trades" || exit 0
+          done
+          exit 1
