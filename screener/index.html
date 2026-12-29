@@ -566,6 +566,26 @@ details.hx>summary .res small{font-size:11.5px}
   .fbar{max-width:640px}
   #hist-body .hlist{max-width:980px}
 }
+
+/* конфігурації стратегії */
+.prs{margin:14px 0 6px}
+.pres{display:flex;flex-direction:column;background:var(--panel);border-radius:16px;overflow:hidden}
+.prow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;padding:12px 14px;align-items:center}
+.prow+.prow{border-top:.5px solid var(--sep)}
+.prow.cur{background:rgba(10,132,255,.10)}
+.pn{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0}
+.pn b{font:600 16px var(--sans)}
+.pn small{flex-basis:100%;font:400 12.5px/1.35 var(--sans);color:var(--mute)}
+.ptag{font:600 11px var(--sans);padding:2px 7px;border-radius:999px;background:rgba(48,209,88,.16);color:var(--long)}
+.pm{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.pm span{display:flex;flex-direction:column;gap:1px;min-width:0}
+.pm small{font:400 11.5px var(--sans);color:var(--mute)}
+.pm b{font:600 15px var(--sans);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pm b.pos{color:var(--long)}.pm b.neg{color:var(--short)}.pm b.mute{color:var(--mute);font-weight:500;font-size:13px}
+.papply{grid-row:1;grid-column:2;border:0;background:rgba(10,132,255,.16);color:var(--tint);font:600 13px var(--sans);padding:7px 12px;border-radius:999px;cursor:pointer}
+.papply:active{opacity:.6}
+.pcur{grid-row:1;grid-column:2;font:600 13px var(--sans);color:var(--tint)}
+@media (min-width:900px){.prs{max-width:1100px}.prow{grid-template-columns:minmax(0,1.3fr) minmax(0,1.6fr) auto}.pm{grid-column:auto}.papply,.pcur{grid-column:3}}
 </style>
 </head>
 <body>
@@ -608,16 +628,25 @@ details.hx>summary .res small{font-size:11.5px}
           <select id="s-kzmode"><option value="london">Лише Лондон 09–12</option><option value="both">Лондон 09–12 і NY 14–17</option><option value="off">Завжди (без фільтра)</option></select>
         </label>
         <label>Ховати сетапи з RR від
-          <select id="s-maxrr"><option value="3">3 і вище</option><option value="4">4 і вище</option><option value="0">Не ховати</option></select>
+          <select id="s-maxrr"><option value="0">Не ховати</option><option value="3">3 і вище</option><option value="4">4 і вище</option></select>
         </label>
         <label>Форекс, метали, акції
           <select id="s-noncrypto"><option value="hide">Ховати</option><option value="show">Показувати</option></select>
+        </label>
+        <label>Лише коли D1 збігається з 4H
+          <select id="s-htf"><option value="0">Ні</option><option value="1">Так</option></select>
+        </label>
+        <label>Лише вхід з OTE-відкату
+          <select id="s-ote"><option value="0">Ні</option><option value="1">Так</option></select>
+        </label>
+        <label>Не входити 15–18 і 21–24 (Київ)
+          <select id="s-quiet"><option value="0">Ні</option><option value="1">Так</option></select>
         </label>
         <label>Вхід
           <select id="s-entry"><option value="market">По ринку одразу</option><option value="limit">Лімітка в зоні</option></select>
         </label>
         <label>Беззбиток після
-          <select id="s-be"><option value="1">+1R</option><option value="1.5">+1.5R</option><option value="0">Не переносити</option></select>
+          <select id="s-be"><option value="0">Не переносити</option><option value="1">+1R</option><option value="1.5">+1.5R</option></select>
         </label>
       </div><p class="note">Ці правила вирішують, що показується в «Сетапах» і що приходить у сповіщеннях. Бот однаково записує в журнал усі сетапи, щоб статистика вчилась і на відсіяних. У «Статистиці» є перемикач «За моїми правилами».</p></div>
 
@@ -1045,7 +1074,7 @@ const EX={
 // ------------------------------------------------------------- інтерфейс
 const $=id=>document.getElementById(id);
 const DEF={lang:"uk",mode:"intraday",top:30,lookback:80,symbols:"",dir:"all",sort:"score",min:9,minrules:0,critonly:"1",minrr:2,btc:"warn",skips:"0",waits:"radar",ghtoken:"",
-  balance:1000,risk:1,loop:5,kzonly:"0",sound:"1",vibro:"1",notify:"0",chart:"1",bars:48,pushtier:"all",pushdir:"all",kzmode:"london",maxrr:"3",noncrypto:"hide",be:"1",entry:"market"};
+  balance:1000,risk:1,loop:5,kzonly:"0",sound:"1",vibro:"1",notify:"0",chart:"1",bars:48,pushtier:"all",pushdir:"all",kzmode:"london",maxrr:"0",noncrypto:"hide",be:"0",entry:"market",htf:"0",ote:"0",quiet:"0",preset:""};
 const MK={crypto:1,fx:1,metals:1,idx:1,stocks:0};
 let cfg=Object.assign({},DEF);
 try{Object.assign(cfg,JSON.parse(localStorage.getItem("smc-cfg")||"{}"));}catch(e){}
@@ -1060,14 +1089,15 @@ document.querySelectorAll("#s-exchanges button").forEach(b=>{const x=b.dataset.x
   const paint=()=>{b.classList.toggle("on",!!cfg.exchanges[x]);b.setAttribute("aria-pressed",cfg.exchanges[x]?"true":"false");};
   paint();b.addEventListener("click",()=>{cfg.exchanges[x]=cfg.exchanges[x]?0:1;paint();save();});});
 const seen=new Set();let timer=null,busy=false,lastBtc="";
-for(const k of Object.keys(DEF)){const el=$("s-"+k);el.value=cfg[k];
+for(const k of Object.keys(DEF)){const el=$("s-"+k);if(!el)continue;el.value=cfg[k];
   el.addEventListener("change",()=>{cfg[k]=el.type==="number"?(+el.value||0):el.value;
     save();if(k==="loop")schedule();if(k==="mode"&&!busy)scan();if(k==="ghtoken")ghSync(true);
     if(k==="notify"&&el.value==="1"&&"Notification" in window&&Notification.permission!=="granted")
       Notification.requestPermission().then(p=>{if(p!=="granted")toast(L("Браузер не дав дозвіл на сповіщення","Browser denied notifications"));});
-    if(["dir","sort","min","minrules","critonly","minrr","btc","skips","waits","chart","kzmode","maxrr","noncrypto","be","entry"].includes(k))render();
-    if(["kzmode","maxrr","noncrypto","be","entry"].includes(k))renderStats();
-    if(["pushtier","pushdir","kzmode","maxrr","noncrypto","entry"].includes(k))pushPrefs();});}
+    if(["dir","sort","min","minrules","critonly","minrr","btc","skips","waits","chart","kzmode","maxrr","noncrypto","be","entry","htf","ote","quiet"].includes(k))render();
+    if(["kzmode","maxrr","noncrypto","htf","ote","quiet","btc"].includes(k)){cfg.preset="";save();}
+    if(["kzmode","maxrr","noncrypto","be","entry","htf","ote","quiet","btc"].includes(k))renderStats();
+    if(["pushtier","pushdir","kzmode","maxrr","noncrypto","entry","htf","ote","quiet","btc"].includes(k))pushPrefs();});}
 enhanceSwitches();
 (()=>{if(window.BOT)return;const mn=document.querySelector("main"),hd=document.querySelector("header");if(!mn||!hd||!mn.addEventListener)return;
   mn.addEventListener("scroll",()=>hd.classList.toggle("mini",mn.scrollTop>28),{passive:true});})();
@@ -1098,7 +1128,31 @@ function stratWhy(x,t,p){p=p||cfg;const km=p.kzmode||"london",z=kzAt(t);
   if(km==="london"?z!=="L":km!=="off"&&!z)return km==="london"?L("поза Лондоном 09–12","outside London 09–12"):L("поза kill zone","outside kill zone");
   const mx=+p.maxrr||0;if(mx>0&&+x.rr>=mx)return L(`RR ${(+x.rr).toFixed(1)}: від ${mx} ховаю`,`RR ${(+x.rr).toFixed(1)}: hidden from ${mx}`);
   if(p.noncrypto==="hide"&&((x.group&&x.group!=="crypto")||isTradSym(x.symbol)))return L("не крипта","not crypto");
+  if(p.htf==="1"&&ckOf(x,"ctx")===false)return L("D1 не збігається з 4H","D1 disagrees with 4H");
+  if(p.ote==="1"&&ckOf(x,"ote")===false)return L("вхід не з OTE-відкату","entry not from OTE retracement");
+  if(p.quiet==="1"&&[15,16,17,21,22,23].includes(kyiv(t).hour))return L("година 15–18 / 21–24","hour 15–18 / 21–24");
+  if(p.btc==="hide"&&btcAgainst(x))return L("BTC проти угоди","BTC against the trade");
   return "";}
+// стан правила з чек-листа: у живого сетапу — s.checks (з ключами), у журналі — j.ck ([ok, текст, критичне])
+const CKRE={ctx:/погоджується з|agrees with/,ote:/OTE/,vol:/Об'єм на sweep|Sweep volume/,pd:/Discount|Premium/};
+function ckOf(x,k){if(x.checks){const c=x.checks.find(c=>c.k===k);return c?c.ok:null;}
+  if(x.ck){const c=x.ck.find(c=>CKRE[k].test(c[1]));return c?(c[0]===1?true:c[0]===0?false:null):null;}return null;}
+const btcAgainst=x=>x.checks?!!x.btcBad:!!(x.ck&&x.ck.some(c=>/^BTC/.test(c[1])&&/проти угоди|against the trade/.test(c[1])));
+// ---- готові конфігурації: кожна спирається на правило з конспекту Cryptomannn (не підібрана під дані).
+// Сайт сам рахує їх на журналі (Статистика → Конфігурації), щоб порівнювати без ручного пошуку.
+const P0={kzmode:"off",maxrr:"0",noncrypto:"show",htf:"0",ote:"0",quiet:"0",btc:"warn"};
+const PRESETS=[
+ {id:"base",n:"Усі сетапи",en:"All setups",p:{},why:"Точка відліку: усе, що знайшов скрінер.",wen:"Baseline: everything the screener found."},
+ {id:"crypto",n:"Лише крипта",en:"Crypto only",p:{noncrypto:"hide"},why:"Форекс, метали й акції тут — котирування крипто-бірж, вони відрізняються від брокера; стратегія і BTC-фільтр зроблені під крипту.",wen:"Forex, metals and stocks here are crypto-exchange quotes that differ from brokers; the strategy and BTC filter are built for crypto."},
+ {id:"sync",n:"Синхронізація ТФ",en:"TF sync",p:{noncrypto:"hide",htf:"1"},why:"Конспект, розділ 3: вхід на LTF лише за HTF; D1 і 4H дивляться в один бік.",wen:"Notes §3: enter on LTF only with HTF; D1 and 4H point the same way."},
+ {id:"btc",n:"BTC не проти",en:"BTC not against",p:{noncrypto:"hide",btc:"hide"},why:"Конспект, розділ 6: BTC — драйвер ринку, альти зазвичай ідуть за ним.",wen:"Notes §6: BTC drives the market, alts usually follow it."},
+ {id:"ote",n:"OTE-відкат",en:"OTE retracement",p:{noncrypto:"hide",ote:"1"},why:"Конспект, розділ 3: лонги в Discount, шорти в Premium, вхід в OTE 0.62–0.79.",wen:"Notes §3: longs in Discount, shorts in Premium, entry in OTE 0.62–0.79."},
+ {id:"kz",n:"Kill zones ICT",en:"ICT kill zones",p:{noncrypto:"hide",kzmode:"both"},why:"Конспект, розділ 5: Лондон 09–12 і NY 14–17 за Києвом.",wen:"Notes §5: London 09–12 and NY 14–17 Kyiv time."},
+ {id:"london",n:"Лише Лондон",en:"London only",p:{noncrypto:"hide",kzmode:"london"},why:"Конспект, розділ 5: London KZ 09–12, Judas swing.",wen:"Notes §5: London KZ 09–12, Judas swing."},
+ {id:"quiet",n:"Без маніпуляції і кінця сесії",en:"No manipulation / session end",p:{noncrypto:"hide",quiet:"1"},why:"PO3: не входити під час маніпуляції відкриття NY (15–18); після закриття NY (21–24) ліквідність тонка. Гіпотеза, перевіряється.",wen:"PO3: don't enter during the NY-open manipulation (15–18); after NY close (21–24) liquidity is thin. Hypothesis under test."},
+ {id:"combo",n:"Синхронізація + BTC",en:"TF sync + BTC",p:{noncrypto:"hide",htf:"1",btc:"hide"},why:"Обидва правила старшого контексту разом: D1 = 4H і BTC не проти.",wen:"Both higher-context rules together: D1 = 4H and BTC not against."},
+];
+const presetP=pr=>Object.assign({},P0,pr.p);
 // «Так / Ні» → перемикач iOS (сам select лишається і зберігає значення)
 function enhanceSwitches(){if(window.BOT)return;
   document.querySelectorAll("#v-settings select").forEach(sel=>{const v=[...sel.options].map(o=>o.value).sort().join();if(v!=="0,1"||sel.dataset.sw)return;
@@ -1613,6 +1667,27 @@ function equity(c){if(c.length<2)return "";
   <polygon points="${x(0)},${y(mn)} ${line} ${x(pts.length-1)},${y(mn)}" fill="url(#eqg)"/>
   <polyline points="${line}" fill="none" stroke="${col}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`;}
 let sMode="bot",sFilt="all";
+// порівняння готових конфігурацій на журналі сигналів бота (вхід — як у налаштуваннях: по ринку або лімітка)
+function presetsHTML(B0){const mk=cfg.entry==="market";
+  const res=j=>mk?(j.m2!=null?j.m2:(j.mst==="win"||j.mst==="loss")?j.mr:null):(j.st==="win"||j.st==="loss")?j.r:null;
+  const C=B0.filter(j=>res(j)!=null).sort((a,b)=>a.t0-b.t0);if(C.length<10)return "";
+  const mid=C[Math.floor(C.length/2)].t0;
+  const ag=L=>{const r=L.map(res),n=r.length,R=r.reduce((t,x)=>t+x,0),gp=r.filter(x=>x>0).reduce((t,x)=>t+x,0),gl=-r.filter(x=>x<0).reduce((t,x)=>t+x,0);return {n,R,wr:n?r.filter(x=>x>0).length/n:0,pf:gl?gp/gl:Infinity,avg:n?R/n:0};};
+  const KEYS=["kzmode","noncrypto","htf","ote","quiet","btc"];
+  const rows=PRESETS.map(pr=>{const p=presetP(pr),L=C.filter(j=>!stratWhy(j,j.t0,p));
+    return {pr,a:ag(L),h1:ag(L.filter(j=>j.t0<mid)),h2:ag(L.filter(j=>j.t0>=mid)),cur:KEYS.every(k=>String(cfg[k]??P0[k])===String(p[k]))};});
+  const ok=rows.filter(r=>r.a.n>=20),bestAvg=ok.length?ok.reduce((m,r)=>r.a.avg>m.a.avg?r:m):null,bestSum=ok.length?ok.reduce((m,r)=>r.a.R>m.a.R?r:m):null;
+  const S=v=>(v>0?"+":"")+v.toFixed(1);
+  return `<section class="tblk prs"><div class="subh">${L("Конфігурації стратегії","Strategy configurations")}</div>
+  <p class="note">${L(`Кожна конфігурація — правило з конспекту, не підібране під дані. Рахується само на ${C.length} закритих сигналах бота, вхід ${mk?"по ринку":"лімітка"}. «Половини» ✓ ✓ = плюс і в першій, і в другій половині історії. Менше 20 угод — замало для висновку.`,`Each configuration is a rule from the notes, not fitted to the data. Computed automatically on ${C.length} closed bot signals, ${mk?"market":"limit"} entry. «Halves» ✓ ✓ = profit in both the first and second half of the history. Under 20 trades is too few to judge.`)}</p>
+  <div class="pres">${rows.map(r=>{const a=r.a,st=r.h1.R>0&&r.h2.R>0&&a.n>=20;
+    const tags=[r===bestAvg?L("найкращий сер. R","best avg R"):"",r===bestSum?L("найбільша сума","largest total"):""].filter(Boolean);
+    return `<div class="prow${r.cur?" cur":""}"><div class="pn"><b>${esc(LANG==="en"?r.pr.en:r.pr.n)}</b>${tags.map(t=>`<span class="ptag">${t}</span>`).join("")}<small>${esc(LANG==="en"?r.pr.wen:r.pr.why)}</small></div>
+      <div class="pm"><span><small>${L("Угод","Trades")}</small><b>${a.n}</b></span><span><small>${L("Вінрейт","Winrate")}</small><b>${a.n?Math.round(a.wr*100)+"%":"–"}</b></span><span><small>R</small><b class="${a.R>0?"pos":a.R<0?"neg":""}">${a.n?S(a.R):"–"}</b></span><span><small>${L("Сер. R","Avg R")}</small><b>${a.n?(a.avg>0?"+":"")+a.avg.toFixed(2):"–"}</b></span><span><small>${L("Половини","Halves")}</small><b class="${st?"pos":"mute"}" title="${S(r.h1.R)} / ${S(r.h2.R)}">${a.n<20?L("мало","few"):st?"✓ ✓":(r.h1.R>0?"✓":"✗")+" "+(r.h2.R>0?"✓":"✗")}</b></span></div>
+      ${r.cur?`<span class="pcur">✓ ${L("Зараз","Current")}</span>`:`<button type="button" class="papply" data-p="${r.pr.id}">${L("Застосувати","Apply")}</button>`}</div>`;}).join("")}</div></section>`;}
+function applyPreset(id){const pr=PRESETS.find(x=>x.id===id);if(!pr)return;const p=presetP(pr);
+  for(const k of ["kzmode","maxrr","noncrypto","htf","ote","quiet","btc"]){cfg[k]=p[k];const el=$("s-"+k);if(el&&"value" in el){el.value=p[k];const sw=el.nextElementSibling;if(sw&&sw.classList&&sw.classList.contains("sw"))sw.setAttribute("aria-checked",p[k]==="1"?"true":"false");}}
+  cfg.preset=id;save();try{pushPrefs();}catch(e){}render();renderStats();toast(L(`Застосовано: ${pr.n}`,`Applied: ${pr.en}`));}
 function renderStats(){
   const el=$("stats-body");if(!el)return;renderActive();
   const B0=sMode==="my"?J.filter(isMine):J.filter(j=>!dupOf(j,J)),nDup=J.length-J.filter(j=>!dupOf(j,J)).length;
@@ -1643,6 +1718,7 @@ function renderStats(){
       <b class="${sg}">${a.n?(a.sum>0?"+":"")+a.sum.toFixed(1)+"R":"–"}</b></div>${equity(closed)}
     <div class="hm3"><div><small>${L("Угод","Trades")}</small><b>${a.n}</b></div><div><small>${L("Вінрейт","Winrate")}</small><b>${a.n?Math.round(a.wr*100)+"%":"–"}</b></div><div><small>PF</small><b>${a.n?(a.pf===Infinity?"∞":a.pf.toFixed(2)):"–"}</b></div><div><small>${L("Сер. R","Avg R")}</small><b>${a.n?(a.avg>0?"+":"")+a.avg.toFixed(2):"–"}</b></div></div></div>
   <div class="minis"><span>${L("В позиції","Open")} <b>${B.filter(j=>j.st==="open").length}</b></span><span>${L("Чекають","Waiting")} <b>${B.filter(j=>j.st==="wait").length}</b></span>${MK?"":`<span>${L("Без входу","No fill")} <b>${B.filter(j=>j.st==="nofill"||j.st==="expired").length}</b></span>`}</div>
+  ${presetsHTML(B0)}
   <div class="tgrid">
   ${table(L("Тип входу: лімітка проти ринку (ті самі сигнали)","Entry type: limit vs market (same signals)"),[[L("Лімітка в зоні","Limit in the zone"),B1],[L("По ринку одразу","Market right away"),B1.map(j=>mR(j)||{st:"open"})]])}
   ${(()=>{const V=B1.filter(j=>j.v&&(j.st==="win"||j.st==="loss")),closed=B1.filter(j=>j.st==="win"||j.st==="loss");if(!V.length)return "";
@@ -1737,7 +1813,8 @@ $("hist-body").addEventListener("input",e=>{if(e.target.id!=="h-q")return;hQ=e.t
 document.querySelectorAll("#st-seg button").forEach(b=>b.addEventListener("click",()=>{
   document.querySelectorAll("#st-seg button").forEach(x=>x.classList.toggle("on",x===b));
   $("stats-body").hidden=b.dataset.s!=="ov";$("hist-body").hidden=b.dataset.s!=="hist";}));
-$("stats-body").addEventListener("click",e=>{const b=e.target.closest("#st-mode button,#st-filt button");if(!b)return;if(b.dataset.m)sMode=b.dataset.m;if(b.dataset.f)sFilt=b.dataset.f;renderStats();});
+$("stats-body").addEventListener("click",e=>{const pa=e.target.closest(".papply");if(pa){applyPreset(pa.dataset.p);return;}
+  const b=e.target.closest("#st-mode button,#st-filt button");if(!b)return;if(b.dataset.m)sMode=b.dataset.m;if(b.dataset.f)sFilt=b.dataset.f;renderStats();});
 $("j-upd").addEventListener("click",async()=>{toast(L("Оновлюю…","Updating…"));await updJournal();ghSync(true);});
 $("j-exp").addEventListener("click",()=>{const b=new Blob([JSON.stringify(J,null,1)],{type:"application/json"});
   const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="smc-journal.json";document.body.appendChild(a);a.click();a.remove();});
@@ -1814,7 +1891,7 @@ async function subsEdit(fn){const P="screener/subs.json";
   throw new Error(L("GitHub не зберіг зміни, спробуй ще раз","GitHub did not save, try again"));}
 const devName=()=>(isIOS?"iPhone":isAndroid?"Android":/Windows/.test(UA)?"Windows":/Mac/.test(UA)?"Mac":"device")+(standalone()?" app":"");
 async function pushRecord(sub,extra){return Object.assign({id:PS.id,at:Date.now(),dev:devName()},extra||{},
-  await sealSub({sub:sub.toJSON(),prefs:{tier:cfg.pushtier,dir:cfg.pushdir,kz:cfg.kzmode,maxrr:cfg.maxrr,nc:cfg.noncrypto,en:cfg.entry},lang:LANG}));}
+  await sealSub({sub:sub.toJSON(),prefs:{tier:cfg.pushtier,dir:cfg.pushdir,kz:cfg.kzmode,maxrr:cfg.maxrr,nc:cfg.noncrypto,en:cfg.entry,htf:cfg.htf,ote:cfg.ote,quiet:cfg.quiet,btc:cfg.btc},lang:LANG}));}
 async function pushOn(){
   if(!pushOK()){pushCheck();return false;}
   if(!ghTok()||ghBad){pushMsg(L("Потрібен ключ GitHub на цьому пристрої (розділ «Спільна історія» нижче): через нього застосунок один раз записує, куди слати сповіщення. Встав ключ і натисни ще раз. Потім ключ можна стерти, сповіщення лишаться.","A GitHub token is needed on this device (section «Shared history» below): the app uses it once to register where to send notifications. Paste it and tap again. You can clear it afterwards, notifications stay on."),true);return false;}

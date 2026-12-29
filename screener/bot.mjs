@@ -177,8 +177,8 @@ async function pushAll(pp) {
         body: en ? "Notifications reach this device. New setups will arrive like this." : "Сповіщення на цей пристрій доходять. Нові сетапи приходитимуть так само.",
         tag: "test", url: "./", ttl: 3600});
     }
-    // правила «Стратегії» цього пристрою (старі підписки без них: лише Лондон 09–12, RR до 3, лише крипта)
-    const sp = {kzmode: pr.kz || "london", maxrr: pr.maxrr ?? "3", noncrypto: pr.nc || "hide"};
+    // правила «Стратегії» цього пристрою (старі підписки без них: лише Лондон 09–12, лише крипта)
+    const sp = {kzmode: pr.kz || "london", maxrr: pr.maxrr ?? "0", noncrypto: pr.nc || "hide", htf: pr.htf || "0", ote: pr.ote || "0", quiet: pr.quiet || "0", btc: pr.btc || "warn"};
     const mine = fresh.filter(j => (pr.dir === "LONG" || pr.dir === "SHORT" ? j.dir === pr.dir : true) && (pr.tier === "A" ? j.tier === "A" : true) && !stratWhy(j, j.t0, sp));
     if (mine.length > 3) {
       const end = Math.min(...mine.map(j => winEnd(j)));
