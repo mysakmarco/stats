@@ -174,6 +174,7 @@ summary{cursor:pointer;font-weight:600}
 /* значки біля монет: жовтий — зміна плеча, червоний — лістинг / делістинг */
 #mktip{position:fixed;z-index:40;display:none;max-width:320px;min-width:230px;background:var(--panel);border:1px solid var(--line);border-left:3px solid #e5383b;border-radius:8px;box-shadow:0 10px 28px var(--shadow);padding:8px 11px;font-size:12.5px;line-height:1.45;pointer-events:none;text-align:left}
 #mktip.y{border-left-color:#ffcc1a}
+#mktip.a{border-left-color:#2f80ed}
 #mktip .mkt-h{font-weight:700;font-size:13px;display:flex;align-items:center;gap:6px 10px}
 #mktip .mkt-h .mk{margin:0}
 #mktip .mkt-ex{margin-left:auto;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:4px 12px;line-height:18px;border-radius:999px;font-size:13px;font-weight:600;white-space:nowrap;border:1px solid var(--ex,var(--acc));color:var(--ex,var(--acc));background:color-mix(in srgb,var(--ex,var(--acc)) 15%,var(--panel2));box-shadow:0 0 0 1px var(--ex,var(--acc)) inset,0 0 14px -3px color-mix(in srgb,var(--ex,var(--acc)) 60%,transparent)}
@@ -209,7 +210,7 @@ summary{cursor:pointer;font-weight:600}
 #ipmenu .iplist{display:flex;flex-direction:column;gap:2px;padding:2px 6px;font-size:12px}
 .mk{display:inline-block;width:1.05em;height:.95em;margin-left:5px;vertical-align:-.1em;line-height:0}
 .mk svg{width:100%;height:100%;display:block}
-.mk.y{color:#ffcc1a}.mk.r{color:#e5383b}
+.mk.y{color:#ffcc1a}.mk.r{color:#e5383b}.mk.a{color:#2f80ed}
 .note .mk{margin-left:0}
 #mmk:empty{display:none}
 #mmk{display:flex;flex-wrap:wrap;gap:4px 18px;margin:0 0 10px;font-size:13px}
@@ -787,12 +788,12 @@ function show(){let p=location.hash.slice(1); if(!P.includes(p)){ try{p=localSto
 document.querySelectorAll('#pages button[data-p]').forEach(b=>b.onclick=()=>{ if(location.hash!=='#'+b.dataset.p) location.hash=b.dataset.p; else show(); window.scrollTo(0,0); });
 addEventListener('hashchange',show); show();})();
 </script>
-<script src="marks.js?v=20261224b"></script>
+<script src="marks.js?v=20261230a"></script>
 <script src="inplay.js?v=20261220c"></script>
 <script src="dist.js?v=20261226c"></script>
 <script src="hist.js?v=20261224f"></script>
 <script src="app.js?v=20261227l"></script>
 <script src="manual.js?v=20261227c"></script>
-<script src="faq.js?v=20261227j"></script>
+<script src="faq.js?v=20261230a"></script>
 </body>
 </html>

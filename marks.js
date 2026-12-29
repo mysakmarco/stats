@@ -1,6 +1,7 @@
 // ================= Значки біля монет =================
 // Жовтий — біржа змінила плече (2 тижні). Плече беремо з самих подій: момент зміни = перша подія з новим плечем.
 // Червоний — делістинг (від оголошення: біржа ставить контракту дату зняття) або лістинг / релістинг (перші 2 тижні).
+// Синій — анонс іншої біржі з листа Alerts таблиці MoonSpikeStats (лістинг / релістинг / делістинг). На «Варни» і розрахунки не впливає.
 // Дати контрактів — з публічного API відкритої біржі; тримаємо копію в браузері, оновлюємо раз на 10 хв.
 'use strict';
 const MK_WIN=14*86400000, MK_EVERY=600000, MK_LS='moonstats_marks_';
@@ -46,7 +47,24 @@ function mkMerge(old,m,now){
   for(const k in old.re||{}) if(now-old.re[k]<MK_WIN) re[k]=old.re[k];
   for(const k in m) if(!mkOff(m[k],now)&&!m[k][1]&&(!old.m[k]||mkOff(old.m[k],old.t))&&now-m[k][0]>MK_WIN) re[k]=now;
   return re; }
+// ---- анонси інших бірж: лист Alerts (його наповнюють скрипт таблиці й сервер анонсів)
+const AN_URL='https://docs.google.com/spreadsheets/d/1aEtmeordwiM-h3FcFROvfYQ6mD8wkRDxL9WYj4HbH94/export?format=csv&gid=777001&range=A2:I1000';
+const AN={st:'idle',at:0,m:null}; // m: монета → [[біржа, подія, дата]]
+const anKey=c=>mkSym(c).replace(/USD[TC]?$/,'').replace(/^1000+(?=[A-Z])/,'');
+function anParse(txt){
+  const m=new Map(); for(const r of parseCsv(txt)){
+    if(!r||r.length<9||!/^(Лістинг|Релістинг|Делістинг)/.test(r[2])||String(r[8]).trim().toUpperCase()!=='TRUE') continue; // колонка I: діє для інших бірж (2 тижні)
+    const k=anKey(r[1]); if(!k) continue; if(!m.has(k)) m.set(k,[]); m.get(k).push([r[0].trim(),r[2].trim(),r[3].trim()]); }
+  return m; }
+function anLoad(){
+  if(AN.st==='loading'||Date.now()-AN.at<MK_EVERY) return; AN.st='loading'; AN.at=Date.now();
+  fetch(AN_URL+'&_t='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(120000)}).then(r=>{ if(!r.ok) throw new Error('HTTP '+r.status); return r.text(); })
+    .then(t=>{ if(/^\s*<(!doctype|html)/i.test(t)) throw new Error('немає доступу до листа Alerts'); AN.m=anParse(t); AN.st='ok'; if(BOOK){ render(); if(MQ&&window._lastCoin) coinModal(window._lastCoin); } })
+    .catch(e=>{ AN.st='err'; console.warn('Moon Stats: анонси',e); }); }
+function coinAnn(coin){ if(!AN.m) return []; const own=mkExName().toLowerCase();
+  return (AN.m.get(anKey(coin))||[]).filter(a=>a[0].toLowerCase()!==own||/спот/.test(a[1])).map(([ex,why,d])=>ex+': '+why+(d?', '+d:'')); }
 function mkLoad(){
+  anLoad();
   const ex=typeof EXCH!=='undefined'?EXCH:''; if(!MK_SRC[ex]) return;
   let X=MKS[ex];
   if(!X){ X=MKS[ex]={st:'idle',t:0,at:0,m:null,re:{}};
@@ -88,8 +106,8 @@ function coinMarks(coin){
     else if(r[0]&&now-r[0]<MK_WIN){ const was=T.first.get(coin)<r[0]-86400000; out.push(['r',(was?'Релістинг ':'Лістинг ')+mkD(r[0])+' · позначка 2 тижні']); } }
   const l=T.lev.get(coin); if(l&&manNowK()-l.t<MK_WIN) out.push(['y','Зміна плеча: '+l.a+'x → '+l.b+'x, з '+fDT(l.t)]);
   return out; }
-const mkSvg=c=>`<svg viewBox="0 0 20 18" aria-hidden="true"><path d="M10 2 18.2 16.2H1.8Z" fill="currentColor" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/><path d="M10 6.4v5" stroke="${c==='r'?'#fff':'#17130a'}" stroke-width="2.1" stroke-linecap="round"/><circle cx="10" cy="14.4" r="1.25" fill="${c==='r'?'#fff':'#17130a'}"/></svg>`;
-const marksHtml=coin=>coinMarks(coin).map(([c,t])=>`<span class="mk ${c}" role="img" aria-label="${esc(t)}" data-tip="${esc(t)}">${mkSvg(c)}</span>`).join('');
+const mkSvg=c=>`<svg viewBox="0 0 20 18" aria-hidden="true"><path d="M10 2 18.2 16.2H1.8Z" fill="currentColor" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/><path d="M10 6.4v5" stroke="${c!=='y'?'#fff':'#17130a'}" stroke-width="2.1" stroke-linecap="round"/><circle cx="10" cy="14.4" r="1.25" fill="${c!=='y'?'#fff':'#17130a'}"/></svg>`;
+const marksHtml=coin=>coinMarks(coin).map(([c,t])=>`<span class="mk ${c}" role="img" aria-label="${esc(t)}" data-tip="${esc(t)}">${mkSvg(c)}</span>`).join('')+(a=>a.length?`<span class="mk a" role="img" aria-label="${esc(a.join('; '))}" data-tip="${esc(a.join('\n'))}">${mkSvg('a')}</span>`:'')(coinAnn(coin));
 // ---- підказка при наведенні на значок: картка з типом, датою і що з цим робити
 (()=>{
   let tip=null;
@@ -98,9 +116,10 @@ const marksHtml=coin=>coinMarks(coin).map(([c,t])=>`<span class="mk ${c}" role="
     const t=el.dataset.tip||''; const k=kinds.find(x=>x[0].test(t))||[null,t.split(':')[0],''];
     const rest=t.replace(/^[^:]*:\s*/,'').replace(/\s*·\s*позначка 2 тижні$/,'');
     if(!tip){ tip=document.createElement('div'); tip.id='mktip'; document.body.appendChild(tip); }
-    const c=el.classList.contains('r')?'r':'y';
+    const c=el.classList.contains('a')?'a':el.classList.contains('r')?'r':'y';
     const exn=typeof EXCH!=='undefined'?((typeof EXN!=='undefined'&&EXN[EXCH])||EXCH):'';
-    tip.className=c; tip.innerHTML=`<div class="mkt-h"><span class="mk ${c}">${mkSvg(c)}</span>${esc(k[1])}${exn?`<span class="mkt-ex" data-ex="${esc(EXCH)}"><img src="logos/${esc(EXCH)}.png" alt="" width="18" height="18">${esc(exn)}</span>`:''}</div>`+(rest&&rest!==t?`<div class="mkt-d">${esc(rest)}</div>`:'')+(k[2]?`<div class="mkt-n">${esc(k[2])}</div>`:'');
+    tip.className=c; if(c==='a') tip.innerHTML=`<div class="mkt-h"><span class="mk a">${mkSvg('a')}</span>Анонси інших бірж</div>`+t.split('\n').map(x=>`<div class="mkt-d">${esc(x)}</div>`).join('')+'<div class="mkt-n">З листа Alerts. Позначка 2 тижні, час київський.</div>';
+    else tip.innerHTML=`<div class="mkt-h"><span class="mk ${c}">${mkSvg(c)}</span>${esc(k[1])}${exn?`<span class="mkt-ex" data-ex="${esc(EXCH)}"><img src="logos/${esc(EXCH)}.png" alt="" width="18" height="18">${esc(exn)}</span>`:''}</div>`+(rest&&rest!==t?`<div class="mkt-d">${esc(rest)}</div>`:'')+(k[2]?`<div class="mkt-n">${esc(k[2])}</div>`:'');
     tip.style.display='block';
     const r=el.getBoundingClientRect(), w=tip.offsetWidth, h=tip.offsetHeight;
     let x=r.left+r.width/2-w/2, y=r.bottom+8; if(y+h>innerHeight-6) y=r.top-h-8;
@@ -146,7 +165,7 @@ function mkMenu(anchor){
   setTimeout(()=>document.addEventListener('mousedown',function f(e){ if(!m.contains(e.target)&&e.target.id!=='mkbtn'&&!e.target.closest('#mkbtn')){ m.remove(); document.removeEventListener('mousedown',f); } }),0);
 }
 const mkExName=()=>typeof EXCH!=='undefined'?((typeof EXN!=='undefined'&&EXN[EXCH])||EXCH):'';
-const marksLine=coin=>coinMarks(coin).map(([c,t])=>`<span class="mkl"><span class="mk ${c}">${mkSvg(c)}</span>${esc(t)}${mkExName()?' · '+esc(mkExName()):''}</span>`).join('');
+const marksLine=coin=>coinMarks(coin).map(([c,t])=>`<span class="mkl"><span class="mk ${c}">${mkSvg(c)}</span>${esc(t)}${mkExName()?' · '+esc(mkExName()):''}</span>`).join('')+coinAnn(coin).map(t=>`<span class="mkl"><span class="mk a">${mkSvg('a')}</span>${esc(t)}</span>`).join('');
 function marksNote(){ const X=MKS[typeof EXCH!=='undefined'?EXCH:'']||{};
-  return `<br><span class="mk y">${mkSvg('y')}</span> зміна плеча (2 тижні) · <span class="mk r">${mkSvg('r')}</span> делістинг (від оголошення) або лістинг / релістинг (2 тижні)`+
+  return `<br><span class="mk y">${mkSvg('y')}</span> зміна плеча (2 тижні) · <span class="mk r">${mkSvg('r')}</span> делістинг (від оголошення) або лістинг / релістинг (2 тижні) · <span class="mk a">${mkSvg('a')}</span> анонс іншої біржі (2 тижні)`+
     (X.st==='err'?` · <span class="neg">біржа не віддала дати контрактів${X.m?', показано збережені від '+mkD(X.t):', червоних значків немає'}</span>`:''); }
