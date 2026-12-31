@@ -1,9 +1,9 @@
 {
- "at": "2026-12-31T21:48:33.993Z",
- "status": "Bitget + OKX + Gate + HTX + KuCoin + BingX + MEXC + Hyperliquid + BloFin + WOO X · 23:48 · перевірено 131, без тренду 40",
+ "at": "2026-12-31T21:53:33.939Z",
+ "status": "Bitget + OKX + Gate + HTX + KuCoin + BingX + MEXC + Hyperliquid + BloFin + WOO X · 23:53 · перевірено 131, без тренду 40, помилок 2",
  "ok": true,
  "exchange": "Bitget + OKX + Gate + HTX + KuCoin + BingX + MEXC + Hyperliquid + BloFin + WOO X",
- "signals": 68,
+ "signals": 67,
  "enterNow": 2,
  "diag": {
   "trad": {
@@ -87,7 +87,7 @@
   }
  },
  "push": {
-  "at": "2026-12-31T21:48:33.989Z",
+  "at": "2026-12-31T21:53:33.935Z",
   "subs": 0,
   "sent": 0,
   "fail": 0,
@@ -283,13 +283,15 @@
    "WLDUSDT|LONG|1798659000000",
    "NCCOGOLD2USDUSDT|SHORT|1798729200000",
    "JUPUSDT|LONG|1798743600000",
-   "AEROUSDT|LONG|1798749000000"
+   "AEROUSDT|LONG|1798749000000",
+   "BNBUSDT|LONG|1798749900000",
+   "PENGUUSDT|LONG|1798748100000"
   ],
   "tested": {},
   "dead": {},
   "seen": {},
   "last": null
  },
- "trades": 218,
- "open": 6
+ "trades": 220,
+ "open": 8
 }
