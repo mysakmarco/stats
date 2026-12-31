@@ -1,10 +1,10 @@
 {
- "at": "2026-12-31T12:14:25.579Z",
- "status": "Bitget + OKX + Gate + HTX + KuCoin + BingX + MEXC + Hyperliquid + BloFin + WOO X · 14:14 · перевірено 132, без тренду 45",
+ "at": "2026-12-31T12:19:27.138Z",
+ "status": "Bitget + OKX + Gate + HTX + KuCoin + BingX + MEXC + Hyperliquid + BloFin + WOO X · 14:19 · перевірено 132, без тренду 45",
  "ok": true,
  "exchange": "Bitget + OKX + Gate + HTX + KuCoin + BingX + MEXC + Hyperliquid + BloFin + WOO X",
- "signals": 64,
- "enterNow": 0,
+ "signals": 63,
+ "enterNow": 1,
  "diag": {
   "trad": {
    "EURUSDUSDT": "bitget",
@@ -87,7 +87,7 @@
   }
  },
  "push": {
-  "at": "2026-12-31T12:14:25.576Z",
+  "at": "2026-12-31T12:19:27.135Z",
   "subs": 0,
   "sent": 0,
   "fail": 0,
@@ -278,13 +278,14 @@
    "COPPERUSDT|SHORT|1798639200000",
    "VVVUSDT|SHORT|1798682400000",
    "1000BONKUSDT|LONG|1798603200000",
-   "CRCLSTOCKUSDT|SHORT|1798696800000"
+   "CRCLSTOCKUSDT|SHORT|1798696800000",
+   "PROVEUSDT|LONG|1798714800000"
   ],
   "tested": {},
   "dead": {},
   "seen": {},
   "last": null
  },
- "trades": 212,
- "open": 3
+ "trades": 213,
+ "open": 4
 }
