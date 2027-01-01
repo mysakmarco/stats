@@ -1,10 +1,10 @@
 {
- "at": "2027-01-01T06:14:27.572Z",
- "status": "Bitget + OKX + Gate + HTX + KuCoin + BingX + MEXC + Hyperliquid + BloFin + WOO X · 08:14 · перевірено 135, без тренду 47, помилок 1",
+ "at": "2027-01-01T08:24:04.692Z",
+ "status": "Bitget + OKX + Gate + HTX + KuCoin + BingX + MEXC + Hyperliquid + BloFin + WOO X · 10:24 · перевірено 133, без тренду 44",
  "ok": true,
  "exchange": "Bitget + OKX + Gate + HTX + KuCoin + BingX + MEXC + Hyperliquid + BloFin + WOO X",
- "signals": 56,
- "enterNow": 1,
+ "signals": 59,
+ "enterNow": 0,
  "diag": {
   "trad": {
    "EURUSDUSDT": "bitget",
@@ -57,13 +57,18 @@
    ],
    "bingx": [
     "XAUTUSDT",
-    "NCSKSOFTBANK2JPYUSDT"
+    "NCCOXAGJPYUSDUSDT",
+    "NCCOXAUZAR2USDUSDT",
+    "NCCOXAUGBP2USDUSDT",
+    "NCCOXAUKRW2USDUSDT",
+    "NCSKSOFTBANK2JPYUSDT",
+    "NCCOXAUINR2USDUSDT"
    ],
    "mexc": [
     "XAUUSDT",
     "XAUTUSDT",
-    "EURUSDT",
     "GBPUSDT",
+    "EURUSDT",
     "JPYUSDT"
    ],
    "hyperliquid": [],
@@ -77,7 +82,7 @@
   }
  },
  "push": {
-  "at": "2027-01-01T06:14:27.568Z",
+  "at": "2027-01-01T08:24:04.687Z",
   "subs": 0,
   "sent": 0,
   "fail": 0,
